@@ -13,7 +13,7 @@ beforeEach(function () {
     $this->company = $this->makeCompany($this->user);
     $this->client = $this->party('Mumbai Traders', 'customer', '27');
     $this->supplier = $this->party('Rajkot Steel', 'supplier');
-    $this->bolt = $this->product('Bolt', '18', '100', '7');
+    $this->bolt = $this->product('Bolt', '18', '200', '7');
     app(CurrentCompany::class)->set(null);
     Sanctum::actingAs($this->user);
     $this->base = '/api/v1/companies/'.$this->company->id;
@@ -52,7 +52,7 @@ it('creates an inter-state sales invoice with IGST and is idempotent on client_u
 it('blocks a sale beyond stock and rejects an unbalanced journal', function () {
     $this->postJson($this->base.'/sales-invoices', [
         'date' => '2026-12-12', 'party_ledger_id' => $this->client->id,
-        'items' => [['product_id' => $this->bolt->id, 'qty' => '101', 'rate' => '12']],
+        'items' => [['product_id' => $this->bolt->id, 'qty' => '201', 'rate' => '12']],
     ])->assertStatus(422)->assertJsonPath('code', 'INSUFFICIENT_STOCK');
 
     $cash = $this->getJson($this->base.'/ledgers?group_key=cash_in_hand')->json('data.0.id');
@@ -104,7 +104,7 @@ it('renders invoice PDFs in all three formats and a public share link', function
         $this->get($this->base."/sales-invoices/{$id}/pdf?format={$format}")->assertOk()->assertHeader('content-type', 'application/pdf');
     }
 
-    $url = $this->postJson($this->base."/sales-invoices/{$id}/share-link")->assertOk()->json('data.url');
+    $url = $this->postJson($this->base."/sales-invoices/{$id}/share-link")->assertCreated()->json('data.url');
     $token = basename(parse_url($url, PHP_URL_PATH));
     app(CurrentCompany::class)->set(null);
     $this->get('/s/'.$token)->assertOk()->assertHeader('x-robots-tag', 'noindex, nofollow');
