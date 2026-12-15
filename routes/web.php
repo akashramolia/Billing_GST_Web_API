@@ -3,12 +3,16 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Web\AccountLinksController;
+use App\Http\Controllers\Web\PublicPagesController;
 use App\Http\Controllers\Web\SharedVoucherController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+// Public pages (landing, store-required privacy/terms/delete-account URLs).
+Route::get('/', [PublicPagesController::class, 'home'])->name('public.home');
+Route::get('privacy', [PublicPagesController::class, 'privacy'])->name('public.privacy');
+Route::get('terms', [PublicPagesController::class, 'terms'])->name('public.terms');
+Route::get('delete-account', [PublicPagesController::class, 'deleteAccountForm'])->name('public.delete-account');
+Route::post('delete-account', [PublicPagesController::class, 'deleteAccount'])->middleware('throttle:5,1')->name('public.delete-account.submit');
 
 // Public shared invoice link (module 19). Token is random, expiring and revocable.
 Route::get('s/{token}', SharedVoucherController::class)->middleware('throttle:60,1')->name('share.show');

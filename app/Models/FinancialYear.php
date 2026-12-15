@@ -7,6 +7,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToCompany;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class FinancialYear extends Model
 {
@@ -17,6 +18,12 @@ class FinancialYear extends Model
     protected function casts(): array
     {
         return ['start_date' => 'date', 'end_date' => 'date', 'is_locked' => 'boolean'];
+    }
+
+    /** @return HasMany<Voucher, $this> */
+    public function vouchers(): HasMany
+    {
+        return $this->hasMany(Voucher::class);
     }
 
     public function contains(CarbonInterface|string $date): bool

@@ -33,7 +33,7 @@ if [ "$NEW" = "$CUR" ] && [ -z "${FORCE:-}" ]; then exit 0; fi
 
 {
   echo "=== $(date -Is) deploying $BRANCH $NEW (was $CUR)"
-  git checkout -q -B "$BRANCH" "origin/$BRANCH"
+  git checkout -q -f -B "$BRANCH" "origin/$BRANCH"
   git reset -q --hard "origin/$BRANCH"
   ln -sfn "$SHARED/.env" "$APP/.env"
   mkdir -p storage/framework/{cache/data,sessions,views} storage/logs storage/app/private bootstrap/cache

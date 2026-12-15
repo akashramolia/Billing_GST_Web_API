@@ -29,4 +29,8 @@ return [
 
     'logo_max_kb' => 1024,
     'import_max_kb' => 10240,
+
+    // Shown on public pages (privacy, terms, delete account) and store listings.
+    'support_email' => env('BILLING_SUPPORT_EMAIL', 'info.aristo.org@gmail.com'),
+    'operator' => env('BILLING_OPERATOR', 'Aristo'),
 ];
