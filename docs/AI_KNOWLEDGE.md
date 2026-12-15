@@ -51,12 +51,14 @@
 - **Not now:** e-Invoice, e-Way bill, composition, TCS/TDS, cess, batch/expiry, thermal printer, multi-user roles, payments.
 - **Stock valuation:** FIFO.
 - **Invoice formats:** selectable by the subscriber.
-- **Import:** Excel (P1) and Tally (later).
+- **Import:** Excel masters import is P0 (needed before launch); Tally import later.
+- **Negative stock:** company setting, default **No** (blocked).
+- **Email sender:** `info.aristo.org@gmail.com` (SMTP setup pending).
 - **Backup:** daily server backup is enough.
 
 ## 3. Technical facts
 
-- PHP 8.3+, Laravel 13, MySQL/MariaDB, Filament 5 (Livewire 4) for both panels (pending decision D1), Sanctum for API, brick/math for money, dompdf for PDF, maatwebsite/excel for XLSX.
+- PHP 8.3+, Laravel 13, MySQL/MariaDB, Filament 5 (Livewire 4) for both panels (decided), Sanctum for API, brick/math for money, dompdf for PDF, maatwebsite/excel for XLSX.
 - **Hosting:** Hostinger shared hosting, account u628978116, no free website slot → app deployed as a sub-folder module of `aristo.org.in`: project root outside `public_html`, public entry at `public_html/billing`. No Node.js at runtime, no Redis, no supervisor → database queue + cron. Don't touch the existing `aristo.org.in` or `akshay.aristo.org.in` (WordPress) sites.
 - **Tenancy:** single DB; every business table has `company_id`; global scope + middleware; cross-tenant → 404.
 - **API:** `/billing/api/v1`, Bearer token, `/companies/{company}/...` nesting, money as strings, `{data, meta}` envelope, `client_uuid` idempotency.

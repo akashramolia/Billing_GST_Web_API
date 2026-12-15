@@ -50,7 +50,7 @@ For each API resource and each web resource: create data in Account A/Company A1
 
 - Opening 10 @ ₹50, purchase 10 @ ₹60, sale 15 → COGS 50×10 + 60×5 = 800, closing 5 @ 60 = 300.
 - Back-dated purchase inserted before an existing sale → layers rebuilt, valuation updated.
-- Sale beyond stock → allowed with warning (negative stock) or blocked per company setting; test both.
+- Sale beyond stock → blocked by default (`allow_negative_stock = false`); allowed with warning when the setting is on. Test both.
 
 ## 7. PDF / Excel
 

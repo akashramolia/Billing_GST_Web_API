@@ -17,10 +17,21 @@
 The full client spec (7 voucher types, 35+ reports, accounting engine, SaaS panels, API, mobile app) is roughly 6–10 weeks of work for one developer. For 22 Dec, the P0 list below is the **minimum credible launch**: sign-up → company → masters → sales/purchase/receipt/payment/journal/CN/DN with correct GST and double-entry → invoice PDF + WhatsApp → core reports → API for the app. Everything else is P1/P2.
 Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outside our control; the app submission should happen by ~19–20 Dec to have a chance.
 
-## Open decisions for Akash
+## Decisions
 
-| # | Question | Proposed default | Status |
+| # | Question | Decision (Akash, 15 Dec 2026) | Status |
 |---|---|---|---|
+| D1 | Use Filament 5 for both admin and subscriber panels? | Yes | Decided |
+| D2 | Voucher edit: Tally-style replace + audit log, or reversal entries? | Tally way (replace + full audit snapshot) | Decided |
+| D3 | Allow negative stock? | Company setting, **default No** (blocked) | Decided |
+| D4 | Free plan limits? | None for now | Decided |
+| D5 | Deploy method | GitHub Actions (SSH to Hostinger) | Decided |
+| D6 | Invoice formats at launch: Classic only, or all 3 (Classic, Modern, Compact)? | — (explained to Akash, awaiting answer) | Open |
+| D7 | Excel import timing | **Before launch** (needed for verifying data) → P0 | Decided |
+| D8 | URL paths `/billing`, `/billing/app`, `/billing/admin`, `/billing/api/v1` | Yes | Decided |
+| D9 | Sender email for verification/reset mails | `info.aristo.org@gmail.com` (SMTP configuration pending) | Decided |
+
+---|---|---|---|
 | D1 | Use Filament 5 for both admin and subscriber panels? | Yes (fastest path to launch) | Open |
 | D2 | Voucher edit: Tally-style replace + audit log, or explicit reversal entries? | Replace + full audit snapshot | Open |
 | D3 | Allow negative stock? | Yes with warning (company setting) | Open |
@@ -38,12 +49,12 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | ID | Task | Module | Pri | Status | Progress | Notes |
 |---|---|---|---|---|---|---|
 | T-001 | Create Laravel 13 project, strict types, Pint, Larastan, Pest, CI workflow (MySQL service) | STANDARDS | P0 | Todo | 0% | |
-| T-002 | Install Filament 5, create `admin` and `app` panels with paths `/admin`, `/app` | ARCH §2 | P0 | Todo | 0% | Depends D1 |
+| T-002 | Install Filament 5, create `admin` and `app` panels with paths `/admin`, `/app` | ARCH §2 | P0 | Todo | 0% | D1 decided: Filament |
 | T-003 | Config `APP_URL=/billing` subfolder, cookie name/path, timezone Asia/Kolkata, `config/billing.php` | ARCH §3 | P0 | Todo | 0% | |
 | T-004 | Hostinger: create MySQL DB/user, set PHP 8.3+, create `billing_app` dir, `public_html/billing` entry, `.htaccess` | ARCH §3 | P0 | Todo | 0% | Don't touch existing site files |
-| T-005 | Deployment pipeline (build assets, composer --no-dev, rsync, migrate, optimize) | ARCH §3 | P0 | Todo | 0% | Depends D5 |
+| T-005 | Deployment pipeline (build assets, composer --no-dev, rsync, migrate, optimize) | ARCH §3 | P0 | Todo | 0% | D5 decided: GitHub Actions over SSH. Need SSH access enabled in hPanel + deploy key |
 | T-006 | Cron: `schedule:run` every minute; queue worker via scheduler | ARCH §3 | P0 | Todo | 0% | |
-| T-007 | Mail (SMTP via Hostinger mailbox) for verification/reset | 01 | P0 | Todo | 0% | Depends D9 |
+| T-007 | Mail via Gmail SMTP from `info.aristo.org@gmail.com` (app password in server .env) for verification/reset | 01 | P0 | Todo | 0% | Akash to finish the Gmail setup (2-step verification + app password) |
 | T-008 | Daily backup (spatie/laravel-backup), encrypted, retention 7d+4w | SECURITY §8 | P0 | Todo | 0% | |
 | T-009 | Security headers, HTTPS redirect, deny dotfiles/vendor | SECURITY §5–6 | P0 | Todo | 0% | |
 | T-010 | Error tracking/log rotation (daily, 14 days) | STANDARDS §8 | P1 | Todo | 0% | |
@@ -147,7 +158,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 |---|---|---|---|---|---|---|
 | T-100 | Dashboard tiles + low stock list + quick actions | 18 | P0 | Todo | 0% | |
 | T-101 | Dashboard charts (monthly sales, monthly GST) | 18 | P1 | Todo | 0% | |
-| T-102 | Company settings: GST config, invoice customisation, round-off, negative stock, WhatsApp template | 20 | P0 | Todo | 0% | |
+| T-102 | Company settings: GST config, invoice customisation, round-off, negative stock (default No), WhatsApp template | 20 | P0 | Todo | 0% | |
 | T-103 | Subscriber data export (ZIP of XLSX + JSON) | 20 | P1 | Todo | 0% | |
 | T-104 | Queued large exports with download link | 20 | P2 | Todo | 0% | |
 
@@ -169,7 +180,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 
 | ID | Task | Module | Pri | Status | Progress | Notes |
 |---|---|---|---|---|---|---|
-| T-120 | Excel import: clients, suppliers, products, ledgers (templates, preview, errors, commit) | 21 | P1 | Todo | 0% | Depends D7 |
+| T-120 | Excel import: clients, suppliers, products, ledgers (templates, preview, errors, commit) | 21 | P0 | Todo | 0% | D7: needed before launch |
 | T-121 | Tally XML import (masters) | 21 | P2 | Todo | 0% | |
 | T-122 | Tally XML import (vouchers), Excel voucher import | 21 | P2 | Todo | 0% | |
 
@@ -214,12 +225,14 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | Reports | 10 | 0 | 0% |
 | Dashboard & settings | 2 | 0 | 0% |
 | API | 9 | 0 | 0% |
+| Import | 1 | 0 | 0% |
 | Launch | 5 | 0 | 0% |
-| **Total P0** | **75** | **0** | **0%** |
+| **Total P0** | **76** | **0** | **0%** |
 
 ## Change log
 
 | Date | Change |
 |---|---|
+| 2026-12-15 | Recorded Akash's decisions D1–D5, D7–D9; Excel import (T-120) moved to P0. |
 | 2026-12-15 | Added T-011 (protect /billing from main-site deploy). |
 | 2026-12-15 | Initial task list created from client spec + Akash's answers (docs only, no development). |

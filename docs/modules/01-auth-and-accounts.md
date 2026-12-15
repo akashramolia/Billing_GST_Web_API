@@ -7,6 +7,9 @@ Let a business sign up for "Aristo: Billing & GST", log in on web and app, and m
 - **v1:** self sign-up (name, business name, email, mobile, password), email verification, login, logout, forgot/reset password, change password, profile, logged-in devices (API tokens) list + revoke, **account deletion request** (Google Play and Apple require apps with sign-up to offer account deletion in-app and via a web link). One user per account. Free plan auto-assigned.
 - **Later:** multiple users per account with roles (admin, accountant, billing operator), 2FA, Google sign-in, OTP login.
 
+## Email sending
+Sender: `info.aristo.org@gmail.com` (D9). Sent via Gmail SMTP (`smtp.gmail.com:587`, TLS) with a Google **app password** stored only in the server `.env`. Gmail limits sending (~500/day) — move to a domain mailbox or transactional email service when volume grows.
+
 ## Data
 `accounts`, `users`, `subscriptions`, `plans`, `personal_access_tokens`, `password_reset_tokens`. See ARCHITECTURE §8.1.
 

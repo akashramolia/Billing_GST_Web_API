@@ -16,7 +16,7 @@ Track stock quantity automatically from vouchers and value closing stock by **FI
 3. Outward (sale, debit note/purchase return) → movement `out`; consume layers oldest first; movement value = Σ consumed layer qty × rate (COGS).
 4. **Back-dated entries:** if a voucher is created/edited/cancelled with a date earlier than the product's latest movement, rebuild that product's layers and outward values from that date forward (`FifoStockService::rebuild($product, $fromDate)`). Runs synchronously for small histories; queued if > N movements.
 5. Closing stock value at date D = Σ remaining layers as of D. Used as "Closing Stock" in P&L (trading) and "Stock-in-Hand" in BS. Opening stock for the FY = closing of the previous day.
-6. **Negative stock:** company setting `allow_negative_stock` (default **Yes, with warning**). When negative, outward value uses the last known rate; rebuild fixes it once stock arrives.
+6. **Negative stock:** company setting `allow_negative_stock`, default **No** (D3, 15 Dec). When No, a sale/debit note that would take a product below zero on that date is blocked with "Insufficient stock: available X". When the company turns it on, the save is allowed with a warning; outward value uses the last known rate and the rebuild fixes it once stock arrives.
 7. Cancelled vouchers → their movements removed, rebuild from that date.
 
 ## Reports

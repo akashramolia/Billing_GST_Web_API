@@ -14,7 +14,7 @@ Footer: Taxable total, CGST, SGST, IGST, Round off, **Grand total**, amount in w
 
 ## Behaviour & rules
 1. Totals via GST engine (module 09); posting via engine (module 10).
-2. Stock out per goods line (FIFO, module 08). Warn if stock goes negative (setting).
+2. Stock out per goods line (FIFO, module 08). Blocked if stock would go negative, unless the company setting allows negative stock (default No).
 3. Customer state ≠ company state ⇒ IGST automatically; changing Place of Supply recalculates.
 4. Cash sale: party = system `Cash` ledger; customer name/mobile can be typed for printing (stored on voucher as `billing_name`, `billing_mobile`).
 5. Edit/cancel per module 10. Cancelled invoices print with a "CANCELLED" watermark.

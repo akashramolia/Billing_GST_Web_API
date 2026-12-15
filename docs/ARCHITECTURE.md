@@ -1,6 +1,6 @@
 # Architecture — Aristo: Billing & GST (Web + API)
 
-> Status: **Proposed (docs only)**. Nothing here is built yet. Decisions marked **[DECISION NEEDED]** must be confirmed by Akash before the related task starts.
+> Status: **Proposed (docs only)**. Nothing here is built yet. Decisions confirmed by Akash on 15 Dec 2026 are recorded in `TASKS.md` → Decisions.
 
 ## 1. What this repository is
 
@@ -35,7 +35,7 @@ End clients of a subscriber (their customers/suppliers) **never log in**. They o
 | Cache / session | `database` (or `file`) | Shared hosting |
 | Frontend asset build | Vite, built in GitHub Actions (or locally) and deployed as static files | Hostinger shared has no build step |
 
-**[DECISION NEEDED]** Filament for the subscriber panel (recommended for speed) vs hand-built Livewire/Inertia UI. This doc assumes Filament.
+**DECIDED (D1, 15 Dec):** Filament 5 for both the admin panel and the subscriber panel.
 
 ## 3. Hosting layout (Hostinger shared, account u628978116)
 
@@ -61,7 +61,7 @@ No new website slot is available, so the app is deployed as a **module inside `a
 - **Cron (Hostinger hPanel → Cron Jobs), every minute:**
   `php /home/u628978116/billing_app/artisan schedule:run`
   The scheduler runs `queue:work --stop-when-empty --max-time=50`, daily backup, cleanup of temp PDFs/exports.
-- Deploy: GitHub Actions → build assets → `composer install --no-dev` → rsync/SSH to Hostinger → `php artisan migrate --force && php artisan optimize`. (Alternative: Hostinger Git deploy + manual steps.) See TASKS `T-0xx Deployment`.
+- Deploy: GitHub Actions → build assets → `composer install --no-dev` → rsync/SSH to Hostinger → `php artisan migrate --force && php artisan optimize`. **DECIDED (D5):** GitHub Actions over SSH. See TASKS T-005.
 - PHP version for the site set to 8.3+ in hPanel. Extensions needed: `pdo_mysql, mbstring, bcmath, intl, gd, zip, xml, fileinfo`.
 
 ## 4. Multi-tenancy model
@@ -123,7 +123,7 @@ app/
   4. Writes an audit record (before/after snapshot).
 - Balances are **never stored** as running totals that can drift. Trial Balance, P&L, Balance Sheet, ledger balances are computed from `ledger_entries` + opening balances (with indexed queries; add cached summary tables only if performance requires).
 - **Cancel** = voucher `status = cancelled`; its ledger entries and stock movements are removed/flagged so they no longer affect reports; the voucher number stays used (no reuse); audit record written.
-- **Edit** of a posted voucher = replace postings atomically + audit snapshot (Tally behaviour). **[DECISION NEEDED]** The client spec says "editing and cancellation with proper reversal entries". Tally-style replace + full audit log is proposed; the alternative (post explicit reversal vouchers on every edit) makes Day Book noisy. Confirm.
+- **Edit** of a posted voucher = replace postings atomically + audit snapshot (Tally behaviour). **DECIDED (D2, 15 Dec):** Tally way — replace postings + full audit snapshot; no reversal vouchers.
 - Deletion of posted vouchers is not allowed in v1 (cancel instead).
 - Ledgers used in any entry cannot be deleted.
 

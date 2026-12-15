@@ -4,7 +4,7 @@
 Let businesses move in fast: bring masters (and later transactions) from Excel or Tally.
 
 ## Scope
-- **v1 (P1 — after core, before/at launch if time):** Excel import of **Clients, Suppliers, Products, Ledgers with opening balances** using downloadable templates; preview with row-level validation errors; import only valid rows or all-or-nothing (user choice).
+- **v1 (P0 — needed before launch for verifying data, D7):** Excel import of **Clients, Suppliers, Products, Ledgers with opening balances** using downloadable templates; preview with row-level validation errors; import only valid rows or all-or-nothing (user choice).
 - **Post-launch:** **Tally import** from Tally XML export (masters: groups, ledgers, stock items, units; then vouchers), opening stock import, voucher import from Excel.
 
 ## Behaviour & rules
