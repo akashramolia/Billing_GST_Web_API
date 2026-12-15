@@ -1,0 +1,135 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Exports\ReportExporter;
+use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\CompanyController;
+use App\Http\Controllers\Api\V1\FinancialYearController;
+use App\Http\Controllers\Api\V1\GroupController;
+use App\Http\Controllers\Api\V1\ImportController;
+use App\Http\Controllers\Api\V1\LedgerController;
+use App\Http\Controllers\Api\V1\LookupController;
+use App\Http\Controllers\Api\V1\ProductController;
+use App\Http\Controllers\Api\V1\ReportController;
+use App\Http\Controllers\Api\V1\VoucherController;
+use App\Models\AccountGroup;
+use App\Models\Company;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
+
+/*
+| REST API v1 — contract: docs/modules/22-rest-api.md. Prefix: /api/v1 (served at /billing/api/v1).
+*/
+
+Route::name('api.')->group(function () {
+    // Public auth.
+    Route::middleware('throttle:auth')->prefix('auth')->name('auth.')->group(function () {
+        Route::post('register', [AuthController::class, 'register'])->name('register');
+        Route::post('login', [AuthController::class, 'login'])->name('login');
+        Route::post('forgot-password', [AuthController::class, 'forgotPassword'])->name('forgot');
+        Route::post('reset-password', [AuthController::class, 'resetPassword'])->name('reset');
+    });
+
+    // Global lookups (no auth needed for reference data).
+    Route::get('states', [LookupController::class, 'states']);
+    Route::get('units', [LookupController::class, 'units']);
+    Route::get('gst-rates', [LookupController::class, 'gstRates']);
+    Route::get('invoice-templates', [LookupController::class, 'invoiceTemplates']);
+
+    Route::middleware(['auth:sanctum', 'account.active', 'throttle:api'])->group(function () {
+        Route::prefix('auth')->name('auth.')->group(function () {
+            Route::post('logout', [AuthController::class, 'logout'])->name('logout');
+            Route::post('email/resend', [AuthController::class, 'resendVerification'])->name('resend');
+            Route::get('me', [AuthController::class, 'me'])->name('me');
+            Route::put('me', [AuthController::class, 'updateMe'])->name('me.update');
+            Route::put('password', [AuthController::class, 'changePassword'])->name('password');
+            Route::get('devices', [AuthController::class, 'devices'])->name('devices');
+            Route::delete('devices/{id}', [AuthController::class, 'revokeDevice'])->name('devices.revoke');
+            Route::post('delete-account', [AuthController::class, 'deleteAccount'])->name('delete');
+        });
+
+        Route::post('tools/validate-gstin', [LookupController::class, 'validateGstin']);
+        Route::get('import-templates/{type}', [ImportController::class, 'template']);
+        Route::get('reports', [ReportController::class, 'index']);
+
+        Route::get('companies', [CompanyController::class, 'index']);
+        Route::post('companies', [CompanyController::class, 'store']);
+
+        Route::prefix('companies/{company}')->middleware('company')->group(function () {
+            Route::get('/', [CompanyController::class, 'show']);
+            Route::put('/', [CompanyController::class, 'update']);
+            Route::delete('/', [CompanyController::class, 'destroy']);
+            Route::post('logo', [CompanyController::class, 'logo']);
+            Route::get('logo', [CompanyController::class, 'showLogo'])->name('company.logo');
+            Route::get('settings', [CompanyController::class, 'settings']);
+            Route::put('settings', [CompanyController::class, 'updateSettings']);
+            Route::get('dashboard', [ReportController::class, 'dashboard']);
+
+            Route::get('financial-years', [FinancialYearController::class, 'index']);
+            Route::post('financial-years', [FinancialYearController::class, 'store']);
+            Route::post('financial-years/{financialYear}/lock', [FinancialYearController::class, 'lock']);
+            Route::post('financial-years/{financialYear}/unlock', [FinancialYearController::class, 'unlock']);
+            Route::get('voucher-series', [FinancialYearController::class, 'seriesIndex']);
+            Route::post('voucher-series', [FinancialYearController::class, 'seriesStore']);
+            Route::put('voucher-series/{series}', [FinancialYearController::class, 'seriesUpdate']);
+
+            Route::apiResource('groups', GroupController::class);
+            Route::get('groups/{group}/summary', fn (Request $r, Company $company, AccountGroup $group) => app(ReportController::class)->show($r->merge(['group_id' => $group->id]), $company, 'group-summary', app(ReportExporter::class)));
+
+            Route::apiResource('ledgers', LedgerController::class);
+            Route::get('ledgers/{ledger}/statement', [LedgerController::class, 'statement']);
+            Route::get('ledgers/{ledger}/balance', [LedgerController::class, 'balance']);
+            Route::get('ledgers/{ledger}/outstanding-bills', [LedgerController::class, 'outstandingBills']);
+
+            foreach (['clients' => 'customer', 'suppliers' => 'supplier'] as $path => $party) {
+                Route::get($path, [LedgerController::class, 'index'])->defaults('party', $party);
+                Route::post($path, [LedgerController::class, 'store'])->defaults('party', $party);
+                Route::get("{$path}/{ledger}", [LedgerController::class, 'show'])->defaults('party', $party);
+                Route::put("{$path}/{ledger}", [LedgerController::class, 'update'])->defaults('party', $party);
+                Route::delete("{$path}/{ledger}", [LedgerController::class, 'destroy'])->defaults('party', $party);
+                Route::get("{$path}/{ledger}/history", [LedgerController::class, 'history'])->defaults('party', $party);
+                Route::get("{$path}/{ledger}/outstanding", [LedgerController::class, 'outstandingBills'])->defaults('party', $party);
+                Route::get("{$path}/{ledger}/statement", [LedgerController::class, 'statement'])->defaults('party', $party);
+            }
+
+            Route::get('categories', [ProductController::class, 'categories']);
+            Route::post('categories', [ProductController::class, 'storeCategory']);
+            Route::put('categories/{category}', [ProductController::class, 'updateCategory']);
+            Route::delete('categories/{category}', [ProductController::class, 'destroyCategory']);
+            Route::get('units', [ProductController::class, 'units']);
+            Route::post('units', [ProductController::class, 'storeUnit']);
+            Route::delete('units/{unit}', [ProductController::class, 'destroyUnit']);
+            Route::apiResource('products', ProductController::class);
+            Route::get('products/{product}/stock-ledger', [ProductController::class, 'stockLedger']);
+            Route::get('stock', [ProductController::class, 'stock']);
+
+            $types = [
+                'sales-invoices' => 'sales', 'purchases' => 'purchase', 'receipts' => 'receipt', 'payments' => 'payment',
+                'journals' => 'journal', 'credit-notes' => 'credit_note', 'debit-notes' => 'debit_note',
+            ];
+            foreach ($types as $path => $type) {
+                Route::get($path, [VoucherController::class, 'index'])->defaults('type', $type);
+                Route::post($path, [VoucherController::class, 'store'])->defaults('type', $type);
+                Route::post("{$path}/calculate", [VoucherController::class, 'calculate'])->defaults('type', $type);
+                Route::get("{$path}/{voucher}", [VoucherController::class, 'show'])->defaults('type', $type);
+                Route::put("{$path}/{voucher}", [VoucherController::class, 'update'])->defaults('type', $type);
+                Route::post("{$path}/{voucher}/cancel", [VoucherController::class, 'cancel'])->defaults('type', $type);
+                Route::post("{$path}/{voucher}/duplicate", [VoucherController::class, 'duplicate'])->defaults('type', $type);
+                Route::get("{$path}/{voucher}/pdf", [VoucherController::class, 'pdf'])->defaults('type', $type)->middleware('throttle:exports');
+                Route::post("{$path}/{voucher}/share-link", [VoucherController::class, 'shareLink'])->defaults('type', $type);
+            }
+            Route::get('vouchers', [VoucherController::class, 'index']);
+            Route::get('vouchers/{voucher}', [VoucherController::class, 'show']);
+            Route::get('vouchers/{voucher}/history', [VoucherController::class, 'history']);
+            Route::get('vouchers/{voucher}/pdf', [VoucherController::class, 'pdf'])->middleware('throttle:exports');
+            Route::delete('share-links/{sharedLink}', [VoucherController::class, 'revokeShareLink']);
+
+            Route::get('reports/{key}', [ReportController::class, 'show'])->middleware('throttle:reports');
+
+            Route::post('imports', [ImportController::class, 'store']);
+            Route::get('imports/{import}', [ImportController::class, 'show']);
+            Route::post('imports/{import}/commit', [ImportController::class, 'commit']);
+        });
+    });
+});

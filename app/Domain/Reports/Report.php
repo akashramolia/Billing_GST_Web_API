@@ -1,0 +1,89 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Reports;
+
+use App\Models\FinancialYear;
+use App\Support\Money;
+use Brick\Math\BigDecimal;
+use Carbon\CarbonImmutable;
+
+/**
+ * Base for all reports (modules 16, 17). One class feeds web table, API JSON, PDF and XLSX.
+ * run() returns [rows, meta] where meta = {title, columns, totals, filters}.
+ */
+abstract class Report
+{
+    abstract public function key(): string;
+
+    abstract public function title(): string;
+
+    /** @return list<array{key: string, label: string, type: string}> type: text|date|money|qty|int */
+    abstract public function columns(array $filters): array;
+
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return array{0: list<array<string, mixed>>, 1: array<string, mixed>}
+     */
+    public function run(array $filters): array
+    {
+        $f = $this->normalize($filters);
+        [$rows, $totals] = $this->rows($f);
+
+        return [$rows, [
+            'title' => $this->title(),
+            'columns' => $this->columns($f),
+            'totals' => $totals,
+            'filters' => $f,
+        ]];
+    }
+
+    /**
+     * @param  array<string, mixed>  $f
+     * @return array{0: list<array<string, mixed>>, 1: array<string, mixed>}
+     */
+    abstract protected function rows(array $f): array;
+
+    /** Resolves from/to from explicit dates, ?fy=2026-27, or the current FY. @param array<string, mixed> $filters @return array<string, mixed> */
+    protected function normalize(array $filters): array
+    {
+        $fy = null;
+        if (! empty($filters['fy'])) {
+            $fy = FinancialYear::query()->where('label', $filters['fy'])->first();
+        } elseif (! empty($filters['financial_year_id'])) {
+            $fy = FinancialYear::query()->find($filters['financial_year_id']);
+        }
+        $today = CarbonImmutable::now()->toDateString();
+        $fy ??= FinancialYear::query()->where('start_date', '<=', $filters['to'] ?? $today)->where('end_date', '>=', $filters['to'] ?? $today)->first()
+            ?? FinancialYear::query()->orderByDesc('start_date')->first();
+
+        $filters['from'] = ! empty($filters['from']) ? CarbonImmutable::parse($filters['from'])->toDateString() : $fy?->start_date->toDateString();
+        $filters['to'] = ! empty($filters['to']) ? CarbonImmutable::parse($filters['to'])->toDateString() : $fy?->end_date->toDateString();
+        $filters['fy'] = $fy?->label;
+
+        return $filters;
+    }
+
+    /** @param iterable<mixed> $values */
+    protected static function sum(iterable $values): string
+    {
+        return Money::str(Money::sum($values));
+    }
+
+    /** @param list<array<string, mixed>> $rows @param list<string> $keys @return array<string, string> */
+    protected static function totalsOf(array $rows, array $keys, int $scale = 2): array
+    {
+        $out = [];
+        foreach ($keys as $k) {
+            $out[$k] = Money::str(Money::sum(array_column($rows, $k)), $scale);
+        }
+
+        return $out;
+    }
+
+    protected static function money(BigDecimal|string|null $v): string
+    {
+        return Money::str($v);
+    }
+}

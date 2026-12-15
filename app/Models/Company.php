@@ -66,6 +66,11 @@ class Company extends Model
         return array_key_exists($key, $settings) ? $settings[$key] : config('billing.default_settings.'.$key);
     }
 
+    public function booksBeginDate(): string
+    {
+        return $this->books_begin_date->toDateString();
+    }
+
     public function isGstRegistered(): bool
     {
         return $this->gst_registration_type !== 'unregistered';

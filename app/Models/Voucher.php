@@ -133,6 +133,6 @@ class Voucher extends Model
     /** @return Collection<int, Activity> */
     public function history(): Collection
     {
-        return Activity::query()->where('subject_type', self::class)->where('subject_id', $this->id)->latest('id')->get();
+        return Activity::query()->where('subject_type', self::class)->where('subject_id', $this->id)->with('causer')->latest('id')->get();
     }
 }

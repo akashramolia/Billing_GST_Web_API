@@ -11,6 +11,7 @@ use App\Models\StockMovement;
 use App\Support\Money;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
 /**
@@ -32,7 +33,8 @@ final class FifoStockService
                 'company_id' => $product->company_id,
                 'product_id' => $product->id,
                 'voucher_id' => null,
-                'date' => $booksBeginDate,
+                // Dated the day before books begin so it is "opening stock" for the first FY.
+                'date' => CarbonImmutable::parse($booksBeginDate)->subDay()->toDateString(),
                 'direction' => 'in',
                 'qty' => (string) $qty,
                 'rate' => (string) $rate,

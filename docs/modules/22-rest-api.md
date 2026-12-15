@@ -41,7 +41,7 @@ HTTP: 200, 201, 204, 401, 403, 404, 409, 422, 429, 500.
 |---|---|
 | GET, POST | `/companies` |
 | GET, PUT, DELETE | `/companies/{company}` |
-| POST | `/companies/{company}/logo` (multipart) |
+| POST | `/companies/{company}/logo` (multipart `logo`: png/jpg/webp ≤ 1 MB) · GET same path returns the image (auth); `logo_url` in the company resource points here |
 | GET, PUT | `/companies/{company}/settings` |
 | GET, POST | `/companies/{company}/financial-years` · POST `.../{fy}/lock` · `.../{fy}/unlock` |
 | GET, POST, PUT | `/companies/{company}/voucher-series[/{id}]` |
@@ -101,15 +101,25 @@ Response `data` includes computed `voucher_number`, line taxes, `taxable_total`,
 
 **Journal create body:** `{client_uuid, date, narration, lines: [{dr_cr: "dr"|"cr", ledger_id, amount, narration}]}`.
 
+`items` and `lines` are the same field: the server accepts either name for every voucher type. `bill_reference_id` is the `id` returned by `GET /clients/{id}/outstanding` (or `/suppliers/{id}/outstanding`, `/ledgers/{id}/outstanding-bills`).
+
+**Share link:** `POST /{type}/{id}/share-link` → `{id, url, expires_at, message, whatsapp_url}`. `url` is public (`/billing/s/{token}`), streams the PDF, expires after 7 days, `410` when expired, revoked or cancelled. Revoke: `DELETE /companies/{company}/share-links/{id}`.
+
+**PDF:** `GET /{type}/{id}/pdf?format=classic|modern|compact&copy=original|duplicate|triplicate` (format defaults to the invoice's template, then the company setting).
+
 ### Reports
 `GET /companies/{company}/reports/{key}` with `from, to, fy, group_by, party_id, product_id, category_id, ledger_id, group_id, monthly, export=pdf|xlsx`. Keys: see modules 16 and 17 (e.g. `sales-register`, `gst-rate-wise`, `trial-balance`, `profit-loss`, `balance-sheet`, `day-book`, `ledger`).
 JSON: `{ data: rows[], meta: { totals: {...}, filters: {...} } }`. With `export` → binary file.
 
 ### Import / export
-`POST /companies/{company}/imports` (multipart: type, file) · `GET /imports/{id}` · `POST /imports/{id}/commit` · `POST /companies/{company}/backup-export` · `GET /exports/{id}`.
+`GET /import-templates/{type}` (type = `clients|suppliers|products|ledgers`, xlsx with headings + one example row, which is ignored on import).
+`POST /companies/{company}/imports` (multipart: `type`, `file` xlsx ≤ 10 MB, `mode` = `valid_only` (default) | `all_or_nothing`, `on_existing` = `skip` (default) | `update`) → `201` with the validated import:
+`{id, type, mode, status: "validated", summary: {total, valid, invalid, existing, on_existing, preview: [first 50 rows with row, ok, existing + columns]}, errors: [{row, column, message}]}`. Rows are matched to existing records by name.
+`GET /companies/{company}/imports/{id}` · `POST /companies/{company}/imports/{id}/commit` → `status: "committed"`, `summary.created|updated|skipped`. `all_or_nothing` with any error → `422 IMPORT_HAS_ERRORS`, nothing saved. Committing twice → `422 IMPORT_ALREADY_COMMITTED`.
+Later: `POST /companies/{company}/backup-export` · `GET /exports/{id}` (T-103).
 
 ## 4. Rate limits
-General 60/min per token; auth 10/min per IP; pdf/export 10/min per token. `429` with `Retry-After`.
+General 120/min per token; auth 10/min per IP; PDF/export 20/min per token; reports 60/min per token. `429` with `Retry-After`.
 
 ## 5. Versioning
 Breaking changes → `/api/v2`. Additive fields allowed in v1 at any time; the app must ignore unknown fields.

@@ -1,0 +1,93 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Pdf;
+
+use App\Models\Company;
+use App\Models\InvoiceTemplate;
+use App\Models\Voucher;
+use App\Support\Money;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\Response;
+
+/** Invoice / voucher PDFs (module 19). */
+final class VoucherPdf
+{
+    /** @return array<string, mixed> */
+    public function viewData(Company $company, Voucher $voucher, string $copy = 'original'): array
+    {
+        $voucher->loadMissing(['items.unit', 'items.ledger', 'party.state', 'placeOfSupply', 'originalVoucher', 'cashBankLedger']);
+        $company->loadMissing('state');
+
+        $hsn = [];
+        foreach ($voucher->items as $i) {
+            $k = ($i->hsn_sac ?? '-').'|'.$i->gst_rate;
+            $hsn[$k] ??= ['hsn' => $i->hsn_sac ?? '-', 'rate' => $i->gst_rate, 'taxable' => Money::zero(), 'cgst' => Money::zero(), 'sgst' => Money::zero(), 'igst' => Money::zero()];
+            foreach (['taxable' => 'taxable_amount', 'cgst' => 'cgst_amount', 'sgst' => 'sgst_amount', 'igst' => 'igst_amount'] as $a => $b) {
+                $hsn[$k][$a] = $hsn[$k][$a]->plus(Money::of($i->{$b}));
+            }
+        }
+
+        $title = match ($voucher->voucher_type->value) {
+            'sales' => $company->isGstRegistered() ? 'TAX INVOICE' : 'BILL OF SUPPLY',
+            'purchase' => 'PURCHASE VOUCHER',
+            'credit_note' => 'CREDIT NOTE',
+            'debit_note' => 'DEBIT NOTE',
+            'receipt' => 'RECEIPT',
+            'payment' => 'PAYMENT VOUCHER',
+            default => 'JOURNAL VOUCHER',
+        };
+
+        return [
+            'company' => $company,
+            'v' => $voucher,
+            'title' => $title,
+            'copy' => ['original' => 'Original for Recipient', 'duplicate' => 'Duplicate for Transporter', 'triplicate' => 'Triplicate for Supplier'][$copy] ?? '',
+            'logo' => $this->dataUri($company->logo_path),
+            'signature' => $this->dataUri($company->signature_path),
+            'hsn' => array_values($hsn),
+            'words' => Money::inWords($voucher->grand_total),
+            'm' => fn ($v) => Money::format($v),
+            'showDiscount' => (bool) $company->setting('show_discount_column') && $voucher->items->contains(fn ($i) => Money::of($i->discount_pct)->isPositive()),
+        ];
+    }
+
+    public function render(Company $company, Voucher $voucher, ?string $format = null, string $copy = 'original'): \Barryvdh\DomPDF\PDF
+    {
+        $data = $this->viewData($company, $voucher, $copy);
+        if (! $voucher->voucher_type->hasItems()) {
+            return Pdf::loadView('pdf.vouchers.ledger_voucher', $data)->setPaper('a5', 'landscape');
+        }
+        $code = $format ?? $voucher->template ?? (string) $company->setting('invoice_template');
+        $template = InvoiceTemplate::query()->where('code', $code)->first() ?? InvoiceTemplate::query()->where('code', 'classic')->firstOrFail();
+
+        return Pdf::loadView($template->view, $data)->setPaper($template->paper, 'portrait');
+    }
+
+    public function download(Company $company, Voucher $voucher, ?string $format = null, string $copy = 'original'): Response
+    {
+        return $this->render($company, $voucher, $format, $copy)->download($this->filename($voucher));
+    }
+
+    public function stream(Company $company, Voucher $voucher, ?string $format = null, string $copy = 'original'): Response
+    {
+        return $this->render($company, $voucher, $format, $copy)->stream($this->filename($voucher));
+    }
+
+    public function filename(Voucher $voucher): string
+    {
+        return Str::slug($voucher->voucher_type->label().' '.$voucher->voucher_number).'.pdf';
+    }
+
+    private function dataUri(?string $path): ?string
+    {
+        if (! $path || ! Storage::disk('local')->exists($path)) {
+            return null;
+        }
+
+        return 'data:image/png;base64,'.base64_encode((string) Storage::disk('local')->get($path));
+    }
+}

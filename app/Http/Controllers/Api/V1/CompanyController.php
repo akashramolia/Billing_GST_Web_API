@@ -1,0 +1,113 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Actions\Masters\CompanyActions;
+use App\Http\Controllers\Controller;
+use App\Http\Resources\ApiResponse;
+use App\Http\Resources\CompanyResource;
+use App\Models\Company;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\Response;
+
+final class CompanyController extends Controller
+{
+    public function __construct(private readonly CompanyActions $actions) {}
+
+    /** @return array<string, mixed> */
+    public static function rules(bool $creating = true): array
+    {
+        return [
+            'name' => ['required', 'string', 'max:150'],
+            'address' => ['nullable', 'string', 'max:500'],
+            'city' => ['nullable', 'string', 'max:100'],
+            'state_id' => ['required', 'integer', 'exists:states,id'],
+            'pincode' => ['nullable', 'digits:6'],
+            'gstin' => ['nullable', 'string', 'size:15'],
+            'pan' => ['nullable', 'string', 'size:10'],
+            'mobile' => ['nullable', 'regex:/^[6-9]\d{9}$/'],
+            'email' => ['nullable', 'email'],
+            'gst_registration_type' => ['nullable', Rule::in(['regular', 'unregistered'])],
+            'books_begin_date' => $creating ? ['nullable', 'date'] : ['prohibited'],
+            'is_active' => ['nullable', 'boolean'],
+            'settings' => ['nullable', 'array'],
+        ];
+    }
+
+    public function index(Request $request): JsonResponse
+    {
+        $companies = Company::query()->with('state')->where('account_id', $request->user()->account_id)->orderBy('name')->get();
+
+        return ApiResponse::data(CompanyResource::collection($companies)->resolve());
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        $data = $request->validate(self::rules());
+        $company = $this->actions->create($request->user()->account, $data);
+
+        return ApiResponse::data(new CompanyResource($company->load('state')), status: 201);
+    }
+
+    public function show(Company $company): JsonResponse
+    {
+        return ApiResponse::data(new CompanyResource($company->load('state')));
+    }
+
+    public function update(Request $request, Company $company): JsonResponse
+    {
+        $data = $request->validate(self::rules(false));
+
+        return ApiResponse::data(new CompanyResource($this->actions->update($company, $data)->load('state')));
+    }
+
+    public function destroy(Company $company): JsonResponse
+    {
+        $this->actions->delete($company);
+
+        return response()->json(null, 204);
+    }
+
+    public function logo(Request $request, Company $company): JsonResponse
+    {
+        $request->validate(['logo' => ['required', 'file', 'mimes:png,jpg,jpeg,webp', 'max:'.config('billing.logo_max_kb')]]);
+
+        return ApiResponse::data(new CompanyResource($this->actions->storeLogo($company, $request->file('logo'))->load('state')));
+    }
+
+    public function showLogo(Company $company): Response
+    {
+        abort_if(empty($company->logo_path) || ! Storage::disk('local')->exists($company->logo_path), 404);
+
+        return Storage::disk('local')->response($company->logo_path, null, ['Cache-Control' => 'private, max-age=86400']);
+    }
+
+    public function settings(Company $company): JsonResponse
+    {
+        return ApiResponse::data(array_merge(config('billing.default_settings'), $company->settings ?? []));
+    }
+
+    public function updateSettings(Request $request, Company $company): JsonResponse
+    {
+        $data = $request->validate([
+            'round_off' => ['sometimes', 'boolean'],
+            'allow_negative_stock' => ['sometimes', 'boolean'],
+            'rates_include_tax' => ['sometimes', 'boolean'],
+            'invoice_template' => ['sometimes', Rule::in(['classic', 'modern', 'compact'])],
+            'invoice_copies' => ['sometimes', 'array'],
+            'invoice_terms' => ['sometimes', 'nullable', 'string', 'max:2000'],
+            'show_discount_column' => ['sometimes', 'boolean'],
+            'bank_details' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'upi_id' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'whatsapp_message' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'signatory' => ['sometimes', 'nullable', 'string', 'max:100'],
+        ]);
+
+        return ApiResponse::data(array_merge(config('billing.default_settings'), $this->actions->updateSettings($company, $data)->settings));
+    }
+}
