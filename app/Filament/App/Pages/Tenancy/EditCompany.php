@@ -1,0 +1,74 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\App\Pages\Tenancy;
+
+use App\Actions\Masters\CompanyActions;
+use App\Filament\App\Support\CompanyFields;
+use App\Filament\Concerns\RunsDomainActions;
+use App\Models\Company;
+use Filament\Forms\Components\FileUpload;
+use Filament\Pages\Tenancy\EditTenantProfile;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Tabs;
+use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Model;
+
+/** Company details + settings (modules 03, 20; T-102). */
+class EditCompany extends EditTenantProfile
+{
+    use RunsDomainActions;
+
+    public static function getLabel(): string
+    {
+        return 'Company & settings';
+    }
+
+    public function form(Schema $schema): Schema
+    {
+        return $schema->components([
+            Tabs::make()->tabs([
+                Tab::make('Company')->schema(CompanyFields::details(creating: false)),
+                Tab::make('Invoice & GST settings')->schema(CompanyFields::settings()),
+                Tab::make('Logo')->schema([
+                    Section::make()->schema([
+                        FileUpload::make('logo_upload')->label('Logo (PNG/JPG/WEBP, max 1 MB)')->image()->disk('local')
+                            ->directory('tmp-uploads')->maxSize((int) config('billing.logo_max_kb'))->dehydrated(true),
+                        FileUpload::make('signature_upload')->label('Signature image')->image()->disk('local')
+                            ->directory('tmp-uploads')->maxSize((int) config('billing.logo_max_kb'))->dehydrated(true),
+                    ]),
+                ]),
+            ])->persistTabInQueryString(),
+        ]);
+    }
+
+    protected function mutateFormDataBeforeFill(array $data): array
+    {
+        $data['settings'] = array_merge(config('billing.default_settings'), $data['settings'] ?? []);
+
+        return $data;
+    }
+
+    protected function handleRecordUpdate(Model $record, array $data): Model
+    {
+        /** @var Company $record */
+        $actions = app(CompanyActions::class);
+        $settings = $data['settings'] ?? [];
+        $uploads = ['logo_path' => $data['logo_upload'] ?? null, 'signature_path' => $data['signature_upload'] ?? null];
+        unset($data['settings'], $data['logo_upload'], $data['signature_upload']);
+
+        return $this->domain(function () use ($actions, $record, $data, $settings, $uploads) {
+            $record = $actions->update($record, $data);
+            $record = $actions->updateSettings($record, $settings);
+            foreach ($uploads as $field => $tmp) {
+                if (is_string($tmp) && $tmp !== '') {
+                    $record = $actions->storeLocalFile($record, $tmp, $field);
+                }
+            }
+
+            return $record;
+        });
+    }
+}

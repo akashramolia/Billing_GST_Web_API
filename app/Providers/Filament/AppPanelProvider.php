@@ -1,44 +1,67 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Providers\Filament;
 
+use App\Filament\App\Pages\Auth\Register;
+use App\Filament\App\Pages\Tenancy\EditCompany;
+use App\Filament\App\Pages\Tenancy\RegisterCompany;
+use App\Filament\Support\InitialsAvatar;
+use App\Http\Controllers\Web\PanelReportExportController;
+use App\Http\Controllers\Web\PanelVoucherPdfController;
+use App\Http\Middleware\SetCurrentCompanyFromTenant;
+use App\Models\Company;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
-use Filament\Pages\Dashboard;
+use Filament\Navigation\NavigationGroup;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
-use Filament\Widgets\AccountWidget;
-use Filament\Widgets\FilamentInfoWidget;
+use Filament\Support\Enums\Width;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Route;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
+/** Subscriber web panel at /billing/app (D1, D8). Tenant = company. */
 class AppPanelProvider extends PanelProvider
 {
     public function panel(Panel $panel): Panel
     {
         return $panel
+            ->default()
             ->id('app')
             ->path('app')
-            ->colors([
-                'primary' => Color::Amber,
+            ->brandName('Aristo: Billing & GST')
+            ->login()
+            ->registration(Register::class)
+            ->passwordReset()
+            ->emailVerification()
+            ->profile(isSimple: false)
+            ->defaultAvatarProvider(InitialsAvatar::class)
+            ->colors(['primary' => Color::Blue, 'gray' => Color::Slate])
+            ->maxContentWidth(Width::Full)
+            ->sidebarCollapsibleOnDesktop()
+            ->databaseNotifications(false)
+            ->tenant(Company::class, slugAttribute: 'slug')
+            ->tenantRegistration(RegisterCompany::class)
+            ->tenantProfile(EditCompany::class)
+            ->navigationGroups([
+                NavigationGroup::make('Billing'),
+                NavigationGroup::make('Accounting'),
+                NavigationGroup::make('Masters'),
+                NavigationGroup::make('Reports'),
+                NavigationGroup::make('Tools'),
             ])
             ->discoverResources(in: app_path('Filament/App/Resources'), for: 'App\Filament\App\Resources')
             ->discoverPages(in: app_path('Filament/App/Pages'), for: 'App\Filament\App\Pages')
-            ->pages([
-                Dashboard::class,
-            ])
             ->discoverWidgets(in: app_path('Filament/App/Widgets'), for: 'App\Filament\App\Widgets')
-            ->widgets([
-                AccountWidget::class,
-                FilamentInfoWidget::class,
-            ])
             ->middleware([
                 DisableBladeIconComponents::class,
                 EncryptCookies::class,
@@ -52,6 +75,13 @@ class AppPanelProvider extends PanelProvider
             ])
             ->authMiddleware([
                 Authenticate::class,
-            ]);
+            ])
+            ->authenticatedTenantRoutes(function (): void {
+                Route::get('vouchers/{voucher}/pdf', PanelVoucherPdfController::class)->name('voucher.pdf');
+                Route::get('reports/{key}/export/{format}', PanelReportExportController::class)->middleware('throttle:exports')->name('report.export');
+            })
+            ->tenantMiddleware([
+                SetCurrentCompanyFromTenant::class,
+            ], isPersistent: true);
     }
 }

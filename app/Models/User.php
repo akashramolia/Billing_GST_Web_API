@@ -49,7 +49,7 @@ class User extends Authenticatable implements FilamentUser, HasTenants, MustVeri
             return $this->is_platform_admin;
         }
 
-        return $this->account_id !== null && ! $this->account?->isSuspended();
+        return $this->account_id !== null && $this->account !== null && ! $this->account->isSuspended() && $this->account->deletion_requested_at === null;
     }
 
     public function getTenants(Panel $panel): Collection

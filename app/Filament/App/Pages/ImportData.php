@@ -1,0 +1,107 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\App\Pages;
+
+use App\Domain\Exceptions\DomainException;
+use App\Domain\Import\MasterImporter;
+use App\Models\Import;
+use BackedEnum;
+use Filament\Actions\Action;
+use Filament\Facades\Filament;
+use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Concerns\InteractsWithForms;
+use Filament\Forms\Contracts\HasForms;
+use Filament\Notifications\Notification;
+use Filament\Pages\Page;
+use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Facades\Storage;
+use UnitEnum;
+
+/** Excel import of masters (module 21, T-120). */
+class ImportData extends Page implements HasForms
+{
+    use InteractsWithForms;
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedArrowUpTray;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Tools';
+
+    protected static ?string $navigationLabel = 'Import from Excel';
+
+    protected static ?string $title = 'Import from Excel';
+
+    protected string $view = 'filament.app.pages.import-data';
+
+    /** @var array<string, mixed> */
+    public array $data = ['type' => 'clients', 'mode' => 'valid_only', 'on_existing' => 'skip'];
+
+    public ?int $importId = null;
+
+    public function form(Schema $schema): Schema
+    {
+        return $schema->statePath('data')->components([
+            Grid::make(4)->schema([
+                Select::make('type')->label('What to import')->required()->live()
+                    ->options(['clients' => 'Clients', 'suppliers' => 'Suppliers', 'products' => 'Products', 'ledgers' => 'Ledgers with opening balances']),
+                Select::make('mode')->required()->options(['valid_only' => 'Import valid rows, skip bad ones', 'all_or_nothing' => 'All or nothing']),
+                Select::make('on_existing')->label('If name already exists')->required()->options(['skip' => 'Skip it', 'update' => 'Update it']),
+                FileUpload::make('file')->label('Excel file (.xlsx)')->required()->disk('local')->directory('tmp-uploads')
+                    ->acceptedFileTypes(['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])
+                    ->maxSize((int) config('billing.import_max_kb')),
+            ]),
+        ]);
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('template')->label('Download template')->icon('heroicon-o-arrow-down-tray')->color('gray')
+                ->url(fn () => route('api.import-template', ['type' => $this->data['type'] ?? 'clients'])),
+        ];
+    }
+
+    public function check(MasterImporter $importer): void
+    {
+        $state = $this->form->getState();
+        $tmp = (string) $state['file'];
+        $company = Filament::getTenant();
+        $path = 'imports/'.$company->id.'/'.bin2hex(random_bytes(12)).'.xlsx';
+        Storage::disk('local')->move($tmp, $path);
+
+        $import = Import::query()->create([
+            'user_id' => auth()->id(), 'type' => $state['type'], 'file_path' => $path, 'mode' => $state['mode'],
+            'status' => 'pending', 'summary' => ['on_existing' => $state['on_existing']],
+        ]);
+        try {
+            $importer->validate($import);
+        } catch (DomainException $e) {
+            Notification::make()->danger()->title($e->getMessage())->send();
+
+            return;
+        }
+        $this->importId = $import->id;
+        $this->data['file'] = null;
+    }
+
+    public function commit(MasterImporter $importer): void
+    {
+        $import = Import::query()->findOrFail($this->importId);
+        try {
+            $importer->commit($import);
+            $s = $import->summary;
+            Notification::make()->success()->title("Imported: {$s['created']} new, {$s['updated']} updated, {$s['skipped']} skipped")->send();
+        } catch (DomainException $e) {
+            Notification::make()->danger()->title($e->getMessage())->persistent()->send();
+        }
+    }
+
+    public function getImport(): ?Import
+    {
+        return $this->importId ? Import::query()->find($this->importId) : null;
+    }
+}

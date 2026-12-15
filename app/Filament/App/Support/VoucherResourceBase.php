@@ -1,0 +1,134 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\App\Support;
+
+use App\Domain\Accounting\VoucherService;
+use App\Domain\Exceptions\DomainException;
+use App\Enums\VoucherStatus;
+use App\Enums\VoucherType;
+use App\Models\SharedLink;
+use App\Models\Voucher;
+use App\Support\Money;
+use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
+use Filament\Actions\EditAction;
+use Filament\Facades\Filament;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
+use Filament\Resources\Resource;
+use Filament\Schemas\Schema;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Str;
+
+/** Shared list/form/actions for the 7 voucher types. Writes go through VoucherService only. */
+abstract class VoucherResourceBase extends Resource
+{
+    protected static ?string $model = Voucher::class;
+
+    protected static ?string $recordTitleAttribute = 'voucher_number';
+
+    abstract public static function type(): VoucherType;
+
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->where('voucher_type', static::type()->value)->with(['party', 'cashBankLedger']);
+    }
+
+    public static function form(Schema $schema): Schema
+    {
+        return $schema->components(VoucherForm::components(static::type()));
+    }
+
+    public static function table(Table $table): Table
+    {
+        $type = static::type();
+
+        return $table
+            ->defaultSort('date', 'desc')
+            ->columns([
+                TextColumn::make('date')->date('d-m-Y')->sortable(),
+                TextColumn::make('voucher_number')->label('No.')->searchable()->sortable(),
+                TextColumn::make('party_display')->label($type->hasItems() ? ($type->isSalesSide() ? 'Customer' : 'Supplier') : 'Account')
+                    ->state(fn (Voucher $r) => $r->party?->name ?? $r->billing_name ?? $r->cashBankLedger?->name ?? '—'),
+                TextColumn::make('reference_no')->label('Ref.')->toggleable(isToggledHiddenByDefault: $type !== VoucherType::Purchase),
+                TextColumn::make('taxable_total')->label('Taxable')->alignEnd()->visible($type->hasItems())->formatStateUsing(fn ($state) => Money::format($state)),
+                TextColumn::make('gst')->label('GST')->alignEnd()->visible($type->hasItems())
+                    ->state(fn (Voucher $r) => Money::format(Money::sum([$r->cgst_total, $r->sgst_total, $r->igst_total]))),
+                TextColumn::make('grand_total')->label('Amount')->alignEnd()->weight('bold')->formatStateUsing(fn ($state) => Money::format($state)),
+                TextColumn::make('status')->badge()->formatStateUsing(fn ($state) => ucfirst($state->value))
+                    ->color(fn ($state) => $state === VoucherStatus::Cancelled ? 'danger' : 'success'),
+            ])
+            ->filters([
+                SelectFilter::make('status')->options(['posted' => 'Posted', 'cancelled' => 'Cancelled']),
+                Filter::make('period')->schema([
+                    DatePicker::make('from')->native(false)->displayFormat('d-m-Y'),
+                    DatePicker::make('to')->native(false)->displayFormat('d-m-Y'),
+                ])->query(fn (Builder $q, array $data) => $q
+                    ->when($data['from'] ?? null, fn ($q, $d) => $q->whereDate('date', '>=', $d))
+                    ->when($data['to'] ?? null, fn ($q, $d) => $q->whereDate('date', '<=', $d))),
+            ])
+            ->recordActions([
+                EditAction::make()->label(fn (Voucher $r) => $r->isCancelled() ? 'View' : 'Edit'),
+                ActionGroup::make(static::recordMenu()),
+            ]);
+    }
+
+    /** PDF, share, duplicate and cancel actions, used in the table and on the edit page. @return array<int, Action> */
+    public static function recordMenu(): array
+    {
+        return [
+            Action::make('pdf')->label('Open PDF / print')->icon('heroicon-o-printer')
+                ->url(fn (Voucher $record) => self::pdfUrl($record))->openUrlInNewTab(),
+            Action::make('pdfDesign')->label('PDF in another design')->icon('heroicon-o-swatch')->visible(static::type()->hasItems())
+                ->schema([Select::make('format')->options(['classic' => 'Classic', 'modern' => 'Modern', 'compact' => 'Compact'])->required(),
+                    Select::make('copy')->options(['original' => 'Original', 'duplicate' => 'Duplicate', 'triplicate' => 'Triplicate'])->default('original')])
+                ->action(fn (Voucher $record, array $data, $livewire) => $livewire->js('window.open('.json_encode(self::pdfUrl($record, $data)).', "_blank")')),
+            Action::make('share')->label('Share on WhatsApp')->icon('heroicon-o-share')
+                ->visible(fn (Voucher $record) => ! $record->isCancelled())
+                ->action(function (Voucher $record, $livewire): void {
+                    $link = SharedLink::query()->create([
+                        'voucher_id' => $record->id, 'token' => Str::random(48),
+                        'expires_at' => now()->addDays((int) config('billing.share_link_days')),
+                    ]);
+                    $company = Filament::getTenant();
+                    $url = route('share.show', ['token' => $link->token]);
+                    $text = strtr((string) $company->setting('whatsapp_message'), [
+                        '{party}' => (string) ($record->billing_name ?? $record->party?->name ?? 'Customer'), '{type}' => $record->voucher_type->label(),
+                        '{number}' => $record->voucher_number, '{date}' => $record->date->format('d-m-Y'),
+                        '{total}' => Money::format($record->grand_total), '{link}' => $url,
+                    ]);
+                    $mobile = preg_replace('/\D/', '', (string) ($record->billing_mobile ?? $record->party?->mobile ?? ''));
+                    $mobile = strlen((string) $mobile) === 10 ? '91'.$mobile : $mobile;
+                    $livewire->js('window.open('.json_encode('https://wa.me/'.$mobile.'?text='.rawurlencode($text)).', "_blank")');
+                }),
+            Action::make('duplicate')->label('Duplicate')->icon('heroicon-o-document-duplicate')
+                ->url(fn (Voucher $record) => static::getUrl('create', ['from' => $record->id])),
+            Action::make('cancel')->label('Cancel voucher')->icon('heroicon-o-x-circle')->color('danger')
+                ->visible(fn (Voucher $record) => ! $record->isCancelled())
+                ->requiresConfirmation()->modalDescription('The voucher keeps its number but its accounting and stock effect is removed. This cannot be undone.')
+                ->schema([TextInput::make('reason')->required()->maxLength(255)])
+                ->action(function (Voucher $record, array $data): void {
+                    try {
+                        app(VoucherService::class)->cancel($record, $data['reason'], auth()->user());
+                        Notification::make()->success()->title('Voucher cancelled')->send();
+                    } catch (DomainException $e) {
+                        Notification::make()->danger()->title($e->getMessage())->persistent()->send();
+                    }
+                }),
+        ];
+    }
+
+    /** @param array<string, string> $query */
+    public static function pdfUrl(Voucher $record, array $query = []): string
+    {
+        return route('filament.app.voucher.pdf', array_merge(['tenant' => Filament::getTenant(), 'voucher' => $record->id], $query));
+    }
+}

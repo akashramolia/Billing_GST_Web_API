@@ -1,0 +1,77 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\App\Resources\Groups;
+
+use App\Enums\GroupNature;
+use App\Models\AccountGroup;
+use BackedEnum;
+use Filament\Actions\EditAction;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
+use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\IconColumn;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Table;
+use UnitEnum;
+
+/** Account groups (module 04). */
+class GroupResource extends Resource
+{
+    protected static ?string $model = AccountGroup::class;
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleGroup;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Masters';
+
+    protected static ?int $navigationSort = 5;
+
+    protected static ?string $modelLabel = 'account group';
+
+    protected static ?string $slug = 'groups';
+
+    public static function form(Schema $schema): Schema
+    {
+        return $schema->components([
+            Section::make()->columns(2)->schema([
+                TextInput::make('name')->required()->maxLength(100),
+                Select::make('parent_id')->label('Under group')->searchable()
+                    ->options(fn (?AccountGroup $record) => AccountGroup::query()->when($record, fn ($q) => $q->whereKeyNot($record->id))->orderBy('name')->pluck('name', 'id'))
+                    ->disabled(fn (?AccountGroup $record) => (bool) $record?->is_system)->live()
+                    ->helperText('Leave empty to create a primary group.'),
+                Select::make('nature')->options(collect(GroupNature::cases())->mapWithKeys(fn ($c) => [$c->value => ucfirst($c->value)]))
+                    ->visible(fn ($get, ?AccountGroup $record) => ! $get('parent_id') && ! $record?->is_system),
+                Toggle::make('affects_gross_profit')->label('Affects gross profit (trading account)')
+                    ->visible(fn ($get, ?AccountGroup $record) => ! $get('parent_id') && ! $record?->is_system),
+                Textarea::make('notes')->rows(2)->columnSpanFull(),
+            ]),
+        ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table->defaultSort('name')
+            ->columns([
+                TextColumn::make('name')->searchable()->sortable(),
+                TextColumn::make('parent.name')->label('Under'),
+                TextColumn::make('nature')->badge(),
+                IconColumn::make('is_system')->label('Default')->boolean(),
+            ])
+            ->recordActions([EditAction::make()]);
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => Pages\ListGroups::route('/'),
+            'create' => Pages\CreateGroup::route('/create'),
+            'edit' => Pages\EditGroup::route('/{record}/edit'),
+        ];
+    }
+}
