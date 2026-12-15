@@ -57,7 +57,7 @@ final class GstinValidator
             return ['GSTIN check digit is invalid. Please re-check the number.'];
         }
         if ($stateCode !== null && substr($g, 0, 2) !== $stateCode) {
-            return ["GSTIN starts with ".substr($g, 0, 2)." but the selected state code is {$stateCode}."];
+            return ['GSTIN starts with '.substr($g, 0, 2)." but the selected state code is {$stateCode}."];
         }
 
         return [];

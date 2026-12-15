@@ -8,10 +8,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Str;
 
 class Company extends Model
 {
     use SoftDeletes;
+
+    protected $attributes = ['gst_registration_type' => 'regular', 'is_active' => true];
 
     protected $fillable = [
         'name', 'address', 'city', 'state_id', 'pincode', 'gstin', 'pan', 'mobile', 'email',
@@ -27,7 +30,7 @@ class Company extends Model
     {
         static::creating(function (Company $company): void {
             if (empty($company->slug)) {
-                $company->slug = \Illuminate\Support\Str::lower(\Illuminate\Support\Str::random(10));
+                $company->slug = Str::lower(Str::random(10));
             }
         });
     }
@@ -65,7 +68,7 @@ class Company extends Model
 
     public function isGstRegistered(): bool
     {
-        return $this->gst_registration_type === 'regular';
+        return $this->gst_registration_type !== 'unregistered';
     }
 
     /** @return HasMany<Ledger, $this> */

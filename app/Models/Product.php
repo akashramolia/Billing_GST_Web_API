@@ -19,6 +19,8 @@ class Product extends Model
 
     public const TYPE_SERVICE = 'service';
 
+    protected $attributes = ['type' => 'goods', 'is_active' => true, 'gst_rate' => '0'];
+
     protected $fillable = [
         'category_id', 'unit_id', 'name', 'code', 'barcode', 'type', 'hsn_sac', 'gst_rate', 'purchase_rate', 'sales_rate',
         'rate_includes_tax', 'opening_qty', 'opening_rate', 'min_stock_alert', 'is_active',
@@ -58,7 +60,7 @@ class Product extends Model
 
     public function isGoods(): bool
     {
-        return $this->type === self::TYPE_GOODS;
+        return $this->type !== self::TYPE_SERVICE;
     }
 
     public function isUsed(): bool

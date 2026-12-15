@@ -8,6 +8,8 @@ use App\Enums\DrCr;
 use App\Enums\PartyType;
 use App\Enums\SystemLedger;
 use App\Models\Concerns\BelongsToCompany;
+use App\Support\Money;
+use Brick\Math\BigDecimal;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -17,6 +19,8 @@ class Ledger extends Model
 {
     use BelongsToCompany;
     use SoftDeletes;
+
+    protected $attributes = ['opening_balance' => '0', 'opening_type' => 'dr', 'is_active' => true, 'is_system' => false];
 
     protected $fillable = [
         'group_id', 'name', 'code', 'opening_balance', 'opening_type', 'party_type', 'gst_applicable', 'gstin', 'pan',
@@ -69,9 +73,9 @@ class Ledger extends Model
     }
 
     /** Signed opening: positive = Dr. */
-    public function signedOpening(): \Brick\Math\BigDecimal
+    public function signedOpening(): BigDecimal
     {
-        $amount = \App\Support\Money::of($this->opening_balance);
+        $amount = Money::of($this->opening_balance);
 
         return $this->opening_type === DrCr::Cr ? $amount->negated() : $amount;
     }

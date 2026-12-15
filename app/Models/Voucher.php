@@ -9,6 +9,7 @@ use App\Enums\VoucherStatus;
 use App\Enums\VoucherType;
 use App\Models\Concerns\BelongsToCompany;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -129,8 +130,8 @@ class Voucher extends Model
         return $this->status === VoucherStatus::Cancelled;
     }
 
-    /** @return \Illuminate\Database\Eloquent\Collection<int, Activity> */
-    public function history(): \Illuminate\Database\Eloquent\Collection
+    /** @return Collection<int, Activity> */
+    public function history(): Collection
     {
         return Activity::query()->where('subject_type', self::class)->where('subject_id', $this->id)->latest('id')->get();
     }
