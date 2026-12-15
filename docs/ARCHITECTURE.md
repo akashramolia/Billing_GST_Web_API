@@ -55,6 +55,7 @@ No new website slot is available, so the app is deployed as a **module inside `a
         └── build/               # Vite assets
 ```
 
+- The main `aristo.org.in` website comes from a separate repo (Aristo-Business). Its deploy must never delete or overwrite `public_html/billing/` (see TASKS T-011).
 - `APP_URL=https://aristo.org.in/billing`; all routes are generated relative to this.
 - `storage/app/private` holds logos, generated PDFs, imports. Public logos served via `storage:link` equivalent inside `public_html/billing/storage` or via a signed route.
 - **Cron (Hostinger hPanel → Cron Jobs), every minute:**

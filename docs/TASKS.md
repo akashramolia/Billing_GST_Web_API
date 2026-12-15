@@ -47,6 +47,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | T-008 | Daily backup (spatie/laravel-backup), encrypted, retention 7d+4w | SECURITY §8 | P0 | Todo | 0% | |
 | T-009 | Security headers, HTTPS redirect, deny dotfiles/vendor | SECURITY §5–6 | P0 | Todo | 0% | |
 | T-010 | Error tracking/log rotation (daily, 14 days) | STANDARDS §8 | P1 | Todo | 0% | |
+| T-011 | Protect `public_html/billing` from the main site's deploy: check how the Aristo-Business repo deploys aristo.org.in and exclude the `billing/` folder (no wipe on Git deploy or rsync `--delete`); add a "Billing" link on the main site | ARCH §3 | P0 | Todo | 0% | Separate repos confirmed fine (15 Dec). Need Akash to share Aristo-Business deploy method |
 
 ## 1. Foundation (domain core)
 
@@ -204,7 +205,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 
 | Area | P0 tasks | Done | Progress |
 |---|---|---|---|
-| Setup | 9 | 0 | 0% |
+| Setup | 10 | 0 | 0% |
 | Foundation | 16 | 0 | 0% |
 | Auth & SaaS | 5 | 0 | 0% |
 | Masters | 7 | 0 | 0% |
@@ -214,10 +215,11 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | Dashboard & settings | 2 | 0 | 0% |
 | API | 9 | 0 | 0% |
 | Launch | 5 | 0 | 0% |
-| **Total P0** | **74** | **0** | **0%** |
+| **Total P0** | **75** | **0** | **0%** |
 
 ## Change log
 
 | Date | Change |
 |---|---|
+| 2026-12-15 | Added T-011 (protect /billing from main-site deploy). |
 | 2026-12-15 | Initial task list created from client spec + Akash's answers (docs only, no development). |
