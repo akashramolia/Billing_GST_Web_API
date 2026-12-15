@@ -1,0 +1,43 @@
+# 17 — Accounting Reports
+
+## Purpose
+Tally-style books and final accounts, computed live from `ledger_entries` + opening balances + FIFO closing stock.
+
+## Common features
+Date range, monthly summary toggle, FY selector, ledger filter, group filter, PDF + XLSX export, drill-down (group → ledger → voucher), cancelled vouchers excluded, "Difference in opening balances" shown when openings don't tally.
+
+## Reports
+| # | Key | Report | Notes |
+|---|---|---|---|
+| 1 | `day-book` | Day Book | All vouchers in date range: date, type, no, party/particulars, Dr, Cr |
+| 2 | `cash-book` | Cash Book | Ledger book for Cash-in-Hand ledgers with running balance |
+| 3 | `bank-book` | Bank Book | Per bank ledger |
+| 4 | `ledger` | Ledger Book | Opening, entries (date, particulars = contra ledger(s), voucher type/no, Dr, Cr, running balance), closing; monthly summary view |
+| 5 | `group-summary` | Group Summary | Group → sub-groups/ledgers with opening, Dr, Cr, closing |
+| 6 | `trial-balance` | Trial Balance | Group-wise (collapsible) or ledger-wise; closing Dr/Cr; totals must match; opening/period/closing columns option |
+| 7 | `profit-loss` | Profit & Loss A/c | Trading section: Opening stock + Purchases (net of returns) + Direct exp vs Sales (net of returns) + Direct income + Closing stock (FIFO) ⇒ Gross profit; then Indirect exp/income ⇒ Net profit |
+| 8 | `balance-sheet` | Balance Sheet | Liabilities (Capital incl. current P&L, Loans, Current Liabilities incl. Duties & Taxes, Creditors) vs Assets (Fixed, Investments, Current Assets incl. Closing stock, Debtors, Cash, Bank); must balance |
+| 9 | `receivables` | Receivable Outstanding | Bill-wise for debtors with due dates and ageing |
+| 10 | `payables` | Payable Outstanding | Bill-wise for creditors |
+| 11 | `bill-wise` | Bill-wise Outstanding | Per party, each bill: amount, adjusted, pending, due, overdue days |
+| 12 | `voucher-register` | Voucher Register | Any type, filterable |
+| 13 | `journal-register` | Journal Register | |
+| 14 | `payment-register` | Payment Register | Mode-wise totals |
+| 15 | `receipt-register` | Receipt Register | Mode-wise totals |
+| 16 | `credit-note-register` | Credit Note Register | With original invoice ref |
+| 17 | `debit-note-register` | Debit Note Register | With original bill ref |
+| 18 | `gst-input` | GST Input Tax Report | Input CGST/SGST/IGST by voucher, rate-wise, supplier-wise; less DN |
+| 19 | `gst-output` | GST Output Tax Report | Output CGST/SGST/IGST by voucher, rate-wise, customer-wise; less CN; net payable = output − input |
+| 20 | `cash-flow` | Cash Flow Statement | Simple direct method: opening cash+bank, inflows by ledger group, outflows by group, closing (v1); indirect method later |
+
+## Rules
+1. Closing stock in P&L/BS = FIFO value at period end (module 08). Opening stock for FY = FIFO value at FY start − 1 day (first FY: opening stock values of products).
+2. Current-year net profit appears in BS under Capital Account as "Profit & Loss A/c".
+3. FY carry-forward: next FY opening balance for BS ledgers = previous closing; income/expense ledgers start at zero; previous profit added to the `Profit & Loss A/c` ledger opening. Computed, not stored, so edits in an old FY flow forward automatically.
+4. Trial Balance always balances; if not, it's a bug (test asserts it).
+
+## API
+`GET /companies/{c}/reports/{key}?from&to&fy&ledger_id&group_id&monthly=1&export=pdf|xlsx`.
+
+## Acceptance criteria
+- After TESTING §3 scenario, TB totals equal, P&L net profit equals BS balancing figure, cash book closing equals cash ledger balance.

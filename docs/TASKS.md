@@ -1,0 +1,223 @@
+# Tasks — Aristo: Billing & GST (Web + API)
+
+> **Nothing here is started.** Development begins only when Akash releases tasks.
+> Launch target: **22 Dec 2026** (7 days from 15 Dec).
+
+## How to use this file
+
+- **Priority:** `P0` = must ship for 22 Dec launch · `P1` = ship at launch if time allows, else first week after · `P2` = post-launch.
+- **Status:** `Todo` · `In progress` · `Blocked` · `Review` (PR open) · `Done` (merged + tests green).
+- **Progress:** 0–100 %. Update in the same PR as the work.
+- **Notes:** decisions, blockers, PR links, questions for Akash.
+- Task ids are stable; never renumber. Add new tasks at the end of their section with the next free id.
+- A task is `Done` only when acceptance criteria in its module doc pass (see RULES G3).
+
+## Launch risk (read first)
+
+The full client spec (7 voucher types, 35+ reports, accounting engine, SaaS panels, API, mobile app) is roughly 6–10 weeks of work for one developer. For 22 Dec, the P0 list below is the **minimum credible launch**: sign-up → company → masters → sales/purchase/receipt/payment/journal/CN/DN with correct GST and double-entry → invoice PDF + WhatsApp → core reports → API for the app. Everything else is P1/P2.
+Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outside our control; the app submission should happen by ~19–20 Dec to have a chance.
+
+## Open decisions for Akash
+
+| # | Question | Proposed default | Status |
+|---|---|---|---|
+| D1 | Use Filament 5 for both admin and subscriber panels? | Yes (fastest path to launch) | Open |
+| D2 | Voucher edit: Tally-style replace + audit log, or explicit reversal entries? | Replace + full audit snapshot | Open |
+| D3 | Allow negative stock? | Yes with warning (company setting) | Open |
+| D4 | Free plan limits (companies, vouchers/month)? | No limits at launch | Open |
+| D5 | Deploy method: GitHub Actions → SSH/rsync to Hostinger, or Hostinger Git deploy? | GitHub Actions + SSH | Open |
+| D6 | Invoice formats at launch: 3 (Classic, Modern, Compact)? | Classic only P0, other two P1 | Open |
+| D7 | Excel import at launch or first week after? | P1 | Open |
+| D8 | URL paths `/billing`, `/billing/app`, `/billing/admin`, `/billing/api/v1` OK? | Yes | Open |
+| D9 | Support email / sender address for verification & reset mails (Hostinger mailbox)? | e.g. `billing@aristo.org.in` | Open |
+
+---
+
+## 0. Setup & infrastructure
+
+| ID | Task | Module | Pri | Status | Progress | Notes |
+|---|---|---|---|---|---|---|
+| T-001 | Create Laravel 13 project, strict types, Pint, Larastan, Pest, CI workflow (MySQL service) | STANDARDS | P0 | Todo | 0% | |
+| T-002 | Install Filament 5, create `admin` and `app` panels with paths `/admin`, `/app` | ARCH §2 | P0 | Todo | 0% | Depends D1 |
+| T-003 | Config `APP_URL=/billing` subfolder, cookie name/path, timezone Asia/Kolkata, `config/billing.php` | ARCH §3 | P0 | Todo | 0% | |
+| T-004 | Hostinger: create MySQL DB/user, set PHP 8.3+, create `billing_app` dir, `public_html/billing` entry, `.htaccess` | ARCH §3 | P0 | Todo | 0% | Don't touch existing site files |
+| T-005 | Deployment pipeline (build assets, composer --no-dev, rsync, migrate, optimize) | ARCH §3 | P0 | Todo | 0% | Depends D5 |
+| T-006 | Cron: `schedule:run` every minute; queue worker via scheduler | ARCH §3 | P0 | Todo | 0% | |
+| T-007 | Mail (SMTP via Hostinger mailbox) for verification/reset | 01 | P0 | Todo | 0% | Depends D9 |
+| T-008 | Daily backup (spatie/laravel-backup), encrypted, retention 7d+4w | SECURITY §8 | P0 | Todo | 0% | |
+| T-009 | Security headers, HTTPS redirect, deny dotfiles/vendor | SECURITY §5–6 | P0 | Todo | 0% | |
+| T-010 | Error tracking/log rotation (daily, 14 days) | STANDARDS §8 | P1 | Todo | 0% | |
+
+## 1. Foundation (domain core)
+
+| ID | Task | Module | Pri | Status | Progress | Notes |
+|---|---|---|---|---|---|---|
+| T-020 | Migrations: SaaS tables (accounts, users, plans, subscriptions) + seed Free plan | ARCH §8.1 | P0 | Todo | 0% | |
+| T-021 | Migrations: states, companies, financial_years, voucher_series, invoice_templates + seeders (states with GST codes, units) | ARCH §8.2 | P0 | Todo | 0% | |
+| T-022 | Migrations: account_groups, ledgers, units, product_categories, products | ARCH §8.3–8.4 | P0 | Todo | 0% | |
+| T-023 | Migrations: vouchers, voucher_items, ledger_entries, bill_references, stock_movements, stock_fifo_layers, shared_links, imports, exports, audits | ARCH §8.5–8.6 | P0 | Todo | 0% | |
+| T-024 | `BelongsToCompany` trait + global scope + `EnsureCompanyAccess` middleware + scoped bindings | SECURITY §1 | P0 | Todo | 0% | |
+| T-025 | Enums (VoucherType, GroupNature, DrCr, PaymentMode, PartyType, VoucherStatus) + `MoneyCast` + `Money` helper (Indian format, in words) | STANDARDS §4 | P0 | Todo | 0% | |
+| T-026 | `PlanGate` service (always-allow for Free) | ARCH §5 | P0 | Todo | 0% | |
+| T-027 | `CompanyProvisioner` (groups, system ledgers, FY, series, settings) + tests | 03, ARCH §8.7 | P0 | Todo | 0% | |
+| T-028 | `GstinValidator` (format, checksum, state, PAN) + tests | 09 | P0 | Todo | 0% | |
+| T-029 | `GstCalculator` (line + totals + round off) + known-answer tests | 09, TESTING §3 | P0 | Todo | 0% | |
+| T-030 | `VoucherNumberService` with row lock + concurrency test | 10 | P0 | Todo | 0% | |
+| T-031 | `PostingEngine` post/unpost for all 7 types + balance validation + property test | 10 | P0 | Todo | 0% | |
+| T-032 | `FifoStockService` (in/out/rebuild/valuation) + tests | 08 | P0 | Todo | 0% | |
+| T-033 | Bill references (new/against/advance/on_account) + outstanding calc | 10, 13 | P0 | Todo | 0% | |
+| T-034 | Audit logging for vouchers and masters | 10, SECURITY §8 | P0 | Todo | 0% | |
+| T-035 | Generic Actions: CreateVoucher, UpdateVoucher, CancelVoucher, DuplicateVoucher (+ idempotency `client_uuid`) | 10 | P0 | Todo | 0% | |
+
+## 2. Auth & SaaS
+
+| ID | Task | Module | Pri | Status | Progress | Notes |
+|---|---|---|---|---|---|---|
+| T-040 | Web sign-up, email verify, login, logout, forgot/reset, throttling | 01 | P0 | Todo | 0% | |
+| T-041 | Profile, change password, devices list/revoke | 01 | P0 | Todo | 0% | |
+| T-042 | Account deletion request (in-app + public web page) + purge job | 01 | P0 | Todo | 0% | Required by Play Store / App Store |
+| T-043 | Admin panel: dashboard stats, subscribers list/detail, suspend/reactivate | 02 | P0 | Todo | 0% | |
+| T-044 | Admin panel: plans CRUD, audit log viewer, system health (backup, failed jobs) | 02 | P1 | Todo | 0% | |
+| T-045 | Public landing page `/billing` + privacy policy + terms pages | 01 | P0 | Todo | 0% | Stores need privacy URL |
+
+## 3. Masters (web)
+
+| ID | Task | Module | Pri | Status | Progress | Notes |
+|---|---|---|---|---|---|---|
+| T-050 | Company CRUD + logo + switcher + first-company onboarding | 03 | P0 | Todo | 0% | |
+| T-051 | Financial years (create next, select, lock/unlock) | 03 | P0 | Todo | 0% | |
+| T-052 | Voucher series management | 03 | P1 | Todo | 0% | Defaults auto-created in P0 |
+| T-053 | Accounting groups tree CRUD | 04 | P0 | Todo | 0% | |
+| T-054 | Ledger master CRUD + opening balances + delete protection | 05 | P0 | Todo | 0% | |
+| T-055 | Client master + supplier master (views over ledgers) + search | 06 | P0 | Todo | 0% | |
+| T-056 | Client/supplier detail tabs (history, outstanding) | 06 | P1 | Todo | 0% | |
+| T-057 | Categories + units CRUD | 07 | P0 | Todo | 0% | |
+| T-058 | Product master CRUD + opening stock + low-stock flag | 07 | P0 | Todo | 0% | |
+
+## 4. Vouchers (web)
+
+| ID | Task | Module | Pri | Status | Progress | Notes |
+|---|---|---|---|---|---|---|
+| T-060 | Sales invoice entry screen (live GST, keyboard grid), list, view, edit, cancel, duplicate | 11 | P0 | Todo | 0% | |
+| T-061 | Purchase entry, list, edit, cancel, duplicate-bill check | 12 | P0 | Todo | 0% | |
+| T-062 | Receipt voucher with bill-wise allocation | 13 | P0 | Todo | 0% | |
+| T-063 | Payment voucher with bill-wise allocation | 13 | P0 | Todo | 0% | |
+| T-064 | Journal voucher (multi-line, balanced) | 14 | P0 | Todo | 0% | Presets (depreciation etc.) P1 |
+| T-065 | Credit note (item + financial, link to invoice, stock in) | 15 | P0 | Todo | 0% | |
+| T-066 | Debit note (item + financial, link to bill, stock out) | 15 | P0 | Todo | 0% | |
+| T-067 | Voucher history (audit) tab | 10 | P1 | Todo | 0% | |
+| T-068 | Journal presets (depreciation, outstanding/prepaid expenses, provisions) | 14 | P1 | Todo | 0% | |
+
+## 5. PDF, print, share
+
+| ID | Task | Module | Pri | Status | Progress | Notes |
+|---|---|---|---|---|---|---|
+| T-070 | Invoice PDF — Classic format (Rule 46 complete, multi-page, ₹ font, amount in words) | 19 | P0 | Todo | 0% | |
+| T-071 | Invoice formats Modern + Compact, format selector per invoice + default | 19 | P1 | Todo | 0% | Depends D6 |
+| T-072 | PDFs for receipt, payment, CN, DN, journal | 19 | P0 | Todo | 0% | |
+| T-073 | Share links + WhatsApp share (wa.me) + public PDF route | 19 | P0 | Todo | 0% | |
+| T-074 | Print from web (open PDF + print dialog), copy labels | 19 | P0 | Todo | 0% | |
+
+## 6. Reports
+
+| ID | Task | Module | Pri | Status | Progress | Notes |
+|---|---|---|---|---|---|---|
+| T-080 | Report framework: filters (date, FY, month), totals, PDF + XLSX export, drill-down | 16, 17 | P0 | Todo | 0% | |
+| T-081 | Sales register (daily/monthly/yearly/date-wise) + customer-wise + product-wise | 16 | P0 | Todo | 0% | |
+| T-082 | Monthly sales summary | 16 | P0 | Todo | 0% | |
+| T-083 | GST rate-wise report (output + input) | 16 | P0 | Todo | 0% | |
+| T-084 | Purchase register (+ supplier-wise) | 16 | P0 | Todo | 0% | |
+| T-085 | Current stock + stock register | 16, 08 | P0 | Todo | 0% | |
+| T-086 | Customer & supplier outstanding (with ageing) | 16 | P0 | Todo | 0% | |
+| T-087 | Quantity reports (product, monthly, category, total) | 16 | P1 | Todo | 0% | |
+| T-088 | HSN summary | 16 | P1 | Todo | 0% | |
+| T-089 | Day book, ledger book, cash book, bank book | 17 | P0 | Todo | 0% | |
+| T-090 | Trial balance, group summary | 17 | P0 | Todo | 0% | |
+| T-091 | Profit & loss (with FIFO closing stock), balance sheet | 17 | P0 | Todo | 0% | |
+| T-092 | Bill-wise outstanding, receivables, payables | 17 | P1 | Todo | 0% | Basic outstanding in T-086 is P0 |
+| T-093 | Registers: voucher, journal, payment, receipt, CN, DN | 17 | P1 | Todo | 0% | |
+| T-094 | GST input / output tax reports | 17 | P1 | Todo | 0% | Rate-wise in T-083 is P0 |
+| T-095 | Cash flow statement (direct method) | 17 | P2 | Todo | 0% | |
+| T-096 | P&L summary report (billing menu shortcut) | 16 | P1 | Todo | 0% | |
+
+## 7. Dashboard & settings
+
+| ID | Task | Module | Pri | Status | Progress | Notes |
+|---|---|---|---|---|---|---|
+| T-100 | Dashboard tiles + low stock list + quick actions | 18 | P0 | Todo | 0% | |
+| T-101 | Dashboard charts (monthly sales, monthly GST) | 18 | P1 | Todo | 0% | |
+| T-102 | Company settings: GST config, invoice customisation, round-off, negative stock, WhatsApp template | 20 | P0 | Todo | 0% | |
+| T-103 | Subscriber data export (ZIP of XLSX + JSON) | 20 | P1 | Todo | 0% | |
+| T-104 | Queued large exports with download link | 20 | P2 | Todo | 0% | |
+
+## 8. REST API (for Flutter app)
+
+| ID | Task | Module | Pri | Status | Progress | Notes |
+|---|---|---|---|---|---|---|
+| T-110 | API skeleton: v1 routes, Sanctum, envelopes, error codes, rate limits | 22 | P0 | Todo | 0% | Coordinate with app thread |
+| T-111 | Auth endpoints (register, login, logout, forgot/reset, me, password, devices, delete-account) | 22 | P0 | Todo | 0% | |
+| T-112 | Lookup endpoints (states, units, gst-rates, templates) | 22 | P0 | Todo | 0% | |
+| T-113 | Companies, FYs, settings, dashboard endpoints | 22 | P0 | Todo | 0% | |
+| T-114 | Masters endpoints (groups, ledgers, clients, suppliers, categories, units, products, stock) | 22 | P0 | Todo | 0% | |
+| T-115 | Voucher endpoints for all 7 types (+ calculate, cancel, duplicate, pdf, share-link) | 22 | P0 | Todo | 0% | |
+| T-116 | Report endpoints (JSON + export) | 22 | P0 | Todo | 0% | Same report classes as web |
+| T-117 | Tenant-isolation test suite across all endpoints | TESTING §4 | P0 | Todo | 0% | |
+| T-118 | API docs kept in sync with app repo `docs/API_CONTRACT.md` | 22 | P0 | Todo | 0% | |
+
+## 9. Import
+
+| ID | Task | Module | Pri | Status | Progress | Notes |
+|---|---|---|---|---|---|---|
+| T-120 | Excel import: clients, suppliers, products, ledgers (templates, preview, errors, commit) | 21 | P1 | Todo | 0% | Depends D7 |
+| T-121 | Tally XML import (masters) | 21 | P2 | Todo | 0% | |
+| T-122 | Tally XML import (vouchers), Excel voucher import | 21 | P2 | Todo | 0% | |
+
+## 10. Launch QA & release
+
+| ID | Task | Module | Pri | Status | Progress | Notes |
+|---|---|---|---|---|---|---|
+| T-130 | End-to-end manual QA script (TESTING §8) on staging subfolder | TESTING | P0 | Todo | 0% | |
+| T-131 | Cross-tenant manual test with two accounts | SECURITY §11 | P0 | Todo | 0% | |
+| T-132 | Accounting tie-out: TB balances, P&L = BS difference, GST report = tax ledgers | TESTING §3 | P0 | Todo | 0% | |
+| T-133 | Production deploy, smoke test, backup verified | ARCH §3 | P0 | Todo | 0% | |
+| T-134 | Store listing support URLs (privacy, delete account, support email) live | 01 | P0 | Todo | 0% | Needed by app thread |
+
+## 11. Post-launch backlog (P2)
+
+| ID | Task | Module | Pri | Status | Progress | Notes |
+|---|---|---|---|---|---|---|
+| T-200 | Paid plans + Razorpay + trials + limit enforcement | 02, 23 | P2 | Todo | 0% | |
+| T-201 | Multi-user with roles | 23 | P2 | Todo | 0% | |
+| T-202 | GSTR-1 report + JSON export, GSTR-3B summary | 16, 23 | P2 | Todo | 0% | |
+| T-203 | e-Invoice (IRN/QR) | 23 | P2 | Todo | 0% | |
+| T-204 | e-Way Bill | 23 | P2 | Todo | 0% | |
+| T-205 | Reverse-charge (RCM) tax posting | 09 | P2 | Todo | 0% | |
+| T-206 | Barcode field + scan entry | 07, 23 | P2 | Todo | 0% | |
+| T-207 | Thermal printer formats (58/80 mm) | 19, 23 | P2 | Todo | 0% | |
+| T-208 | Offline sync API support for app | 23 | P2 | Todo | 0% | |
+| T-209 | Contra voucher, stock journal, bank reconciliation | 23 | P2 | Todo | 0% | |
+| T-210 | Subscriber self-restore | 20 | P2 | Todo | 0% | |
+| T-211 | 2FA for admins | SECURITY | P2 | Todo | 0% | |
+| T-212 | Monthly backup restore drill | SECURITY §8 | P2 | Todo | 0% | |
+
+## Progress summary
+
+| Area | P0 tasks | Done | Progress |
+|---|---|---|---|
+| Setup | 9 | 0 | 0% |
+| Foundation | 16 | 0 | 0% |
+| Auth & SaaS | 5 | 0 | 0% |
+| Masters | 7 | 0 | 0% |
+| Vouchers | 7 | 0 | 0% |
+| PDF & share | 4 | 0 | 0% |
+| Reports | 10 | 0 | 0% |
+| Dashboard & settings | 2 | 0 | 0% |
+| API | 9 | 0 | 0% |
+| Launch | 5 | 0 | 0% |
+| **Total P0** | **74** | **0** | **0%** |
+
+## Change log
+
+| Date | Change |
+|---|---|
+| 2026-12-15 | Initial task list created from client spec + Akash's answers (docs only, no development). |
