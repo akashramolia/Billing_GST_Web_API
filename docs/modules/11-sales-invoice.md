@@ -1,0 +1,32 @@
+# 11 — Sales Invoice (Sales Voucher)
+
+## Purpose
+Create GST tax invoices quickly; each invoice is the Sales voucher (posting + stock out in one go).
+
+## Scope
+- **v1:** create/edit/view/list; auto number series; cash or credit sale; party picker with "add new client" inline; product lines with auto rate/HSN/GST; discount %; live CGST/SGST/IGST; round off; terms; narration; PDF (selectable format, module 19); print; WhatsApp share; duplicate; cancel; stock reduction; due date from credit days; credit-limit warning.
+- **Later:** barcode scan entry, shipping address / consignee, transport details (e-way), e-Invoice IRN/QR, multiple price lists, quotation/proforma/delivery challan → invoice conversion, recurring invoices, thermal print.
+
+## Fields
+Header: Series, Invoice No (auto, read-only), Date*, Customer* (or Cash), Billing address (from party, editable on invoice), Party GSTIN (from party), Place of Supply* (default party state), Reverse Charge (Yes/No), Payment Terms / Credit days → Due date, Sales Ledger (default `Sales`), Invoice format (default from settings), Narration.
+Lines: Product*, Description, HSN (auto), Qty*, Unit (auto), Rate* (auto from product), Discount %, Taxable (calc), GST % (auto), CGST, SGST, IGST (calc), Amount (calc).
+Footer: Taxable total, CGST, SGST, IGST, Round off, **Grand total**, amount in words, terms & conditions, bank details.
+
+## Behaviour & rules
+1. Totals via GST engine (module 09); posting via engine (module 10).
+2. Stock out per goods line (FIFO, module 08). Blocked if stock would go negative, unless the company setting allows negative stock (default No).
+3. Customer state ≠ company state ⇒ IGST automatically; changing Place of Supply recalculates.
+4. Cash sale: party = system `Cash` ledger; customer name/mobile can be typed for printing (stored on voucher as `billing_name`, `billing_mobile`).
+5. Edit/cancel per module 10. Cancelled invoices print with a "CANCELLED" watermark.
+6. Invoice number unique per company + FY + series (Rule B5).
+
+## Screens
+Invoice list (date, no, party, taxable, tax, total, status, due; filters: date range, party, status) → actions View, Edit, PDF, Print, Share, Duplicate, Cancel. Fast entry screen (keyboard grid). Invoice view page (rendered like print).
+
+## API
+`GET/POST /companies/{c}/sales-invoices`, `GET/PUT /sales-invoices/{id}`, `POST /sales-invoices/calculate`, `POST /sales-invoices/{id}/cancel`, `POST /sales-invoices/{id}/duplicate`, `GET /sales-invoices/{id}/pdf?format=`, `POST /sales-invoices/{id}/share-link`.
+
+## Acceptance criteria
+- Invoice of TESTING §3 case 1 produces exact totals, entries, stock −10, number `INV/26-27/0001`.
+- Editing qty updates entries and stock; no duplicate entries.
+- PDF shows all mandatory GST invoice particulars (Rule 46: supplier name/address/GSTIN, serial no ≤ 16 chars, date, recipient name/address/GSTIN, HSN, description, qty+unit, value, discount, taxable value, rate & amount of each tax, place of supply with state, reverse charge, signature).
