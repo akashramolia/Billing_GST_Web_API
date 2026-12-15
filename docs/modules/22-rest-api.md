@@ -40,9 +40,9 @@ HTTP: 200, 201, 204, 401, 403, 404, 409, 422, 429, 500.
 | Method | Path |
 |---|---|
 | GET, POST | `/companies` |
-| GET, PUT, DELETE | `/companies/{company}` |
+| GET, PUT, DELETE | `/companies/{company}` (PUT is partial: send only the fields to change) |
 | POST | `/companies/{company}/logo` (multipart `logo`: png/jpg/webp ≤ 1 MB) · GET same path returns the image (auth); `logo_url` in the company resource points here |
-| GET, PUT | `/companies/{company}/settings` |
+| GET, PUT | `/companies/{company}/settings` (partial). Keys: round_off, allow_negative_stock, rates_include_tax, invoice_template, invoice_copies, invoice_terms, show_discount_column, show_hsn, default_sales_ledger_id, default_purchase_ledger_id (used when a sales/purchase voucher has no main_ledger_id), bank_details, upi_id, whatsapp_message, signatory. Also accepts and returns the company column gst_registration_type |
 | GET, POST | `/companies/{company}/financial-years` · POST `.../{fy}/lock` · `.../{fy}/unlock` |
 | GET, POST, PUT | `/companies/{company}/voucher-series[/{id}]` |
 | GET | `/companies/{company}/dashboard?fy=` |
@@ -56,7 +56,7 @@ HTTP: 200, 201, 204, 401, 403, 404, 409, 422, 429, 500.
 | Suppliers | same as clients under `/suppliers` |
 | Categories | `GET, POST /categories` · `PUT, DELETE /categories/{id}` |
 | Units (company) | `GET, POST /units` · `PUT, DELETE /units/{id}` |
-| Products | `GET, POST /products` · `GET, PUT, DELETE /products/{id}` · `GET /products/{id}/stock-ledger` |
+| Products | `GET, POST /products` (filters: search, category_id, gst_rate, active, low_stock=1 → stock ≤ min_stock_alert, same paginated envelope) · `GET, PUT, DELETE /products/{id}` · `GET /products/{id}/stock-ledger` |
 | Stock | `GET /stock?as_of=` |
 
 ### Vouchers (all under `/companies/{company}`)

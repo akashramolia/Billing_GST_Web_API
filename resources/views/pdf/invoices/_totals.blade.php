@@ -3,7 +3,7 @@
     <tr>
         <td style="width:60%">
             <b>Amount in words:</b> {{ $words }}<br><br>
-            @if(count($hsn) && $v->voucher_type->hasItems())
+            @if(count($hsn) && $v->voucher_type->hasItems() && $company->setting('show_hsn'))
                 <table class="b" style="font-size:7.5px">
                     <tr style="background:#f3f3f3"><th>HSN/SAC</th><th class="num">Rate</th><th class="num">Taxable</th>@if($inter)<th class="num">IGST</th>@else<th class="num">CGST</th><th class="num">SGST</th>@endif</tr>
                     @foreach($hsn as $h)

@@ -19,6 +19,7 @@ use App\Models\Unit;
 use App\Support\Money;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 
 final class ProductController extends Controller
@@ -72,8 +73,12 @@ final class ProductController extends Controller
             $all = $q->whereNotNull('min_stock_alert')->get();
             self::withStock($all);
             $filtered = $all->filter(fn (Product $p) => Money::of($p->current_stock)->isLessThanOrEqualTo(Money::of($p->min_stock_alert)))->values();
+            // Same paginated envelope as the normal list, so the app can use one parser.
+            $per = ApiResponse::perPage();
+            $current = max(1, $request->integer('page', 1));
+            $page = new LengthAwarePaginator($filtered->forPage($current, $per)->values(), $filtered->count(), $per, $current);
 
-            return ApiResponse::data(ProductResource::collection($filtered)->resolve());
+            return ApiResponse::paginated($page, ProductResource::class);
         }
 
         $page = $q->paginate(ApiResponse::perPage());

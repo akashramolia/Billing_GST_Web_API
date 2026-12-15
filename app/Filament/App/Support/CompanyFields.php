@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\App\Support;
 
+use App\Models\Ledger;
 use App\Models\State;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\DatePicker;
@@ -51,6 +52,11 @@ final class CompanyFields
                 CheckboxList::make('settings.invoice_copies')->label('Copies to print')
                     ->options(['original' => 'Original', 'duplicate' => 'Duplicate', 'triplicate' => 'Triplicate'])->columns(3),
                 Toggle::make('settings.show_discount_column')->label('Show discount column'),
+                Toggle::make('settings.show_hsn')->label('Show HSN summary on invoice'),
+                Select::make('settings.default_sales_ledger_id')->label('Default sales ledger')->placeholder('Sales Account')
+                    ->options(fn () => Ledger::query()->whereNull('party_type')->orderBy('name')->pluck('name', 'id'))->searchable(),
+                Select::make('settings.default_purchase_ledger_id')->label('Default purchase ledger')->placeholder('Purchase Account')
+                    ->options(fn () => Ledger::query()->whereNull('party_type')->orderBy('name')->pluck('name', 'id'))->searchable(),
                 Toggle::make('settings.round_off')->label('Round off invoice total to rupee'),
                 Textarea::make('settings.invoice_terms')->label('Terms & conditions')->rows(3)->columnSpanFull(),
                 Textarea::make('settings.bank_details')->label('Bank details on invoice')->rows(3),

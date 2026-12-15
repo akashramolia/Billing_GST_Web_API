@@ -33,7 +33,8 @@ final class CompanyActions
     /** @param array<string, mixed> $data */
     public function update(Company $company, array $data): Company
     {
-        $data = $this->clean($data);
+        // Partial updates (API PUT with only some fields) keep the other identity fields.
+        $data = $this->clean(array_merge($company->only(['name', 'state_id', 'gstin', 'pan']), $data));
         unset($data['books_begin_date']);
         if (isset($data['settings'])) {
             $data['settings'] = array_merge($company->settings ?? [], array_intersect_key($data['settings'], config('billing.default_settings')));
