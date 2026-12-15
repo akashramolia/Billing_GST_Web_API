@@ -1,0 +1,191 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Domain\Saas\AccountProvisioner;
+use App\Http\Controllers\Controller;
+use App\Http\Resources\ApiResponse;
+use App\Models\User;
+use Illuminate\Auth\Events\PasswordReset;
+use Illuminate\Auth\Events\Registered;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Password as PasswordRule;
+use Illuminate\Validation\ValidationException;
+
+/** Module 01 — API auth with Sanctum personal access tokens. */
+final class AuthController extends Controller
+{
+    public function register(Request $request, AccountProvisioner $provisioner): JsonResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'business_name' => ['required', 'string', 'max:150'],
+            'email' => ['required', 'email:rfc', 'max:150', 'unique:users,email'],
+            'mobile' => ['nullable', 'regex:/^[6-9]\d{9}$/'],
+            'password' => ['required', 'confirmed', PasswordRule::min(8)],
+            'device_name' => ['required', 'string', 'max:100'],
+        ]);
+
+        $user = $provisioner->register($data);
+        event(new Registered($user));
+
+        return ApiResponse::data([
+            'token' => $user->createToken($data['device_name'])->plainTextToken,
+            'user' => self::user($user),
+        ], status: 201, message: 'Account created. Please verify your email.');
+    }
+
+    public function login(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'email' => ['required', 'email'],
+            'password' => ['required', 'string'],
+            'device_name' => ['required', 'string', 'max:100'],
+        ]);
+
+        $user = User::query()->where('email', $data['email'])->first();
+        if ($user === null || ! Hash::check($data['password'], $user->password)) {
+            throw ValidationException::withMessages(['email' => ['These credentials do not match our records.']]);
+        }
+        if ($user->account === null || $user->account->isSuspended() || $user->account->deletion_requested_at !== null) {
+            return response()->json(['message' => 'Account suspended or scheduled for deletion. Contact support.', 'code' => 'ACCOUNT_SUSPENDED'], 403);
+        }
+        $user->forceFill(['last_login_at' => now()])->save();
+
+        return ApiResponse::data([
+            'token' => $user->createToken($data['device_name'])->plainTextToken,
+            'user' => self::user($user),
+        ]);
+    }
+
+    public function logout(Request $request): JsonResponse
+    {
+        $request->user()->currentAccessToken()?->delete();
+
+        return ApiResponse::data(null, message: 'Logged out.');
+    }
+
+    public function forgotPassword(Request $request): JsonResponse
+    {
+        $request->validate(['email' => ['required', 'email']]);
+        Password::sendResetLink($request->only('email'));
+
+        // Same answer whether or not the email exists (no account enumeration).
+        return ApiResponse::data(null, message: 'If the email is registered, a reset link has been sent.');
+    }
+
+    public function resetPassword(Request $request): JsonResponse
+    {
+        $request->validate([
+            'token' => ['required'],
+            'email' => ['required', 'email'],
+            'password' => ['required', 'confirmed', PasswordRule::min(8)],
+        ]);
+
+        $status = Password::reset($request->only('email', 'password', 'password_confirmation', 'token'), function (User $user, string $password): void {
+            $user->forceFill(['password' => $password, 'remember_token' => Str::random(60)])->save();
+            $user->tokens()->delete();
+            event(new PasswordReset($user));
+        });
+
+        if ($status !== Password::PASSWORD_RESET) {
+            throw ValidationException::withMessages(['email' => [__($status)]]);
+        }
+
+        return ApiResponse::data(null, message: 'Password has been reset. Please log in.');
+    }
+
+    public function resendVerification(Request $request): JsonResponse
+    {
+        if ($request->user()->hasVerifiedEmail()) {
+            return ApiResponse::data(null, message: 'Email already verified.');
+        }
+        $request->user()->sendEmailVerificationNotification();
+
+        return ApiResponse::data(null, message: 'Verification email sent.');
+    }
+
+    public function me(Request $request): JsonResponse
+    {
+        return ApiResponse::data(self::user($request->user()));
+    }
+
+    public function updateMe(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'mobile' => ['nullable', 'regex:/^[6-9]\d{9}$/'],
+        ]);
+        $request->user()->update($data);
+
+        return ApiResponse::data(self::user($request->user()));
+    }
+
+    public function changePassword(Request $request): JsonResponse
+    {
+        $request->validate([
+            'current_password' => ['required', 'current_password:sanctum'],
+            'password' => ['required', 'confirmed', PasswordRule::min(8)],
+        ]);
+        $user = $request->user();
+        $user->forceFill(['password' => $request->string('password')->toString()])->save();
+        $current = $user->currentAccessToken();
+        $user->tokens()->when($current, fn ($q) => $q->whereKeyNot($current->id))->delete();
+
+        return ApiResponse::data(null, message: 'Password changed. Other devices were logged out.');
+    }
+
+    public function devices(Request $request): JsonResponse
+    {
+        $current = $request->user()->currentAccessToken();
+
+        return ApiResponse::data($request->user()->tokens()->latest('last_used_at')->get()->map(fn ($t) => [
+            'id' => $t->id,
+            'name' => $t->name,
+            'last_used_at' => $t->last_used_at?->toIso8601String(),
+            'created_at' => $t->created_at?->toIso8601String(),
+            'is_current' => $current !== null && $t->id === $current->id,
+        ])->all());
+    }
+
+    public function revokeDevice(Request $request, int $id): JsonResponse
+    {
+        $request->user()->tokens()->whereKey($id)->firstOrFail()->delete();
+
+        return response()->json(null, 204);
+    }
+
+    public function deleteAccount(Request $request): JsonResponse
+    {
+        $request->validate(['password' => ['required', 'current_password:sanctum']]);
+        $user = $request->user();
+        $user->account?->forceFill(['deletion_requested_at' => now()])->save();
+        $user->tokens()->delete();
+
+        return ApiResponse::data(null, message: 'Your account is scheduled for deletion in 30 days. Contact support to cancel.');
+    }
+
+    /** @return array<string, mixed> */
+    public static function user(User $user): array
+    {
+        return [
+            'id' => $user->id,
+            'name' => $user->name,
+            'email' => $user->email,
+            'mobile' => $user->mobile,
+            'email_verified' => $user->email_verified_at !== null,
+            'account' => $user->account ? [
+                'id' => $user->account->id,
+                'name' => $user->account->name,
+                'plan' => $user->account->plan?->code,
+                'status' => $user->account->status,
+            ] : null,
+        ];
+    }
+}

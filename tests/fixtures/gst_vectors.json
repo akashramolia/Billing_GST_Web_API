@@ -1,0 +1,28 @@
+{
+  "_note": "Shared GST calculation vectors. Must match the backend tests (web repo). Money as strings.",
+  "cases": [
+    {"name": "intra 18% single line", "inter": false, "lines": [{"qty": "10", "rate": "100", "disc": "0", "gst": "18"}],
+     "expect": {"taxable": "1000.00", "cgst": "90.00", "sgst": "90.00", "igst": "0.00", "round_off": "0.00", "grand": "1180.00"}},
+    {"name": "inter 18% single line", "inter": true, "lines": [{"qty": "10", "rate": "100", "disc": "0", "gst": "18"}],
+     "expect": {"taxable": "1000.00", "cgst": "0.00", "sgst": "0.00", "igst": "180.00", "round_off": "0.00", "grand": "1180.00"}},
+    {"name": "mixed rates", "inter": false, "lines": [
+        {"qty": "1", "rate": "100", "disc": "0", "gst": "0"},
+        {"qty": "1", "rate": "100", "disc": "0", "gst": "5"},
+        {"qty": "1", "rate": "100", "disc": "0", "gst": "12"},
+        {"qty": "1", "rate": "100", "disc": "0", "gst": "18"},
+        {"qty": "1", "rate": "100", "disc": "0", "gst": "28"}],
+     "expect": {"taxable": "500.00", "cgst": "31.50", "sgst": "31.50", "igst": "0.00", "round_off": "0.00", "grand": "563.00"}},
+    {"name": "discount with fractional result, round off down", "inter": false, "lines": [{"qty": "3", "rate": "33.33", "disc": "10", "gst": "18"}],
+     "expect": {"taxable": "89.99", "cgst": "8.10", "sgst": "8.10", "igst": "0.00", "round_off": "-0.19", "grand": "106.00"}},
+    {"name": "round off .50 goes up", "inter": false, "lines": [{"qty": "1", "rate": "100.50", "disc": "0", "gst": "0"}],
+     "expect": {"taxable": "100.50", "cgst": "0.00", "sgst": "0.00", "igst": "0.00", "round_off": "0.50", "grand": "101.00"}},
+    {"name": "round off .42 goes down", "inter": false, "lines": [{"qty": "1", "rate": "100.42", "disc": "0", "gst": "0"}],
+     "expect": {"taxable": "100.42", "cgst": "0.00", "sgst": "0.00", "igst": "0.00", "round_off": "-0.42", "grand": "100.00"}},
+    {"name": "quantity with 3 decimals", "inter": false, "lines": [{"qty": "1.250", "rate": "80", "disc": "0", "gst": "5"}],
+     "expect": {"taxable": "100.00", "cgst": "2.50", "sgst": "2.50", "igst": "0.00", "round_off": "0.00", "grand": "105.00"}},
+    {"name": "odd paise split, each half rounded", "inter": false, "lines": [{"qty": "1", "rate": "1", "disc": "0", "gst": "5"}],
+     "expect": {"taxable": "1.00", "cgst": "0.03", "sgst": "0.03", "igst": "0.00", "round_off": "-0.06", "grand": "1.00"}},
+    {"name": "large amount above 1 crore", "inter": true, "lines": [{"qty": "1", "rate": "12345678.90", "disc": "0", "gst": "28"}],
+     "expect": {"taxable": "12345678.90", "cgst": "0.00", "sgst": "0.00", "igst": "3456790.09", "round_off": "0.01", "grand": "15802469.00"}}
+  ]
+}

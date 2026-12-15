@@ -1,0 +1,256 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Domain\Accounting\VoucherInput;
+use App\Domain\Accounting\VoucherService;
+use App\Enums\VoucherType;
+use App\Http\Controllers\Controller;
+use App\Http\Resources\ApiResponse;
+use App\Http\Resources\VoucherResource;
+use App\Models\Company;
+use App\Models\SharedLink;
+use App\Models\Voucher;
+use App\Pdf\VoucherPdf;
+use App\Support\Money;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\Response;
+
+/**
+ * All 7 voucher types. The type comes from the route default `type`
+ * (/sales-invoices, /purchases, /receipts, /payments, /journals, /credit-notes, /debit-notes).
+ */
+final class VoucherController extends Controller
+{
+    public function __construct(private readonly VoucherService $service) {}
+
+    private function type(Request $request): ?VoucherType
+    {
+        $t = $request->route()?->defaults['type'] ?? $request->query('type');
+
+        return $t ? VoucherType::from((string) $t) : null;
+    }
+
+    /** @return array<string, mixed> */
+    public static function rules(VoucherType $type): array
+    {
+        $rules = [
+            'client_uuid' => ['nullable', 'uuid'],
+            'series_id' => ['nullable', 'integer'],
+            'date' => ['required', 'date_format:Y-m-d'],
+            'narration' => ['nullable', 'string', 'max:1000'],
+            'items' => ['required', 'array', 'min:1', 'max:500'],
+            'items.*.narration' => ['nullable', 'string', 'max:255'],
+        ];
+
+        if ($type->hasItems()) {
+            $rules += [
+                'party_ledger_id' => [$type === VoucherType::Sales || $type === VoucherType::Purchase ? 'nullable' : 'required', 'integer'],
+                'main_ledger_id' => ['nullable', 'integer'],
+                'sales_ledger_id' => ['nullable', 'integer'],
+                'purchase_ledger_id' => ['nullable', 'integer'],
+                'place_of_supply_state_id' => ['nullable', 'integer', 'exists:states,id'],
+                'reverse_charge' => ['nullable', 'boolean'],
+                'payment_terms' => ['nullable', 'string', 'max:255'],
+                'credit_days' => ['nullable', 'integer', 'min:0', 'max:3650'],
+                'template' => ['nullable', 'in:classic,modern,compact'],
+                'billing_name' => ['nullable', 'string', 'max:150'],
+                'billing_address' => ['nullable', 'string', 'max:500'],
+                'billing_mobile' => ['nullable', 'string', 'max:20'],
+                'reference_no' => [$type === VoucherType::Purchase ? 'required' : 'nullable', 'string', 'max:50'],
+                'reference_date' => ['nullable', 'date_format:Y-m-d'],
+                'items.*.product_id' => ['nullable', 'integer'],
+                'items.*.ledger_id' => ['nullable', 'integer'],
+                'items.*.description' => ['nullable', 'string', 'max:255'],
+                'items.*.qty' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
+                'items.*.rate' => ['nullable', 'numeric', 'min:0', 'max:99999999999'],
+                'items.*.amount' => ['nullable', 'numeric', 'min:0'],
+                'items.*.discount_pct' => ['nullable', 'numeric', 'min:0', 'max:100'],
+                'items.*.gst_rate' => ['nullable', 'numeric'],
+            ];
+            if ($type === VoucherType::CreditNote || $type === VoucherType::DebitNote) {
+                $rules += [
+                    'original_voucher_id' => ['nullable', 'integer'],
+                    'note_type' => ['nullable', 'in:item,financial'],
+                    'reason' => ['required', 'string', 'max:255'],
+                ];
+            }
+        } elseif ($type === VoucherType::Journal) {
+            $rules += [
+                'items' => ['required', 'array', 'min:2', 'max:500'],
+                'items.*.ledger_id' => ['required', 'integer'],
+                'items.*.dr_cr' => ['required', 'in:dr,cr'],
+                'items.*.amount' => ['required', 'numeric', 'gt:0'],
+                'items.*.allocations' => ['nullable', 'array'],
+            ];
+        } else {
+            $rules += [
+                'cash_bank_ledger_id' => ['required', 'integer'],
+                'payment_mode' => ['required', 'in:cash,bank,upi,cheque'],
+                'reference_no' => ['nullable', 'string', 'max:50'],
+                'cheque_no' => ['nullable', 'string', 'max:20'],
+                'cheque_date' => ['nullable', 'date_format:Y-m-d'],
+                'items.*.ledger_id' => ['required', 'integer'],
+                'items.*.amount' => ['required', 'numeric', 'gt:0'],
+                'items.*.allocations' => ['nullable', 'array'],
+                'items.*.allocations.*.type' => ['required', 'in:against,advance,on_account'],
+                'items.*.allocations.*.bill_reference_id' => ['nullable', 'integer'],
+                'items.*.allocations.*.amount' => ['required', 'numeric', 'gt:0'],
+            ];
+        }
+
+        return $rules;
+    }
+
+    private function input(Request $request, VoucherType $type): VoucherInput
+    {
+        // `lines` is accepted as an alias of `items` (receipt/payment/journal bodies in the contract).
+        if (! $request->has('items') && $request->has('lines')) {
+            $request->merge(['items' => $request->input('lines')]);
+        }
+        $data = $request->validate(self::rules($type));
+        // Never trust numbers as floats: re-read raw strings from the request.
+        $data['items'] = array_map(function ($row) {
+            return array_map(fn ($v) => is_float($v) || is_int($v) ? (string) $v : $v, (array) $row);
+        }, $request->input('items', []));
+
+        return VoucherInput::fromArray($type, $data);
+    }
+
+    public function index(Request $request, Company $company): JsonResponse
+    {
+        $type = $this->type($request);
+        $q = Voucher::query()->with('party')
+            ->when($type, fn ($q) => $q->where('voucher_type', $type->value))
+            ->when($request->filled('from'), fn ($q) => $q->where('date', '>=', $request->string('from')->toString()))
+            ->when($request->filled('to'), fn ($q) => $q->where('date', '<=', $request->string('to')->toString()))
+            ->when($request->filled('fy'), fn ($q) => $q->whereHas('financialYear', fn ($f) => $f->where('label', $request->string('fy')->toString())))
+            ->when($request->filled('financial_year_id'), fn ($q) => $q->where('financial_year_id', $request->integer('financial_year_id')))
+            ->when($request->filled('party_id'), fn ($q) => $q->where('party_ledger_id', $request->integer('party_id')))
+            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')->toString()))
+            ->when($request->filled('search'), function ($q) use ($request) {
+                $s = '%'.$request->string('search')->toString().'%';
+                $q->where(fn ($w) => $w->where('voucher_number', 'like', $s)->orWhere('reference_no', 'like', $s)->orWhere('billing_name', 'like', $s));
+            });
+
+        $sort = $request->string('sort', '-date')->toString();
+        $dir = str_starts_with($sort, '-') ? 'desc' : 'asc';
+        $col = in_array(ltrim($sort, '-'), ['date', 'voucher_number', 'grand_total'], true) ? ltrim($sort, '-') : 'date';
+        $q->orderBy($col, $dir)->orderBy('id', $dir);
+
+        return ApiResponse::paginated($q->paginate(ApiResponse::perPage()), VoucherResource::class);
+    }
+
+    public function show(Request $request, Company $company, Voucher $voucher): JsonResponse
+    {
+        $this->assertType($request, $voucher);
+
+        return ApiResponse::data(new VoucherResource($voucher->load(['items', 'party'])));
+    }
+
+    public function calculate(Request $request, Company $company): JsonResponse
+    {
+        $type = $this->type($request) ?? abort(404);
+
+        return ApiResponse::data($this->service->calculate($company, $this->input($request, $type)));
+    }
+
+    public function store(Request $request, Company $company): JsonResponse
+    {
+        $type = $this->type($request) ?? abort(404);
+        $voucher = $this->service->create($company, $this->input($request, $type), $request->user());
+
+        return ApiResponse::data(new VoucherResource($voucher->load(['items', 'party'])), status: $voucher->wasRecentlyCreated ? 201 : 200);
+    }
+
+    public function update(Request $request, Company $company, Voucher $voucher): JsonResponse
+    {
+        $this->assertType($request, $voucher);
+        $voucher = $this->service->update($company, $voucher, $this->input($request, $voucher->voucher_type), $request->user());
+
+        return ApiResponse::data(new VoucherResource($voucher->load(['items', 'party'])));
+    }
+
+    public function cancel(Request $request, Company $company, Voucher $voucher): JsonResponse
+    {
+        $this->assertType($request, $voucher);
+        $reason = $request->validate(['reason' => ['required', 'string', 'max:255']])['reason'];
+
+        return ApiResponse::data(new VoucherResource($this->service->cancel($voucher, $reason, $request->user())->load(['items', 'party'])));
+    }
+
+    public function duplicate(Request $request, Company $company, Voucher $voucher): JsonResponse
+    {
+        $this->assertType($request, $voucher);
+
+        return ApiResponse::data($this->service->duplicatePayload($voucher));
+    }
+
+    public function history(Request $request, Company $company, Voucher $voucher): JsonResponse
+    {
+        return ApiResponse::data($voucher->history()->map(fn ($a) => [
+            'event' => $a->event,
+            'user' => $a->causer?->name,
+            'at' => $a->created_at?->toIso8601String(),
+            'ip' => $a->properties['ip'] ?? null,
+            'old' => $a->properties['old'] ?? null,
+            'new' => $a->properties['attributes'] ?? null,
+        ])->all());
+    }
+
+    public function pdf(Request $request, Company $company, Voucher $voucher, VoucherPdf $pdf): Response
+    {
+        $this->assertType($request, $voucher);
+        $data = $request->validate(['format' => ['nullable', 'in:classic,modern,compact'], 'copy' => ['nullable', 'in:original,duplicate,triplicate']]);
+
+        return $pdf->download($company, $voucher, $data['format'] ?? null, $data['copy'] ?? 'original');
+    }
+
+    public function shareLink(Request $request, Company $company, Voucher $voucher): JsonResponse
+    {
+        $this->assertType($request, $voucher);
+        $link = SharedLink::query()->create([
+            'voucher_id' => $voucher->id,
+            'token' => Str::random(48),
+            'expires_at' => now()->addDays((int) config('billing.share_link_days')),
+        ]);
+        $url = route('share.show', ['token' => $link->token]);
+        $message = strtr((string) $company->setting('whatsapp_message'), [
+            '{party}' => (string) ($voucher->billing_name ?? $voucher->party?->name ?? 'Customer'),
+            '{type}' => $voucher->voucher_type->label(),
+            '{number}' => $voucher->voucher_number,
+            '{date}' => $voucher->date->format('d-m-Y'),
+            '{total}' => Money::format($voucher->grand_total),
+            '{link}' => $url,
+        ]);
+        $mobile = preg_replace('/\D/', '', (string) ($voucher->billing_mobile ?? $voucher->party?->mobile ?? ''));
+        if (strlen((string) $mobile) === 10) {
+            $mobile = '91'.$mobile;
+        }
+
+        return ApiResponse::data([
+            'id' => $link->id,
+            'url' => $url,
+            'expires_at' => $link->expires_at->toIso8601String(),
+            'message' => $message,
+            'whatsapp_url' => 'https://wa.me/'.($mobile ?: '').'?text='.rawurlencode($message),
+        ], status: 201);
+    }
+
+    public function revokeShareLink(Company $company, SharedLink $sharedLink): JsonResponse
+    {
+        $sharedLink->update(['revoked_at' => now()]);
+
+        return response()->json(null, 204);
+    }
+
+    private function assertType(Request $request, Voucher $voucher): void
+    {
+        $type = $request->route()?->defaults['type'] ?? null;
+        abort_if($type !== null && $voucher->voucher_type->value !== $type, 404);
+    }
+}

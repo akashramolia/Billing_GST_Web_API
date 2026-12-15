@@ -1,0 +1,76 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Domain\Import\MasterImporter;
+use App\Exports\ImportTemplateExport;
+use App\Http\Controllers\Controller;
+use App\Http\Resources\ApiResponse;
+use App\Models\Company;
+use App\Models\Import;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+
+/** Excel import of masters (module 21). */
+final class ImportController extends Controller
+{
+    public function __construct(private readonly MasterImporter $importer) {}
+
+    public function template(string $type): BinaryFileResponse
+    {
+        abort_unless(in_array($type, MasterImporter::TYPES, true), 404);
+
+        return Excel::download(new ImportTemplateExport(array_keys(MasterImporter::columns($type)), MasterImporter::sample($type)), $type.'-template.xlsx');
+    }
+
+    public function store(Request $request, Company $company): JsonResponse
+    {
+        $data = $request->validate([
+            'type' => ['required', Rule::in(MasterImporter::TYPES)],
+            'file' => ['required', 'file', 'mimes:xlsx', 'max:'.config('billing.import_max_kb')],
+            'mode' => ['nullable', Rule::in(['valid_only', 'all_or_nothing'])],
+            'on_existing' => ['nullable', Rule::in(['skip', 'update'])],
+        ]);
+        $path = $request->file('file')->storeAs('imports/'.$company->id, bin2hex(random_bytes(12)).'.xlsx', 'local');
+
+        $import = Import::query()->create([
+            'user_id' => $request->user()->id,
+            'type' => $data['type'],
+            'file_path' => $path,
+            'mode' => $data['mode'] ?? 'valid_only',
+            'status' => 'pending',
+            'summary' => ['on_existing' => $data['on_existing'] ?? 'skip'],
+        ]);
+
+        return ApiResponse::data($this->present($this->importer->validate($import)), status: 201);
+    }
+
+    public function show(Company $company, Import $import): JsonResponse
+    {
+        return ApiResponse::data($this->present($import));
+    }
+
+    public function commit(Company $company, Import $import): JsonResponse
+    {
+        return ApiResponse::data($this->present($this->importer->commit($import)));
+    }
+
+    /** @return array<string, mixed> */
+    private function present(Import $import): array
+    {
+        return [
+            'id' => $import->id,
+            'type' => $import->type,
+            'mode' => $import->mode,
+            'status' => $import->status,
+            'summary' => $import->summary,
+            'errors' => $import->errors ?? [],
+            'created_at' => $import->created_at?->toIso8601String(),
+        ];
+    }
+}

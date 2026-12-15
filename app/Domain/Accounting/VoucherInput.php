@@ -1,0 +1,75 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Accounting;
+
+use App\Enums\VoucherType;
+
+/** Validated voucher data, shared by web and API (STANDARDS §3). */
+final readonly class VoucherInput
+{
+    /** @param list<ItemInput> $items */
+    public function __construct(
+        public VoucherType $type,
+        public string $date,
+        public array $items,
+        public ?int $seriesId = null,
+        public ?int $partyLedgerId = null,
+        public ?int $cashBankLedgerId = null,
+        public ?int $mainLedgerId = null,
+        public ?string $referenceNo = null,
+        public ?string $referenceDate = null,
+        public ?int $placeOfSupplyStateId = null,
+        public bool $reverseCharge = false,
+        public ?string $paymentTerms = null,
+        public ?int $creditDays = null,
+        public ?int $originalVoucherId = null,
+        public ?string $noteType = null,
+        public ?string $reason = null,
+        public ?string $paymentMode = null,
+        public ?string $chequeNo = null,
+        public ?string $chequeDate = null,
+        public ?string $narration = null,
+        public ?string $billingName = null,
+        public ?string $billingAddress = null,
+        public ?string $billingMobile = null,
+        public ?string $template = null,
+        public ?string $clientUuid = null,
+    ) {}
+
+    /** @param array<string, mixed> $a */
+    public static function fromArray(VoucherType $type, array $a): self
+    {
+        $s = fn (string $k): ?string => isset($a[$k]) && $a[$k] !== '' ? (string) $a[$k] : null;
+        $i = fn (string $k): ?int => isset($a[$k]) && $a[$k] !== '' ? (int) $a[$k] : null;
+
+        return new self(
+            type: $type,
+            date: (string) $a['date'],
+            items: array_values(array_map(fn ($row) => ItemInput::fromArray((array) $row), $a['items'] ?? $a['lines'] ?? [])),
+            seriesId: $i('series_id'),
+            partyLedgerId: $i('party_ledger_id'),
+            cashBankLedgerId: $i('cash_bank_ledger_id'),
+            mainLedgerId: $i('main_ledger_id') ?? $i('sales_ledger_id') ?? $i('purchase_ledger_id'),
+            referenceNo: $s('reference_no'),
+            referenceDate: $s('reference_date'),
+            placeOfSupplyStateId: $i('place_of_supply_state_id'),
+            reverseCharge: (bool) ($a['reverse_charge'] ?? false),
+            paymentTerms: $s('payment_terms'),
+            creditDays: $i('credit_days'),
+            originalVoucherId: $i('original_voucher_id'),
+            noteType: $s('note_type'),
+            reason: $s('reason'),
+            paymentMode: $s('payment_mode'),
+            chequeNo: $s('cheque_no'),
+            chequeDate: $s('cheque_date'),
+            narration: $s('narration'),
+            billingName: $s('billing_name'),
+            billingAddress: $s('billing_address'),
+            billingMobile: $s('billing_mobile'),
+            template: $s('template'),
+            clientUuid: $s('client_uuid'),
+        );
+    }
+}

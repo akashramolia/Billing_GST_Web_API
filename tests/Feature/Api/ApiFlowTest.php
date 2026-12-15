@@ -1,0 +1,130 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Models\SharedLink;
+use App\Support\Tenancy\CurrentCompany;
+use Illuminate\Http\UploadedFile;
+use Laravel\Sanctum\Sanctum;
+
+/** End-to-end API flow (T-110..T-120): the same path the Flutter app takes. */
+beforeEach(function () {
+    $this->user = $this->makeUser();
+    $this->company = $this->makeCompany($this->user);
+    $this->client = $this->party('Mumbai Traders', 'customer', '27');
+    $this->supplier = $this->party('Rajkot Steel', 'supplier');
+    $this->bolt = $this->product('Bolt', '18', '200', '7');
+    app(CurrentCompany::class)->set(null);
+    Sanctum::actingAs($this->user);
+    $this->base = '/api/v1/companies/'.$this->company->id;
+});
+
+it('registers, verifies gate and logs in', function () {
+    $this->postJson('/api/v1/auth/register', [
+        'name' => 'New', 'business_name' => 'New Biz', 'email' => 'new@example.com',
+        'password' => 'Secret#123', 'password_confirmation' => 'Secret#123', 'device_name' => 'test',
+    ])->assertCreated()->assertJsonPath('data.user.email_verified', false)->assertJsonStructure(['data' => ['token']]);
+
+    $this->postJson('/api/v1/auth/login', ['email' => 'new@example.com', 'password' => 'wrong', 'device_name' => 't'])
+        ->assertStatus(422)->assertJsonPath('code', 'VALIDATION_FAILED');
+});
+
+it('creates an inter-state sales invoice with IGST and is idempotent on client_uuid', function () {
+    $payload = [
+        'client_uuid' => '1b4e28ba-2fa1-11d2-883f-0016d3cca427',
+        'date' => '2026-12-12',
+        'party_ledger_id' => $this->client->id,
+        'items' => [['product_id' => $this->bolt->id, 'qty' => '120', 'rate' => '12', 'discount_pct' => '5']],
+    ];
+
+    $first = $this->postJson($this->base.'/sales-invoices', $payload)->assertCreated()
+        ->assertJsonPath('data.voucher_number', 'INV/26-27/0001')
+        ->assertJsonPath('data.taxable_total', '1368.00')
+        ->assertJsonPath('data.igst_total', '246.24')
+        ->assertJsonPath('data.cgst_total', '0.00')
+        ->assertJsonPath('data.round_off', '-0.24')
+        ->assertJsonPath('data.grand_total', '1614.00');
+
+    $this->postJson($this->base.'/sales-invoices', $payload)->assertOk()
+        ->assertJsonPath('data.id', $first->json('data.id'));
+});
+
+it('blocks a sale beyond stock and rejects an unbalanced journal', function () {
+    $this->postJson($this->base.'/sales-invoices', [
+        'date' => '2026-12-12', 'party_ledger_id' => $this->client->id,
+        'items' => [['product_id' => $this->bolt->id, 'qty' => '201', 'rate' => '12']],
+    ])->assertStatus(422)->assertJsonPath('code', 'INSUFFICIENT_STOCK');
+
+    $cash = $this->getJson($this->base.'/ledgers?group_key=cash_in_hand')->json('data.0.id');
+    $this->postJson($this->base.'/journals', [
+        'date' => '2026-12-12',
+        'items' => [['ledger_id' => $cash, 'dr_cr' => 'dr', 'amount' => '100'], ['ledger_id' => $this->client->id, 'dr_cr' => 'cr', 'amount' => '90']],
+    ])->assertStatus(422)->assertJsonPath('code', 'UNBALANCED_VOUCHER');
+});
+
+it('allocates a receipt against a bill and keeps the trial balance equal', function () {
+    $inv = $this->postJson($this->base.'/sales-invoices', [
+        'date' => '2026-12-12', 'party_ledger_id' => $this->client->id,
+        'items' => [['product_id' => $this->bolt->id, 'qty' => '10', 'rate' => '100']],
+    ])->assertCreated();
+    $bill = $this->getJson($this->base.'/clients/'.$this->client->id.'/outstanding')->assertOk()->json('data.0');
+    expect($bill['pending'])->toBe($inv->json('data.grand_total'));
+
+    $cash = $this->getJson($this->base.'/ledgers?group_key=cash_in_hand')->json('data.0.id');
+    $this->postJson($this->base.'/receipts', [
+        'date' => '2026-12-14', 'cash_bank_ledger_id' => $cash, 'payment_mode' => 'cash',
+        'items' => [['ledger_id' => $this->client->id, 'amount' => '500', 'allocations' => [['type' => 'against', 'bill_reference_id' => $bill['id'], 'amount' => '500']]]],
+    ])->assertCreated()->assertJsonPath('data.voucher_number', 'RCT/26-27/0001');
+
+    $this->getJson($this->base.'/clients/'.$this->client->id.'/outstanding')->assertJsonPath('meta.total_pending', '680.00');
+
+    $tb = $this->getJson($this->base.'/reports/trial-balance?fy=2026-27')->assertOk()->json('meta.totals');
+    expect($tb['debit'])->toBe($tb['credit']);
+});
+
+it('serves every report key', function () {
+    $this->postJson($this->base.'/sales-invoices', [
+        'date' => '2026-12-12', 'party_ledger_id' => $this->client->id,
+        'items' => [['product_id' => $this->bolt->id, 'qty' => '1', 'rate' => '100']],
+    ])->assertCreated();
+
+    foreach ($this->getJson('/api/v1/reports')->assertOk()->json('data') as $report) {
+        $this->getJson($this->base.'/reports/'.$report['key'].'?fy=2026-27')->assertOk()->assertJsonStructure(['data', 'meta' => ['title', 'columns']]);
+    }
+    $this->getJson($this->base.'/dashboard')->assertOk()->assertJsonStructure(['data' => ['tiles', 'charts']]);
+});
+
+it('renders invoice PDFs in all three formats and a public share link', function () {
+    $id = $this->postJson($this->base.'/sales-invoices', [
+        'date' => '2026-12-12', 'party_ledger_id' => $this->client->id,
+        'items' => [['product_id' => $this->bolt->id, 'qty' => '1', 'rate' => '100']],
+    ])->json('data.id');
+
+    foreach (['classic', 'modern', 'compact'] as $format) {
+        $this->get($this->base."/sales-invoices/{$id}/pdf?format={$format}")->assertOk()->assertHeader('content-type', 'application/pdf');
+    }
+
+    $url = $this->postJson($this->base."/sales-invoices/{$id}/share-link")->assertCreated()->json('data.url');
+    $token = basename(parse_url($url, PHP_URL_PATH));
+    app(CurrentCompany::class)->set(null);
+    $this->get('/s/'.$token)->assertOk()->assertHeader('x-robots-tag', 'noindex, nofollow');
+
+    SharedLink::query()->withoutGlobalScope('company')->where('token', $token)->update(['revoked_at' => now()]);
+    $this->get('/s/'.$token)->assertStatus(410);
+    $this->get('/s/'.str_repeat('a', 48))->assertStatus(410);
+});
+
+it('imports clients from the Excel template with row errors', function () {
+    $this->get('/api/v1/import-templates/clients')->assertOk();
+
+    $file = UploadedFile::fake()->createWithContent('clients.xlsx', (string) file_get_contents(base_path('tests/fixtures/clients_import.xlsx')));
+    $import = $this->post($this->base.'/imports', ['type' => 'clients', 'file' => $file], ['Accept' => 'application/json'])
+        ->assertCreated()
+        ->assertJsonPath('data.summary.total', 3)
+        ->assertJsonPath('data.summary.valid', 1);
+
+    $this->postJson($this->base.'/imports/'.$import->json('data.id').'/commit')->assertOk()
+        ->assertJsonPath('data.status', 'committed')
+        ->assertJsonPath('data.summary.created', 1);
+    $this->getJson($this->base.'/clients?search=Pune')->assertJsonPath('data.0.opening_balance', '2500.00');
+});

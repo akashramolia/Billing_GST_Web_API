@@ -1,0 +1,467 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Accounting;
+
+use App\Domain\Exceptions\DomainException;
+use App\Domain\Gst\GstCalculator;
+use App\Domain\Gst\LineInput;
+use App\Domain\Gst\LineResult;
+use App\Enums\DrCr;
+use App\Enums\VoucherStatus;
+use App\Enums\VoucherType;
+use App\Models\Company;
+use App\Models\FinancialYear;
+use App\Models\Ledger;
+use App\Models\Product;
+use App\Models\User;
+use App\Models\Voucher;
+use App\Models\VoucherItem;
+use App\Support\Money;
+use Brick\Math\BigDecimal;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Create / edit / cancel / duplicate / calculate for all voucher types
+ * (docs/modules/10-voucher-engine.md). Used by web and API alike.
+ */
+final class VoucherService
+{
+    public function __construct(
+        private readonly GstCalculator $gst,
+        private readonly PostingEngine $posting,
+        private readonly VoucherNumberService $numbers,
+    ) {}
+
+    /**
+     * Compute lines and totals without saving.
+     *
+     * @return array{is_interstate: bool, place_of_supply_state_id: int|null, items: list<array<string, mixed>>, totals: array<string, string>}
+     */
+    public function calculate(Company $company, VoucherInput $in): array
+    {
+        [$lines, $totals, $interstate, $pos] = $this->compute($company, $in);
+
+        return [
+            'is_interstate' => $interstate,
+            'place_of_supply_state_id' => $pos,
+            'items' => array_map(fn (array $l) => array_map(fn ($v) => $v instanceof BigDecimal ? (string) $v : $v, $l), $lines),
+            'totals' => array_map(fn ($v) => (string) $v, $totals),
+        ];
+    }
+
+    public function create(Company $company, VoucherInput $in, ?User $user): Voucher
+    {
+        if ($in->clientUuid !== null) {
+            $existing = Voucher::query()->where('client_uuid', $in->clientUuid)->first();
+            if ($existing !== null) {
+                $existing->wasRecentlyCreated = false;
+
+                return $existing;
+            }
+        }
+
+        $fy = $this->financialYearFor($company, $in->date);
+
+        return DB::transaction(function () use ($company, $in, $user, $fy): Voucher {
+            [$series, $seq, $number] = $this->numbers->next($fy, $in->type, $in->seriesId);
+
+            $voucher = new Voucher;
+            $voucher->voucher_type = $in->type;
+            $voucher->financial_year_id = $fy->id;
+            $voucher->series_id = $series->id;
+            $voucher->number_seq = $seq;
+            $voucher->voucher_number = $number;
+            $voucher->client_uuid = $in->clientUuid;
+            $voucher->status = VoucherStatus::Posted;
+            $voucher->created_by = $user?->id;
+
+            $this->fillAndPost($company, $voucher, $in, $user);
+            $voucher->wasRecentlyCreated = true;
+            Audit::log($voucher, 'created', null, $user);
+
+            return $voucher;
+        });
+    }
+
+    public function update(Company $company, Voucher $voucher, VoucherInput $in, ?User $user): Voucher
+    {
+        if ($voucher->isCancelled()) {
+            throw new DomainException('A cancelled voucher cannot be edited.', 'VOUCHER_CANCELLED');
+        }
+        if ($in->type !== $voucher->voucher_type) {
+            throw new DomainException('Voucher type cannot be changed.', 'VALIDATION_FAILED');
+        }
+        $oldFy = $voucher->financialYear()->firstOrFail();
+        if ($oldFy->is_locked) {
+            throw DomainException::fyLocked($oldFy->label);
+        }
+        $newFy = $this->financialYearFor($company, $in->date);
+        if ($newFy->id !== $oldFy->id) {
+            throw new DomainException('Moving a voucher to another financial year is not allowed.', 'VALIDATION_FAILED');
+        }
+
+        $this->editingId = $voucher->id;
+
+        return DB::transaction(function () use ($company, $voucher, $in, $user): Voucher {
+            $before = Audit::snapshot($voucher);
+            $this->posting->unpost($voucher, keepBills: true);
+            $voucher->updated_by = $user?->id;
+            $this->fillAndPost($company, $voucher, $in, $user);
+            Audit::log($voucher, 'updated', $before, $user);
+
+            return $voucher;
+        });
+    }
+
+    public function cancel(Voucher $voucher, string $reason, ?User $user): Voucher
+    {
+        if ($voucher->isCancelled()) {
+            return $voucher;
+        }
+        $fy = $voucher->financialYear()->firstOrFail();
+        if ($fy->is_locked) {
+            throw DomainException::fyLocked($fy->label);
+        }
+
+        return DB::transaction(function () use ($voucher, $reason, $user): Voucher {
+            $before = Audit::snapshot($voucher);
+            $this->posting->unpost($voucher);
+            $voucher->status = VoucherStatus::Cancelled;
+            $voucher->cancelled_at = now();
+            $voucher->cancel_reason = $reason;
+            $voucher->updated_by = $user?->id;
+            $voucher->save();
+            Audit::log($voucher, 'cancelled', $before, $user);
+
+            return $voucher;
+        });
+    }
+
+    /** Prefilled, unsaved payload copied from a voucher (module 10). @return array<string, mixed> */
+    public function duplicatePayload(Voucher $voucher): array
+    {
+        $voucher->loadMissing('items');
+
+        return [
+            'voucher_type' => $voucher->voucher_type->value,
+            'date' => CarbonImmutable::now()->toDateString(),
+            'party_ledger_id' => $voucher->party_ledger_id,
+            'cash_bank_ledger_id' => $voucher->cash_bank_ledger_id,
+            'main_ledger_id' => $voucher->main_ledger_id,
+            'place_of_supply_state_id' => $voucher->place_of_supply_state_id,
+            'reverse_charge' => $voucher->reverse_charge,
+            'payment_terms' => $voucher->payment_terms,
+            'credit_days' => $voucher->credit_days,
+            'payment_mode' => $voucher->payment_mode?->value,
+            'note_type' => $voucher->note_type,
+            'narration' => $voucher->narration,
+            'billing_name' => $voucher->billing_name,
+            'billing_mobile' => $voucher->billing_mobile,
+            'billing_address' => $voucher->billing_address,
+            'template' => $voucher->template,
+            'items' => $voucher->items->map(fn (VoucherItem $i) => [
+                'product_id' => $i->product_id,
+                'ledger_id' => $i->ledger_id,
+                'description' => $i->description,
+                'qty' => $i->qty,
+                'rate' => $i->rate,
+                'discount_pct' => $i->discount_pct,
+                'gst_rate' => $i->gst_rate,
+                'amount' => $i->line_total,
+                'dr_cr' => $i->dr_cr,
+                'narration' => $i->narration,
+            ])->all(),
+        ];
+    }
+
+    public function financialYearFor(Company $company, string $date): FinancialYear
+    {
+        $d = CarbonImmutable::parse($date)->toDateString();
+        if ($d < $company->books_begin_date->toDateString()) {
+            throw new DomainException('Date is before the books beginning date ('.$company->books_begin_date->format('d-m-Y').').', 'VALIDATION_FAILED');
+        }
+        $fy = FinancialYear::query()->where('start_date', '<=', $d)->where('end_date', '>=', $d)->first();
+        if ($fy === null) {
+            throw DomainException::fyNotFound(CarbonImmutable::parse($d)->format('d-m-Y'));
+        }
+        if ($fy->is_locked) {
+            throw DomainException::fyLocked($fy->label);
+        }
+
+        return $fy;
+    }
+
+    private function fillAndPost(Company $company, Voucher $voucher, VoucherInput $in, ?User $user): void
+    {
+        [$lines, $totals, $interstate, $pos] = $this->compute($company, $in);
+        $type = $in->type;
+        $party = $in->partyLedgerId ? Ledger::query()->findOrFail($in->partyLedgerId) : null;
+
+        $voucher->date = $in->date;
+        $voucher->party_ledger_id = $party?->id;
+        $voucher->cash_bank_ledger_id = $in->cashBankLedgerId;
+        $voucher->main_ledger_id = $in->mainLedgerId;
+        $voucher->reference_no = $in->referenceNo;
+        $voucher->reference_date = $in->referenceDate;
+        $voucher->place_of_supply_state_id = $pos;
+        $voucher->is_interstate = $interstate;
+        $voucher->reverse_charge = $in->reverseCharge;
+        $voucher->payment_terms = $in->paymentTerms;
+        $voucher->credit_days = $in->creditDays ?? $party?->credit_days;
+        $voucher->due_date = $voucher->credit_days ? CarbonImmutable::parse($in->date)->addDays((int) $voucher->credit_days)->toDateString() : null;
+        $voucher->original_voucher_id = $in->originalVoucherId;
+        $voucher->note_type = $type === VoucherType::CreditNote || $type === VoucherType::DebitNote ? ($in->noteType ?? 'item') : null;
+        $voucher->reason = $in->reason;
+        $voucher->payment_mode = $in->paymentMode;
+        $voucher->cheque_no = $in->chequeNo;
+        $voucher->cheque_date = $in->chequeDate;
+        $voucher->narration = $in->narration;
+        $voucher->billing_name = $in->billingName ?? $party?->name;
+        $voucher->billing_address = $in->billingAddress ?? $party?->address;
+        $voucher->billing_gstin = $party?->gstin;
+        $voucher->billing_mobile = $in->billingMobile ?? $party?->mobile;
+        $voucher->template = $in->template ?? ($type->hasItems() ? $company->setting('invoice_template') : null);
+        $voucher->taxable_total = (string) $totals['taxable'];
+        $voucher->cgst_total = (string) $totals['cgst'];
+        $voucher->sgst_total = (string) $totals['sgst'];
+        $voucher->igst_total = (string) $totals['igst'];
+        $voucher->round_off = (string) $totals['round_off'];
+        $voucher->grand_total = (string) $totals['grand_total'];
+        $voucher->save();
+
+        $voucher->items()->delete();
+        foreach ($lines as $n => $line) {
+            $row = array_map(fn ($v) => $v instanceof BigDecimal ? (string) $v : $v, $line);
+            unset($row['unit_code'], $row['product_name']);
+            $voucher->items()->create($row + ['line_no' => $n + 1]);
+        }
+        $voucher->unsetRelation('items');
+        $voucher->setRelation('company', $company);
+        $voucher->unsetRelation('party');
+
+        $this->posting->post($voucher);
+    }
+
+    /**
+     * Validate references and compute item lines + totals.
+     *
+     * @return array{0: list<array<string, mixed>>, 1: array<string, BigDecimal>, 2: bool, 3: int|null}
+     */
+    private function compute(Company $company, VoucherInput $in): array
+    {
+        $type = $in->type;
+        if ($in->items === []) {
+            throw new DomainException('Add at least one line.', 'VALIDATION_FAILED');
+        }
+
+        $party = $in->partyLedgerId ? Ledger::query()->find($in->partyLedgerId) : null;
+        if ($in->partyLedgerId && $party === null) {
+            throw new DomainException('Selected party was not found.', 'VALIDATION_FAILED');
+        }
+        if ($in->cashBankLedgerId) {
+            $cb = Ledger::query()->with('group')->find($in->cashBankLedgerId);
+            if ($cb === null || ! in_array($cb->group?->system_key, ['cash_in_hand', 'bank_accounts'], true)) {
+                throw new DomainException('Choose a Cash or Bank ledger.', 'VALIDATION_FAILED');
+            }
+        }
+
+        // Item vouchers (sales, purchase, CN, DN).
+        if ($type->hasItems()) {
+            $pos = $in->placeOfSupplyStateId ?? $party?->state_id ?? $company->state_id;
+            if ($in->originalVoucherId) {
+                $orig = Voucher::query()->find($in->originalVoucherId);
+                if ($orig === null) {
+                    throw new DomainException('Original voucher not found.', 'VALIDATION_FAILED');
+                }
+                $pos = $in->placeOfSupplyStateId ?? $orig->place_of_supply_state_id;
+            }
+            if ($type === VoucherType::Purchase || $type === VoucherType::DebitNote) {
+                // Inter-state when supplier state differs from ours (module 09).
+                $supplierState = $in->placeOfSupplyStateId ?? $party?->state_id ?? $company->state_id;
+                $interstate = $supplierState !== $company->state_id;
+                $pos = $company->state_id;
+                if ($in->placeOfSupplyStateId !== null) {
+                    $interstate = $in->placeOfSupplyStateId !== $company->state_id;
+                    $pos = $in->placeOfSupplyStateId;
+                }
+            } else {
+                $interstate = (int) $pos !== (int) $company->state_id;
+            }
+            $taxable = $company->isGstRegistered() || ! $type->isSalesSide();
+            if ($type === VoucherType::Purchase) {
+                $this->checkDuplicateBill($in);
+            }
+
+            $lines = [];
+            $results = [];
+            $financial = ($type === VoucherType::CreditNote || $type === VoucherType::DebitNote) && $in->noteType === 'financial';
+            $productIds = array_filter(array_map(fn (ItemInput $i) => $i->productId, $in->items));
+            $products = Product::query()->with('unit')->whereIn('id', $productIds)->get()->keyBy('id');
+
+            foreach ($in->items as $item) {
+                $product = $item->productId ? $products->get($item->productId) : null;
+                if ($financial) {
+                    if ($item->ledgerId === null || Ledger::query()->whereKey($item->ledgerId)->doesntExist()) {
+                        throw new DomainException('Choose a ledger on each line.', 'VALIDATION_FAILED');
+                    }
+                    $gstRate = $taxable ? ($item->gstRate ?? '0') : '0';
+                    $r = $this->gst->line(new LineInput('1', $item->amount ?? $item->rate, '0', $gstRate), $interstate);
+                    $results[] = $r;
+                    $lines[] = $this->lineRow($r, $item, null, '1', $gstRate);
+
+                    continue;
+                }
+                if ($product === null) {
+                    throw new DomainException('Choose a product on each line.', 'VALIDATION_FAILED');
+                }
+                if (! Money::of($item->qty)->isPositive()) {
+                    throw new DomainException("Quantity must be more than zero for {$product->name}.", 'VALIDATION_FAILED');
+                }
+                $gstRate = $taxable ? ($item->gstRate ?? (string) $product->gst_rate) : '0';
+                if (! self::isAllowedRate($gstRate)) {
+                    throw new DomainException("GST rate {$gstRate}% is not allowed.", 'VALIDATION_FAILED');
+                }
+                $r = $this->gst->line(new LineInput($item->qty, $item->rate, $item->discountPct, $gstRate, (bool) $product->rate_includes_tax && $type->isSalesSide()), $interstate);
+                $results[] = $r;
+                $lines[] = $this->lineRow($r, $item, $product, $item->qty, $gstRate);
+            }
+
+            if ($in->originalVoucherId && ! $financial) {
+                $this->checkReturnQty($in, $lines);
+            }
+
+            $t = $this->gst->totals($results, (bool) $company->setting('round_off'));
+
+            return [$lines, [
+                'taxable' => $t->taxable, 'cgst' => $t->cgst, 'sgst' => $t->sgst, 'igst' => $t->igst,
+                'round_off' => $t->roundOff, 'grand_total' => $t->grandTotal,
+            ], $interstate, $pos ? (int) $pos : null];
+        }
+
+        // Ledger vouchers (receipt, payment, journal).
+        $lines = [];
+        $dr = BigDecimal::zero();
+        $cr = BigDecimal::zero();
+        foreach ($in->items as $item) {
+            $amount = Money::round2($item->amount ?? '0');
+            if (! $amount->isPositive()) {
+                throw new DomainException('Each line needs an amount more than zero.', 'VALIDATION_FAILED');
+            }
+            if ($item->ledgerId === null || Ledger::query()->whereKey($item->ledgerId)->doesntExist()) {
+                throw new DomainException('Choose a ledger on each line.', 'VALIDATION_FAILED');
+            }
+            $side = $type === VoucherType::Journal ? DrCr::tryFrom((string) $item->drCr) : null;
+            if ($type === VoucherType::Journal && $side === null) {
+                throw new DomainException('Each journal line must be Dr or Cr.', 'VALIDATION_FAILED');
+            }
+            if ($side === DrCr::Dr) {
+                $dr = $dr->plus($amount);
+            } elseif ($side === DrCr::Cr) {
+                $cr = $cr->plus($amount);
+            }
+            $lines[] = [
+                'ledger_id' => $item->ledgerId,
+                'product_id' => null,
+                'description' => $item->description,
+                'line_total' => $amount,
+                'dr_cr' => $side?->value,
+                'narration' => $item->narration,
+                'allocations' => $item->allocations ?: null,
+            ];
+        }
+        if ($type === VoucherType::Journal && ! $dr->isEqualTo($cr)) {
+            throw DomainException::unbalanced(Money::format($dr), Money::format($cr));
+        }
+        if ($type !== VoucherType::Journal && $in->cashBankLedgerId === null) {
+            throw new DomainException('Choose the Cash or Bank ledger.', 'VALIDATION_FAILED');
+        }
+        $total = $type === VoucherType::Journal ? $dr : Money::sum(array_map(fn ($l) => $l['line_total'], $lines));
+        $zero = BigDecimal::zero()->toScale(2);
+
+        return [$lines, [
+            'taxable' => $zero, 'cgst' => $zero, 'sgst' => $zero, 'igst' => $zero, 'round_off' => $zero, 'grand_total' => $total->toScale(2),
+        ], false, null];
+    }
+
+    /** @return array<string, mixed> */
+    private function lineRow(LineResult $r, ItemInput $item, ?Product $product, string $qty, string $gstRate): array
+    {
+        return [
+            'product_id' => $product?->id,
+            'ledger_id' => $product ? null : $item->ledgerId,
+            'description' => $item->description ?? $product?->name,
+            'hsn_sac' => $item->hsnSac ?? $product?->hsn_sac,
+            'qty' => Money::round3($qty),
+            'unit_id' => $product?->unit_id,
+            'rate' => $r->rate,
+            'discount_pct' => Money::round2($item->discountPct),
+            'discount_amount' => $r->discountAmount,
+            'taxable_amount' => $r->taxable,
+            'gst_rate' => Money::round2($gstRate),
+            'cgst_amount' => $r->cgst,
+            'sgst_amount' => $r->sgst,
+            'igst_amount' => $r->igst,
+            'line_total' => $r->total,
+            'narration' => $item->narration,
+        ];
+    }
+
+    private function checkDuplicateBill(VoucherInput $in): void
+    {
+        if ($in->referenceNo === null || $in->partyLedgerId === null) {
+            return;
+        }
+        $fy = FinancialYear::query()->where('start_date', '<=', $in->date)->where('end_date', '>=', $in->date)->first();
+        $dup = Voucher::query()->ofType(VoucherType::Purchase)->posted()
+            ->where('party_ledger_id', $in->partyLedgerId)
+            ->where('reference_no', $in->referenceNo)
+            ->when($fy, fn ($q) => $q->where('financial_year_id', $fy->id))
+            ->when($this->editingId, fn ($q) => $q->whereKeyNot($this->editingId))
+            ->exists();
+        if ($dup) {
+            throw new DomainException("Supplier bill {$in->referenceNo} is already entered for this supplier.", 'DUPLICATE_BILL');
+        }
+    }
+
+    private ?int $editingId = null;
+
+    /** @param list<array<string, mixed>> $lines */
+    private function checkReturnQty(VoucherInput $in, array $lines): void
+    {
+        $orig = Voucher::query()->with('items')->findOrFail($in->originalVoucherId);
+        $sold = [];
+        foreach ($orig->items as $i) {
+            if ($i->product_id) {
+                $sold[$i->product_id] = ($sold[$i->product_id] ?? BigDecimal::zero())->plus(Money::of($i->qty));
+            }
+        }
+        $returned = VoucherItem::query()
+            ->whereHas('voucher', fn ($q) => $q->where('original_voucher_id', $orig->id)->posted()->when($this->editingId, fn ($q2) => $q2->whereKeyNot($this->editingId)))
+            ->selectRaw('product_id, SUM(qty) as q')->groupBy('product_id')->pluck('q', 'product_id');
+        $now = [];
+        foreach ($lines as $l) {
+            $pid = $l['product_id'];
+            $now[$pid] = ($now[$pid] ?? BigDecimal::zero())->plus(Money::of($l['qty']));
+        }
+        foreach ($now as $pid => $qty) {
+            $allowed = ($sold[$pid] ?? BigDecimal::zero())->minus(Money::of((string) ($returned[$pid] ?? '0')));
+            if ($qty->isGreaterThan($allowed)) {
+                throw new DomainException('Return quantity is more than the original quantity left to return ('.Money::round3($allowed).').', 'RETURN_QTY_EXCEEDED');
+            }
+        }
+    }
+
+    public static function isAllowedRate(string $rate): bool
+    {
+        foreach (config('billing.gst_rates') as $allowed) {
+            if (Money::of($rate)->isEqualTo(Money::of((string) $allowed))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}

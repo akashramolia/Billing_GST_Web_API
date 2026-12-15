@@ -1,0 +1,106 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Actions\Masters;
+
+use App\Domain\Accounting\CompanyProvisioner;
+use App\Domain\Exceptions\DomainException;
+use App\Domain\Gst\GstinValidator;
+use App\Domain\Saas\PlanGate;
+use App\Models\Account;
+use App\Models\Company;
+use App\Models\State;
+use App\Models\Voucher;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+
+/** Company master (module 03). */
+final class CompanyActions
+{
+    public function __construct(private readonly CompanyProvisioner $provisioner, private readonly PlanGate $gate) {}
+
+    /** @param array<string, mixed> $data */
+    public function create(Account $account, array $data): Company
+    {
+        if (! $this->gate->allows($account, 'create_company')) {
+            throw new DomainException('Your plan does not allow more companies.', 'PLAN_LIMIT');
+        }
+
+        return $this->provisioner->create($account, $this->clean($data));
+    }
+
+    /** @param array<string, mixed> $data */
+    public function update(Company $company, array $data): Company
+    {
+        $data = $this->clean($data);
+        unset($data['books_begin_date']);
+        if (isset($data['settings'])) {
+            $data['settings'] = array_merge($company->settings ?? [], array_intersect_key($data['settings'], config('billing.default_settings')));
+        }
+        $company->fill($data)->save();
+
+        return $company;
+    }
+
+    /** @param array<string, mixed> $settings */
+    public function updateSettings(Company $company, array $settings): Company
+    {
+        $company->settings = array_merge(config('billing.default_settings'), $company->settings ?? [], array_intersect_key($settings, config('billing.default_settings')));
+        $company->save();
+
+        return $company;
+    }
+
+    public function delete(Company $company): void
+    {
+        if (Voucher::withoutGlobalScopes()->where('company_id', $company->id)->exists()) {
+            throw new DomainException('This company has vouchers. Deactivate it instead.', 'COMPANY_IN_USE');
+        }
+        $company->forceDelete();
+    }
+
+    public function storeLogo(Company $company, UploadedFile $file, string $field = 'logo_path'): Company
+    {
+        // Re-encode through GD to strip any payload (SECURITY §4).
+        $image = @imagecreatefromstring((string) file_get_contents($file->getRealPath()));
+        if ($image === false) {
+            throw new DomainException('Upload a PNG, JPG or WEBP image.', 'VALIDATION_FAILED', ['logo' => ['Upload a PNG, JPG or WEBP image.']]);
+        }
+        imagesavealpha($image, true);
+        ob_start();
+        imagepng($image);
+        $png = (string) ob_get_clean();
+        imagedestroy($image);
+
+        $path = 'companies/'.$company->id.'/'.($field === 'signature_path' ? 'signature' : 'logo').'-'.bin2hex(random_bytes(6)).'.png';
+        Storage::disk('local')->put($path, $png);
+        if ($company->{$field}) {
+            Storage::disk('local')->delete($company->{$field});
+        }
+        $company->{$field} = $path;
+        $company->save();
+
+        return $company;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function clean(array $data): array
+    {
+        unset($data['account_id'], $data['slug'], $data['logo_path'], $data['signature_path']);
+        $data['gstin'] = GstinValidator::normalize($data['gstin'] ?? null);
+        if (! empty($data['gstin'])) {
+            $code = State::query()->whereKey($data['state_id'] ?? 0)->value('gst_code');
+            $errors = GstinValidator::errors($data['gstin'], $code);
+            if ($errors !== []) {
+                throw new DomainException($errors[0], 'VALIDATION_FAILED', ['gstin' => $errors]);
+            }
+            $data['pan'] = empty($data['pan']) ? GstinValidator::panFrom($data['gstin']) : strtoupper((string) $data['pan']);
+        }
+
+        return $data;
+    }
+}
