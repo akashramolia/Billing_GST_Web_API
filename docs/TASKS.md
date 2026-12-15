@@ -26,7 +26,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | D3 | Allow negative stock? | Company setting, **default No** (blocked) | Decided |
 | D4 | Free plan limits? | None for now | Decided |
 | D5 | Deploy method | GitHub Actions (SSH to Hostinger) | Decided |
-| D6 | Invoice formats at launch: Classic only, or all 3 (Classic, Modern, Compact)? | — (explained to Akash, awaiting answer) | Open |
+| D6 | Invoice formats at launch: Classic only, or all 3 (Classic, Modern, Compact)? | **All 3 at launch** | Decided |
 | D7 | Excel import timing | **Before launch** (needed for verifying data) → P0 | Decided |
 | D8 | URL paths `/billing`, `/billing/app`, `/billing/admin`, `/billing/api/v1` | Yes | Decided |
 | D9 | Sender email for verification/reset mails | `info.aristo.org@gmail.com` (SMTP configuration pending) | Decided |
@@ -125,7 +125,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | ID | Task | Module | Pri | Status | Progress | Notes |
 |---|---|---|---|---|---|---|
 | T-070 | Invoice PDF — Classic format (Rule 46 complete, multi-page, ₹ font, amount in words) | 19 | P0 | Todo | 0% | |
-| T-071 | Invoice formats Modern + Compact, format selector per invoice + default | 19 | P1 | Todo | 0% | Depends D6 |
+| T-071 | Invoice formats Modern + Compact, format selector per invoice + default | 19 | P0 | Todo | 0% | D6: all 3 at launch |
 | T-072 | PDFs for receipt, payment, CN, DN, journal | 19 | P0 | Todo | 0% | |
 | T-073 | Share links + WhatsApp share (wa.me) + public PDF route | 19 | P0 | Todo | 0% | |
 | T-074 | Print from web (open PDF + print dialog), copy labels | 19 | P0 | Todo | 0% | |
@@ -221,18 +221,18 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | Auth & SaaS | 5 | 0 | 0% |
 | Masters | 7 | 0 | 0% |
 | Vouchers | 7 | 0 | 0% |
-| PDF & share | 4 | 0 | 0% |
+| PDF & share | 5 | 0 | 0% |
 | Reports | 10 | 0 | 0% |
 | Dashboard & settings | 2 | 0 | 0% |
 | API | 9 | 0 | 0% |
 | Import | 1 | 0 | 0% |
 | Launch | 5 | 0 | 0% |
-| **Total P0** | **76** | **0** | **0%** |
+| **Total P0** | **77** | **0** | **0%** |
 
 ## Change log
 
 | Date | Change |
 |---|---|
-| 2026-12-15 | Recorded Akash's decisions D1–D5, D7–D9; Excel import (T-120) moved to P0. |
+| 2026-12-15 | Recorded Akash's decisions D1–D9 (D6: all 3 invoice formats at launch, T-071 → P0); Excel import (T-120) moved to P0. |
 | 2026-12-15 | Added T-011 (protect /billing from main-site deploy). |
 | 2026-12-15 | Initial task list created from client spec + Akash's answers (docs only, no development). |
