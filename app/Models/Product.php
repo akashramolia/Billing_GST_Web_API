@@ -26,7 +26,7 @@ class Product extends Model
     protected $attributes = ['type' => 'goods', 'is_active' => true, 'gst_rate' => '0'];
 
     protected $fillable = [
-        'category_id', 'unit_id', 'name', 'code', 'barcode', 'type', 'hsn_sac', 'gst_rate', 'purchase_rate', 'sales_rate',
+        'category_id', 'unit_id', 'name', 'description', 'code', 'barcode', 'type', 'hsn_sac', 'gst_rate', 'purchase_rate', 'sales_rate',
         'rate_includes_tax', 'opening_qty', 'opening_rate', 'min_stock_alert', 'is_active',
     ];
 

@@ -18,7 +18,8 @@
     @foreach($v->items as $i)
         <tr>
             <td class="c">{{ $loop->iteration }}</td>
-            <td>{{ $i->description }}</td>
+            @php($pname = $i->product?->name)
+            <td>@if($pname)<b>{{ $pname }}</b>@if($i->description && $i->description !== $pname)<br><span style="font-size:90%">{{ $i->description }}</span>@endif @else{{ $i->description }}@endif</td>
             <td class="c">{{ $i->hsn_sac }}</td>
             <td class="num">{{ rtrim(rtrim($i->qty, '0'), '.') }} {{ $i->unit?->code }}</td>
             <td class="num">{{ $m($i->rate) }}</td>

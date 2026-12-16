@@ -45,7 +45,7 @@ final class MasterImporter
         'products' => [
             'Name' => 'name', 'Code' => 'code', 'Category' => 'category', 'Type' => 'type', 'Unit' => 'unit', 'HSN/SAC' => 'hsn_sac',
             'GST %' => 'gst_rate', 'Purchase Rate' => 'purchase_rate', 'Sales Rate' => 'sales_rate', 'Opening Qty' => 'opening_qty',
-            'Opening Rate' => 'opening_rate', 'Min Stock' => 'min_stock_alert',
+            'Opening Rate' => 'opening_rate', 'Min Stock' => 'min_stock_alert', 'Description' => 'description',
         ],
         'ledgers' => [
             'Name' => 'name', 'Group' => 'group', 'Opening Balance' => 'opening_balance', 'Dr/Cr' => 'opening_type',
@@ -55,7 +55,7 @@ final class MasterImporter
 
     private const SAMPLES = [
         'party' => ['Shree Traders', '12 MG Road', 'Ahmedabad', 'Gujarat', '380001', '24AAPFU0939F1Z1', '', '9876543210', 'shree@example.com', '5000', 'Dr', '30', '100000'],
-        'products' => ['Steel Bolt 10mm', 'SB10', 'Hardware', 'Goods', 'NOS', '7318', '18', '8', '12', '500', '8', '50'],
+        'products' => ['Steel Bolt 10mm', 'SB10', 'Hardware', 'Goods', 'NOS', '7318', '18', '8', '12', '500', '8', '50', 'Zinc plated, pack of 100'],
         'ledgers' => ['HDFC Bank', 'Bank Accounts', '25000', 'Dr', '', '', ''],
     ];
 

@@ -56,7 +56,7 @@ HTTP: 200, 201, 204, 401, 403, 404, 409, 422, 429, 500.
 | Suppliers | same as clients under `/suppliers` |
 | Categories | `GET, POST /categories` · `PUT, DELETE /categories/{id}` |
 | Units (company) | `GET, POST /units` · `PUT, DELETE /units/{id}` |
-| Products | `GET, POST /products` (filters: search, category_id, gst_rate, active, low_stock=1 → stock ≤ min_stock_alert, same paginated envelope) · `GET, PUT, DELETE /products/{id}` · `GET /products/{id}/stock-ledger` |
+| Products | Fields include `description` (printed under the item name on invoices; empty optional numbers = 0). `GET, POST /products` (filters: search, category_id, gst_rate, active, low_stock=1 → stock ≤ min_stock_alert, same paginated envelope) · `GET, PUT, DELETE /products/{id}` · `GET /products/{id}/stock-ledger` |
 | Stock | `GET /stock?as_of=` |
 
 ### Vouchers (all under `/companies/{company}`)

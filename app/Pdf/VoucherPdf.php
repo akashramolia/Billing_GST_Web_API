@@ -19,7 +19,7 @@ final class VoucherPdf
     /** @return array<string, mixed> */
     public function viewData(Company $company, Voucher $voucher, string $copy = 'original'): array
     {
-        $voucher->loadMissing(['items.unit', 'items.ledger', 'party.state', 'placeOfSupply', 'originalVoucher', 'cashBankLedger']);
+        $voucher->loadMissing(['items.unit', 'items.ledger', 'items.product', 'party.state', 'placeOfSupply', 'originalVoucher', 'cashBankLedger']);
         $company->loadMissing('state');
 
         $hsn = [];

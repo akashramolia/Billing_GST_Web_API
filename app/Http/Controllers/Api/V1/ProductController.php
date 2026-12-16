@@ -31,6 +31,7 @@ final class ProductController extends Controller
     {
         return [
             'name' => ['required', 'string', 'max:150'],
+            'description' => ['nullable', 'string', 'max:1000'],
             'code' => ['nullable', 'string', 'max:40'],
             'barcode' => ['nullable', 'string', 'max:64'],
             'category_id' => ['nullable', 'integer'],

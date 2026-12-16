@@ -32,6 +32,16 @@ final class ProductActions
             throw new DomainException('A product with this name already exists.', 'VALIDATION_FAILED', ['name' => ['A product with this name already exists.']]);
         }
 
+        // Empty optional numbers from the app/web arrive as null; these columns default to 0.
+        foreach (['purchase_rate', 'sales_rate', 'opening_qty', 'opening_rate'] as $k) {
+            if (array_key_exists($k, $data) && ($data[$k] === null || $data[$k] === '')) {
+                $data[$k] = '0';
+            }
+        }
+        if (array_key_exists('min_stock_alert', $data) && $data['min_stock_alert'] === '') {
+            $data['min_stock_alert'] = null;
+        }
+
         return DB::transaction(function () use ($data, $product): Product {
             $openingChanged = ! $product->exists
                 || (isset($data['opening_qty']) && (string) $data['opening_qty'] !== (string) $product->opening_qty)
