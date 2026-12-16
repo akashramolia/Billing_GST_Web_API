@@ -91,6 +91,10 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | T-043 | Admin panel: dashboard stats, subscribers list/detail, suspend/reactivate | 02 | P0 | Review | 100% | Web panel done, browser-tested locally; live on aristo.org.in/billing |
 | T-044 | Admin panel: plans CRUD, audit log viewer, system health (backup, failed jobs) | 02 | P1 | In progress | 60% | Plans CRUD + platform stats (failed jobs, last backup) done; audit log viewer next |
 | T-045 | Public landing page `/billing` + privacy policy + terms pages | 01 | P0 | Review | 100% | /billing (landing), /billing/privacy, /billing/terms |
+| T-046 | Admin web: add subscriber (business, owner name, email, mobile, plan; account + user created; owner gets a set-password email) | 02 | P0 | Review | 100% | Akash 16 Dec. Subscribers → Add subscriber; browser-tested locally |
+| T-047 | Admin web: impersonate a subscriber (log in as its owner from the subscriber page; banner with Stop; audit logged; admin session restored on stop) | 02, SECURITY | P0 | Review | 100% | Akash 16 Dec. Orange bar with Stop; audit logged; browser-tested locally |
+| T-048 | While impersonating: switch to another subscriber from the header (searchable list) | 02 | P0 | Review | 100% | Akash 16 Dec. Switcher in the orange top bar; browser-tested locally |
+| T-049 | Admin API for the app: admin login flag, stats, subscribers list/detail/create, suspend/reactivate, plans, impersonate (short-lived subscriber token) + stop | 02, 22 | P0 | Review | 100% | Akash 16 Dec. Endpoints in 22-rest-api.md § Admin; agreed with app thread; app screens in app repo |
 
 ## 3. Masters (web)
 

@@ -4,10 +4,51 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\Resources\Accounts\Pages;
 
+use App\Domain\Saas\SubscriberAdmin;
 use App\Filament\Admin\Resources\Accounts\AccountResource;
+use App\Filament\Support\Records;
+use App\Models\Plan;
+use App\Models\User;
+use Filament\Actions\Action;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
+use Filament\Schemas\Components\Grid;
 
+/** Subscriber list with "Add subscriber" (T-046). */
 class ListAccounts extends ListRecords
 {
     protected static string $resource = AccountResource::class;
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('addSubscriber')->label('Add subscriber')->icon('heroicon-o-plus')
+                ->modalHeading('Add subscriber')
+                ->modalDescription('Creates the subscriber and its owner login. The owner email is treated as verified.')
+                ->schema([
+                    Grid::make(2)->schema([
+                        TextInput::make('business_name')->label('Business name')->required()->maxLength(150),
+                        TextInput::make('name')->label('Owner name')->required()->maxLength(100),
+                        TextInput::make('email')->label('Owner email')->email()->required()->maxLength(150)
+                            ->unique(table: User::class, column: 'email'),
+                        TextInput::make('mobile')->tel()->regex('/^[6-9]\d{9}$/')->maxLength(10),
+                        Select::make('plan_id')->label('Plan')
+                            ->options(fn () => Plan::query()->where('is_active', true)->orderBy('sort')->pluck('name', 'id')->all())
+                            ->default(fn () => Plan::query()->where('code', 'free')->value('id'))
+                            ->required(),
+                        TextInput::make('password')->password()->revealable()->minLength(8)
+                            ->helperText('Leave empty to email the owner a link to set their own password.'),
+                    ]),
+                ])
+                ->action(function (array $data): void {
+                    $account = app(SubscriberAdmin::class)->create(Records::as(auth()->user(), User::class), $data);
+                    Notification::make()->success()->title('Subscriber added')
+                        ->body(empty($data['password']) ? 'A set-password email was sent to '.$account->email.'.' : 'The owner can log in with the password you set.')
+                        ->send();
+                    $this->redirect(AccountResource::getUrl('view', ['record' => $account]));
+                }),
+        ];
+    }
 }

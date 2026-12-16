@@ -4,13 +4,20 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\Resources\Accounts;
 
+use App\Domain\Exceptions\DomainException;
+use App\Domain\Saas\SubscriberAdmin;
+use App\Filament\Support\Records;
+use App\Http\Controllers\Web\ImpersonationController;
 use App\Models\Account;
+use App\Models\User;
 use App\Models\Voucher;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
+use Filament\Forms\Components\Textarea;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -86,21 +93,38 @@ class AccountResource extends Resource
             ])
             ->recordActions([
                 ViewAction::make(),
-                Action::make('suspend')->color('danger')->icon('heroicon-o-no-symbol')->requiresConfirmation()
-                    ->modalDescription('Users of this subscriber are signed out and cannot use the web panel or the app until reactivated.')
-                    ->visible(fn (Account $record) => ! $record->isSuspended())
-                    ->action(function (Account $record): void {
-                        $record->update(['status' => Account::STATUS_SUSPENDED]);
-                        $record->users()->each(fn ($u) => $u->tokens()->delete());
-                        activity('admin')->performedOn($record)->causedBy(auth()->user())->log('suspended');
-                    }),
-                Action::make('reactivate')->color('success')->icon('heroicon-o-check-circle')->requiresConfirmation()
-                    ->visible(fn (Account $record) => $record->isSuspended())
-                    ->action(function (Account $record): void {
-                        $record->update(['status' => Account::STATUS_ACTIVE]);
-                        activity('admin')->performedOn($record)->causedBy(auth()->user())->log('reactivated');
-                    }),
+                ...self::recordActionsList(),
             ]);
+    }
+
+    /** Impersonate / suspend / reactivate, shared by the table and the view page. @return list<Action> */
+    public static function recordActionsList(): array
+    {
+        return [
+            Action::make('impersonate')->label('Impersonate')->color('warning')->icon('heroicon-o-arrow-right-end-on-rectangle')
+                ->requiresConfirmation()
+                ->modalDescription('You will be logged in to the subscriber panel as this subscriber\'s owner. Use "Stop impersonating" in the orange bar to come back.')
+                ->visible(fn (Account $record) => ! $record->isSuspended() && $record->deletion_requested_at === null)
+                ->action(function (Account $record) {
+                    try {
+                        ImpersonationController::start(Records::as(auth()->user(), User::class), $record, app(SubscriberAdmin::class));
+                    } catch (DomainException $e) {
+                        Notification::make()->danger()->title($e->getMessage())->send();
+
+                        return null;
+                    }
+
+                    return redirect()->to(url('app'));
+                }),
+            Action::make('suspend')->color('danger')->icon('heroicon-o-no-symbol')->requiresConfirmation()
+                ->modalDescription('Users of this subscriber are signed out and cannot use the web panel or the app until reactivated.')
+                ->schema([Textarea::make('reason')->maxLength(500)])
+                ->visible(fn (Account $record) => ! $record->isSuspended())
+                ->action(fn (Account $record, array $data) => app(SubscriberAdmin::class)->suspend(Records::as(auth()->user(), User::class), $record, $data['reason'] ?? null)),
+            Action::make('reactivate')->color('success')->icon('heroicon-o-check-circle')->requiresConfirmation()
+                ->visible(fn (Account $record) => $record->isSuspended())
+                ->action(fn (Account $record) => app(SubscriberAdmin::class)->reactivate(Records::as(auth()->user(), User::class), $record)),
+        ];
     }
 
     public static function canCreate(): bool

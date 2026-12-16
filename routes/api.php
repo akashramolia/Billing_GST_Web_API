@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Exports\ReportExporter;
+use App\Http\Controllers\Api\V1\Admin\AdminController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CompanyController;
 use App\Http\Controllers\Api\V1\FinancialYearController;
@@ -38,6 +39,20 @@ Route::name('api.')->group(function () {
     Route::get('invoice-templates', [LookupController::class, 'invoiceTemplates']);
     Route::get('import-templates/{type}', [ImportController::class, 'template'])->name('import-template');
 
+    // Platform admin API (module 02, T-049). Not behind account.active: admins have no subscriber account.
+    Route::middleware(['auth:sanctum', 'platform.admin', 'throttle:api'])->prefix('admin')->name('admin.')->group(function () {
+        Route::get('stats', [AdminController::class, 'stats'])->name('stats');
+        Route::get('accounts', [AdminController::class, 'accounts'])->name('accounts');
+        Route::post('accounts', [AdminController::class, 'storeAccount'])->name('accounts.store');
+        Route::get('accounts/{id}', [AdminController::class, 'showAccount'])->whereNumber('id')->name('accounts.show');
+        Route::post('accounts/{id}/suspend', [AdminController::class, 'suspend'])->whereNumber('id')->name('accounts.suspend');
+        Route::post('accounts/{id}/reactivate', [AdminController::class, 'reactivate'])->whereNumber('id')->name('accounts.reactivate');
+        Route::post('accounts/{id}/impersonate', [AdminController::class, 'impersonate'])->whereNumber('id')->name('accounts.impersonate');
+        Route::get('plans', [AdminController::class, 'plans'])->name('plans');
+        Route::post('plans', [AdminController::class, 'storePlan'])->name('plans.store');
+        Route::put('plans/{id}', [AdminController::class, 'updatePlan'])->whereNumber('id')->name('plans.update');
+    });
+
     Route::middleware(['auth:sanctum', 'account.active', 'throttle:api'])->group(function () {
         Route::prefix('auth')->name('auth.')->group(function () {
             Route::post('logout', [AuthController::class, 'logout'])->name('logout');
@@ -48,6 +63,7 @@ Route::name('api.')->group(function () {
             Route::get('devices', [AuthController::class, 'devices'])->name('devices');
             Route::delete('devices/{id}', [AuthController::class, 'revokeDevice'])->name('devices.revoke');
             Route::post('delete-account', [AuthController::class, 'deleteAccount'])->name('delete');
+            Route::post('impersonation/end', [AuthController::class, 'endImpersonation'])->name('impersonation.end');
         });
 
         Route::post('tools/validate-gstin', [LookupController::class, 'validateGstin']);

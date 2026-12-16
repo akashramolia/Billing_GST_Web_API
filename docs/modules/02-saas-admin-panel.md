@@ -11,7 +11,10 @@ Owner's control room for the SaaS: see who subscribed, manage plans (future), su
 `accounts`, `users`, `plans`, `subscriptions`, `audits`, `failed_jobs`, backup status (from spatie/laravel-backup).
 
 ## Behaviour & rules
-1. Admins see subscriber metadata and counts. Opening a subscriber's actual vouchers is **not** in v1 (privacy); if support access is needed later it must be explicit, logged impersonation.
+1. Admins see subscriber metadata and counts. To see a subscriber's data the admin uses **impersonation** (T-047, Akash 16 Dec): it logs in as the subscriber's owner (first user), is audit-logged (`activity` log `admin`: "impersonation started/ended", channel web/api) and is refused for suspended or deletion-requested subscribers.
+5. **Add subscriber** (T-046): business name, owner name, owner email, mobile, plan, optional password. Creates account + subscription + owner user (email marked verified). Without a password the owner gets the set-password (reset) email. Audited as "created".
+6. **Web impersonation** (T-047/T-048): "Impersonate" on the subscriber list/view → the session logs in as the owner and keeps `impersonator_id`; an orange bar at the top of every subscriber-panel page shows "Viewing as …", a subscriber switcher (active subscribers, type to search) and "Stop impersonating" (POST `/impersonation/stop`, `/impersonation/switch`). Stop logs the admin back in and returns to Subscribers.
+7. **App impersonation** (T-049): `POST /admin/accounts/{id}/impersonate` issues a 2-hour Sanctum token for the owner, named `impersonation:{adminId}`. Such tokens show `impersonator` in the user object, can't call `/admin/*`, and are revoked by `POST /auth/impersonation/end`. The app keeps the admin token and switches back.
 2. Suspending an account revokes all tokens and blocks login; data is kept.
 3. Plans have `limits` JSON; `PlanGate` reads it. v1 Free plan: no limits (or generous limits set by Akash).
 4. Admin actions are audited.
@@ -20,9 +23,11 @@ Owner's control room for the SaaS: see who subscribed, manage plans (future), su
 Filament resources: `AccountResource`, `PlanResource`, `AuditResource`; widgets: stats overview, sign-ups chart.
 
 ## API
-None (admin is web only).
+Admin API for the app (T-049): see `22-rest-api.md` § Admin. Platform admins (no subscriber account) can log in with `/auth/login`.
 
 ## Acceptance criteria
 - Non-admin hitting `/billing/admin` → redirected to login / 403.
 - Suspend → that user's app gets 401 on next call and web shows suspended message.
 - Plan limits stored and readable via `PlanGate` even though not enforced in v1.
+- Add subscriber creates a working login; impersonate shows the subscriber panel with the orange bar; switch and stop work; every start/end is in the admin activity log.
+- `/api/v1/admin/*` returns 403 FORBIDDEN for subscribers and for impersonation tokens.
