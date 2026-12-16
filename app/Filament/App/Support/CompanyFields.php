@@ -26,7 +26,7 @@ final class CompanyFields
                 TextInput::make('name')->label('Company name')->required()->maxLength(150)->columnSpanFull(),
                 Select::make('gst_registration_type')->label('GST registration')->options(['regular' => 'Regular (GST registered)', 'unregistered' => 'Unregistered'])
                     ->default('regular')->required()->live(),
-                TextInput::make('gstin')->label('GSTIN')->length(15)->extraInputAttributes(['style' => 'text-transform:uppercase'])
+                GstinPan::field(TextInput::make('gstin')->label('GSTIN')->length(15)->extraInputAttributes(['style' => 'text-transform:uppercase']))
                     ->required(fn ($get) => $get('gst_registration_type') === 'regular')
                     ->validationMessages(['required' => 'Enter the GSTIN, or set GST registration to Unregistered.'])
                     ->visible(fn ($get) => $get('gst_registration_type') !== 'unregistered'),
