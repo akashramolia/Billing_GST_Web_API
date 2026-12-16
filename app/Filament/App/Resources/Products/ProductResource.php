@@ -21,9 +21,11 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
 
 /** Product / service master (module 07). */
@@ -90,6 +92,8 @@ class ProductResource extends Resource
                 SelectFilter::make('category_id')->label('Category')->options(fn () => ProductCategory::query()->pluck('name', 'id')),
                 SelectFilter::make('type')->options(['goods' => 'Goods', 'service' => 'Service']),
                 TernaryFilter::make('is_active')->label('Active'),
+                Filter::make('low_stock')->label('Low stock only')->toggle()
+                    ->query(fn (Builder $query) => $query->whereIn('products.id', Product::query()->lowStock()->select('products.id'))),
             ])
             ->recordActions([EditAction::make()]);
     }

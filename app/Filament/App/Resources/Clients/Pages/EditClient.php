@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Filament\App\Resources\Clients\Pages;
 
 use App\Actions\Masters\LedgerActions;
+use App\Enums\VoucherType;
 use App\Filament\App\Pages\Reports;
 use App\Filament\App\Resources\Clients\ClientResource;
+use App\Filament\App\Support\VoucherLinks;
 use App\Filament\Concerns\RunsDomainActions;
 use App\Filament\Support\Records;
 use App\Models\Ledger;
@@ -28,6 +30,8 @@ class EditClient extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('newVoucher')->label('New sales invoice')->icon('heroicon-o-plus')
+                ->url(fn () => VoucherLinks::create(VoucherType::Sales, Records::as($this->record, Ledger::class)->id)),
             Action::make('statement')->label('Statement')->icon('heroicon-o-document-text')
                 ->url(fn () => Reports::getUrl(['report' => 'ledger', 'ledger_id' => Records::as($this->record, Ledger::class)->id])),
             Action::make('delete')->label('Delete')->color('danger')->icon('heroicon-o-trash')->requiresConfirmation()

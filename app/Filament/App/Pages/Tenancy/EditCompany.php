@@ -8,6 +8,9 @@ use App\Actions\Masters\CompanyActions;
 use App\Filament\App\Support\CompanyFields;
 use App\Filament\Concerns\RunsDomainActions;
 use App\Models\Company;
+use App\Models\Voucher;
+use Filament\Actions\Action;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\FileUpload;
 use Filament\Pages\Tenancy\EditTenantProfile;
 use Filament\Schemas\Components\Section;
@@ -42,6 +45,26 @@ class EditCompany extends EditTenantProfile
                 ]),
             ])->persistTabInQueryString(),
         ]);
+    }
+
+    /** Same rule as the app: a company can be deleted only while it has no vouchers (CompanyActions::delete). */
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('deleteCompany')->label('Delete company')->color('danger')->icon('heroicon-o-trash')
+                ->visible(fn () => ! Voucher::withoutGlobalScopes()->where('company_id', $this->tenant->getKey())->exists())
+                ->requiresConfirmation()
+                ->modalHeading('Delete this company?')
+                ->modalDescription('This removes the company with its ledgers, products and settings. It has no vouchers yet. This cannot be undone.')
+                ->modalSubmitActionLabel('Delete company')
+                ->action(function () {
+                    /** @var Company $company */
+                    $company = $this->tenant;
+                    $this->domain(fn () => app(CompanyActions::class)->delete($company));
+
+                    $this->redirect(url(Filament::getPanel('app')->getPath()));
+                }),
+        ];
     }
 
     protected function mutateFormDataBeforeFill(array $data): array

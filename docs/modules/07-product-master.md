@@ -19,7 +19,7 @@ Product Name*, Code/SKU, Category, Type (Goods/Service), Unit* (PCS, NOS, KG, GM
 6. Automatic GST calculation: when the product is picked on a voucher line, rate and GST % are filled; tax computed by GST engine (module 09). If "rates include tax", the taxable rate = rate × 100 / (100 + gst).
 
 ## Screens
-Products list (name, category, unit, GST, sales rate, stock qty, low-stock badge), filters (category, GST rate, low stock), form, product detail with stock ledger. Categories and Units as small CRUD pages.
+Products list (name, category, unit, GST, sales rate, stock qty, low-stock badge), filters (category, GST rate, low stock; web: "Low stock only" filter and a Low stock dashboard widget), form, product detail with stock ledger. Categories and Units as small CRUD pages.
 
 ## API
 `GET/POST /companies/{c}/products`, `GET/PUT/DELETE /products/{id}`, `GET /products/{id}/stock-ledger?from&to`, `GET/POST /companies/{c}/categories`, `GET /units` (global) + `GET/POST /companies/{c}/units`.

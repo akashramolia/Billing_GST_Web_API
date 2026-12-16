@@ -13,6 +13,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -60,7 +61,10 @@ abstract class LedgerResourceBase extends Resource
                     }),
                 IconColumn::make('is_active')->label('Active')->boolean()->toggleable(),
             ])
-            ->filters([TernaryFilter::make('is_active')->label('Active')])
+            ->filters([
+                SelectFilter::make('group_id')->label('Group')->relationship('group', 'name')->searchable()->preload()->visible(! $party),
+                TernaryFilter::make('is_active')->label('Active'),
+            ])
             ->recordActions([EditAction::make()]);
     }
 }
