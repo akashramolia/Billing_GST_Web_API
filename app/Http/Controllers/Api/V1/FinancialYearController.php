@@ -4,13 +4,12 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Actions\Masters\VoucherSeriesActions;
 use App\Domain\Accounting\CompanyProvisioner;
-use App\Domain\Exceptions\DomainException;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ApiResponse;
 use App\Models\Company;
 use App\Models\FinancialYear;
-use App\Models\Voucher;
 use App\Models\VoucherSeries;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -71,7 +70,7 @@ final class FinancialYearController extends Controller
         return ApiResponse::data($q->get()->map(fn ($s) => self::series($s))->all());
     }
 
-    public function seriesStore(Request $request, Company $company): JsonResponse
+    public function seriesStore(Request $request, Company $company, VoucherSeriesActions $actions): JsonResponse
     {
         $data = $request->validate([
             'financial_year_id' => ['required', 'integer'],
@@ -83,14 +82,11 @@ final class FinancialYearController extends Controller
             'padding' => ['nullable', 'integer', 'min:1', 'max:8'],
             'is_default' => ['nullable', 'boolean'],
         ]);
-        FinancialYear::query()->findOrFail($data['financial_year_id']);
-        $s = VoucherSeries::query()->create(['prefix' => '', 'suffix' => '', 'next_number' => 1, 'padding' => 4, 'is_default' => false] + array_filter($data, fn ($v) => $v !== null));
-        $this->ensureSingleDefault($s);
 
-        return ApiResponse::data(self::series($s), status: 201);
+        return ApiResponse::data(self::series($actions->create($data)), status: 201);
     }
 
-    public function seriesUpdate(Request $request, Company $company, VoucherSeries $series): JsonResponse
+    public function seriesUpdate(Request $request, Company $company, VoucherSeries $series, VoucherSeriesActions $actions): JsonResponse
     {
         $data = $request->validate([
             'name' => ['sometimes', 'string', 'max:50'],
@@ -100,20 +96,7 @@ final class FinancialYearController extends Controller
             'padding' => ['sometimes', 'integer', 'min:1', 'max:8'],
             'is_default' => ['sometimes', 'boolean'],
         ]);
-        if (isset($data['next_number']) && Voucher::query()->where('series_id', $series->id)->where('number_seq', '>=', $data['next_number'])->exists()) {
-            throw new DomainException('Next number must be higher than numbers already used.', 'VALIDATION_FAILED');
-        }
-        $series->fill(array_map(fn ($v) => $v ?? '', $data))->save();
-        $this->ensureSingleDefault($series);
 
-        return ApiResponse::data(self::series($series));
-    }
-
-    private function ensureSingleDefault(VoucherSeries $s): void
-    {
-        if ($s->is_default) {
-            VoucherSeries::query()->where('financial_year_id', $s->financial_year_id)->where('voucher_type', $s->voucher_type->value)
-                ->whereKeyNot($s->id)->update(['is_default' => false]);
-        }
+        return ApiResponse::data(self::series($actions->update($series, $data)));
     }
 }

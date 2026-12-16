@@ -7,7 +7,7 @@ Client spec §9: FY selection, numbering, GST config, invoice customisation, bac
 | Setting | Where | Notes |
 |---|---|---|
 | Financial year selection | Top bar FY switcher | module 03 |
-| Invoice/voucher number series | Settings → Numbering | module 03 |
+| Invoice/voucher number series | Settings → Numbering (web: Tools → Invoice & voucher numbering) | module 03; rules in `VoucherSeriesActions` |
 | GST configuration | Settings → GST | registration type, GSTIN, round-off on/off, allow negative stock (default No), default sales/purchase ledgers, rates-include-tax default |
 | Invoice customisation | Settings → Invoice | default format, copies, terms, bank details, UPI ID, signature, logo, WhatsApp message template, show/hide columns (discount, HSN) |
 | Excel export | Every list & report | module 16/17 |
