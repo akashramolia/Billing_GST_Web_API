@@ -126,56 +126,60 @@
     @if($filler > 0)
         <tr><td style="height:{{ $filler }}px; border-left:none"></td><td></td><td></td><td></td><td></td>@if($showDiscount)<td></td>@endif<td></td><td></td></tr>
     @endif
+    {{-- The totals box and everything under it are one row, so they never split across pages. --}}
+    <tr>
+        <td colspan="{{ $cols }}" style="padding:0; border-left:none">
+            <table class="bt">
+                <tr>
+                    <td style="width:65%; padding:0" class="br">
+                        <table>
+                            <tr><td class="b sp grey bb" style="font-size:8.5px">@if($company->gstin)GSTIN No.: {{ $company->gstin }}@endif @if($company->pan) &nbsp; PAN : {{ $company->pan }}@endif</td></tr>
+                            <tr><td class="bb" style="height:34px">@if($company->setting('bank_details')){!! nl2br(e($company->setting('bank_details'))) !!}@endif
+                                @if($company->setting('upi_id'))<br>UPI : {{ $company->setting('upi_id') }}@endif</td></tr>
+                            <tr><td class="bb" style="padding-top:4px; padding-bottom:6px">
+                                <span class="b">Total GST :</span> &nbsp;<span class="i">{{ $plainWords($taxTotal) }}</span><br><br>
+                                <span class="b">Bill Amount :</span> &nbsp;<span class="i">{{ $plainWords($v->grand_total) }}</span>
+                            </td></tr>
+                            <tr><td style="height:22px"><span class="b">Note :</span> {{ $v->narration }}</td></tr>
+                        </table>
+                    </td>
+                    <td style="padding:0">
+                        <table>
+                            <tr class="grey b"><td class="bb">Sub Total</td><td class="bb"></td><td class="bb num">{{ $m($v->taxable_total) }}</td></tr>
+                            <tr><td colspan="3" class="bb" style="height:34px"></td></tr>
+                            <tr><td class="b" style="padding-top:4px">Taxable Amount</td><td></td><td class="b num" style="padding-top:4px">{{ $m($v->taxable_total) }}</td></tr>
+                            @foreach($byRate as $r)
+                                @continue($r['rate']->isZero())
+                                @if($inter)
+                                    <tr><td style="padding:0 4px">Integrated Tax</td><td class="num" style="padding:0 4px">{{ $pct($r['rate']) }}%</td><td class="num" style="padding:0 4px">{{ $m($r['igst']) }}</td></tr>
+                                @else
+                                    <tr><td style="padding:0 4px">Central Tax</td><td class="num" style="padding:0 4px">{{ $pct($r['rate']->dividedBy(2, 4)) }}%</td><td class="num" style="padding:0 4px">{{ $m($r['cgst']) }}</td></tr>
+                                    <tr><td style="padding:0 4px">State/UT Tax</td><td class="num" style="padding:0 4px">{{ $pct($r['rate']->dividedBy(2, 4)) }}%</td><td class="num" style="padding:0 4px">{{ $m($r['sgst']) }}</td></tr>
+                                @endif
+                            @endforeach
+                            <tr><td style="padding:0 4px 4px 4px">Round Off</td><td></td><td class="num" style="padding:0 4px 4px 4px">{{ $m($v->round_off) }}</td></tr>
+                            <tr class="grey"><td class="b bt" style="font-size:9px; padding:4px">Grand Total</td><td class="bt"></td><td class="b bt num" style="font-size:9.5px; padding:4px">{{ $m($v->grand_total) }}</td></tr>
+                        </table>
+                    </td>
+                </tr>
+            </table>
+            <table class="bt">
+                <tr>
+                    <td style="width:62%; padding-top:4px">
+                        @if($company->setting('invoice_terms'))
+                            <span class="b">Terms &amp; Condition :</span><br>
+                            <span class="i" style="font-size:7px">{!! nl2br(e($company->setting('invoice_terms'))) !!}</span>
+                        @endif
+                    </td>
+                    <td class="num" style="height:66px; padding-top:4px">
+                        For, {{ strtoupper($company->name) }}<br>
+                        @if($signature)<img src="{{ $signature }}" style="max-height:40px"><br>@else<br><br><br><br>@endif
+                        <span class="i">(Authorised Signatory)</span>
+                    </td>
+                </tr>
+            </table>
+        </td>
+    </tr>
     </tbody>
-</table>
-
-<table class="box" style="border-top:none">
-    <tr>
-        <td style="width:65%; padding:0" class="br">
-            <table>
-                <tr><td class="b sp grey bb" style="font-size:8.5px">@if($company->gstin)GSTIN No.: {{ $company->gstin }}@endif @if($company->pan) &nbsp; PAN : {{ $company->pan }}@endif</td></tr>
-                <tr><td class="bb" style="height:34px">@if($company->setting('bank_details')){!! nl2br(e($company->setting('bank_details'))) !!}@endif
-                    @if($company->setting('upi_id'))<br>UPI : {{ $company->setting('upi_id') }}@endif</td></tr>
-                <tr><td class="bb" style="padding-top:4px; padding-bottom:6px">
-                    <span class="b">Total GST :</span> &nbsp;<span class="i">{{ $plainWords($taxTotal) }}</span><br><br>
-                    <span class="b">Bill Amount :</span> &nbsp;<span class="i">{{ $plainWords($v->grand_total) }}</span>
-                </td></tr>
-                <tr><td style="height:22px"><span class="b">Note :</span> {{ $v->narration }}</td></tr>
-            </table>
-        </td>
-        <td style="padding:0">
-            <table>
-                <tr class="grey b"><td class="bb">Sub Total</td><td class="bb"></td><td class="bb num">{{ $m($v->taxable_total) }}</td></tr>
-                <tr><td colspan="3" class="bb" style="height:34px"></td></tr>
-                <tr><td class="b" style="padding-top:4px">Taxable Amount</td><td></td><td class="b num" style="padding-top:4px">{{ $m($v->taxable_total) }}</td></tr>
-                @foreach($byRate as $r)
-                    @continue($r['rate']->isZero())
-                    @if($inter)
-                        <tr><td style="padding:0 4px">Integrated Tax</td><td class="num" style="padding:0 4px">{{ $pct($r['rate']) }}%</td><td class="num" style="padding:0 4px">{{ $m($r['igst']) }}</td></tr>
-                    @else
-                        <tr><td style="padding:0 4px">Central Tax</td><td class="num" style="padding:0 4px">{{ $pct($r['rate']->dividedBy(2, 4)) }}%</td><td class="num" style="padding:0 4px">{{ $m($r['cgst']) }}</td></tr>
-                        <tr><td style="padding:0 4px">State/UT Tax</td><td class="num" style="padding:0 4px">{{ $pct($r['rate']->dividedBy(2, 4)) }}%</td><td class="num" style="padding:0 4px">{{ $m($r['sgst']) }}</td></tr>
-                    @endif
-                @endforeach
-                <tr><td style="padding:0 4px 4px 4px">Round Off</td><td></td><td class="num" style="padding:0 4px 4px 4px">{{ $m($v->round_off) }}</td></tr>
-                <tr class="grey"><td class="b bt" style="font-size:9px; padding:4px">Grand Total</td><td class="bt"></td><td class="b bt num" style="font-size:9.5px; padding:4px">{{ $m($v->grand_total) }}</td></tr>
-            </table>
-        </td>
-    </tr>
-</table>
-<table class="box" style="border-top:none">
-    <tr>
-        <td style="width:62%; padding-top:4px">
-            @if($company->setting('invoice_terms'))
-                <span class="b">Terms &amp; Condition :</span><br>
-                <span class="i" style="font-size:7px">{!! nl2br(e($company->setting('invoice_terms'))) !!}</span>
-            @endif
-        </td>
-        <td class="num" style="height:66px; padding-top:4px">
-            For, {{ strtoupper($company->name) }}<br>
-            @if($signature)<img src="{{ $signature }}" style="max-height:40px"><br>@else<br><br><br><br>@endif
-            <span class="i">(Authorised Signatory)</span>
-        </td>
-    </tr>
 </table>
 </body></html>
