@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Web\AccountLinksController;
 use App\Http\Controllers\Web\ExportDownloadController;
+use App\Http\Controllers\Web\ImpersonationController;
 use App\Http\Controllers\Web\PublicPagesController;
 use App\Http\Controllers\Web\SharedVoucherController;
 use Illuminate\Support\Facades\Route;
@@ -25,3 +26,9 @@ Route::get('exports/{export}/download', ExportDownloadController::class)->middle
 Route::get('email/verify/{id}/{hash}', [AccountLinksController::class, 'verify'])->middleware(['signed', 'throttle:6,1'])->name('verification.verify');
 Route::get('reset-password/{token}', [AccountLinksController::class, 'showReset'])->name('password.reset');
 Route::post('reset-password', [AccountLinksController::class, 'reset'])->middleware('throttle:6,1')->name('password.update');
+
+// Admin impersonation of a subscriber (module 02, T-047/T-048). Started from the admin panel.
+Route::middleware(['auth', 'throttle:30,1'])->prefix('impersonation')->name('impersonation.')->group(function () {
+    Route::post('stop', [ImpersonationController::class, 'stop'])->name('stop');
+    Route::post('switch', [ImpersonationController::class, 'switch'])->name('switch');
+});

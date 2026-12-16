@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\Account\ProfileActions;
 use App\Domain\Saas\AccountProvisioner;
+use App\Domain\Saas\SubscriberAdmin;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ApiResponse;
 use App\Models\User;
@@ -20,6 +21,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password as PasswordRule;
 use Illuminate\Validation\ValidationException;
+use Laravel\Sanctum\PersonalAccessToken;
 
 /** Module 01 — API auth with Sanctum personal access tokens. */
 final class AuthController extends Controller
@@ -56,7 +58,10 @@ final class AuthController extends Controller
         if ($user === null || ! Hash::check($data['password'], $user->password)) {
             throw ValidationException::withMessages(['email' => ['These credentials do not match our records.']]);
         }
-        if ($user->account === null || $user->account->isSuspended() || $user->account->deletion_requested_at !== null) {
+        $blocked = $user->account === null
+            ? ! $user->is_platform_admin
+            : ($user->account->isSuspended() || $user->account->deletion_requested_at !== null);
+        if ($blocked) {
             return response()->json(['message' => 'Account suspended or scheduled for deletion. Contact support.', 'code' => 'ACCOUNT_SUSPENDED'], 403);
         }
         $user->forceFill(['last_login_at' => now()])->save();
@@ -72,6 +77,22 @@ final class AuthController extends Controller
         $request->user()->currentAccessToken()?->delete();
 
         return ApiResponse::data(null, message: 'Logged out.');
+    }
+
+    /** Ends an app impersonation session: revokes the impersonation token (T-049). */
+    public function endImpersonation(Request $request): JsonResponse
+    {
+        $token = $request->user()->currentAccessToken();
+        $admin = SubscriberAdmin::impersonatorOf($request->user());
+        if ($admin === null || ! $token instanceof PersonalAccessToken) {
+            return response()->json(['message' => 'This session is not an impersonation.', 'code' => 'NOT_IMPERSONATING'], 422);
+        }
+        if ($request->user()->account !== null) {
+            app(SubscriberAdmin::class)->logImpersonation($admin, $request->user()->account, 'impersonation ended', 'api');
+        }
+        $token->delete();
+
+        return ApiResponse::data(null, message: 'Impersonation ended.');
     }
 
     public function forgotPassword(Request $request): JsonResponse
@@ -175,8 +196,10 @@ final class AuthController extends Controller
     }
 
     /** @return array<string, mixed> */
-    public static function user(User $user): array
+    public static function user(User $user, ?User $impersonator = null): array
     {
+        $impersonator ??= SubscriberAdmin::impersonatorOf($user);
+
         return [
             'id' => $user->id,
             'name' => $user->name,
@@ -185,6 +208,8 @@ final class AuthController extends Controller
             'business_name' => $user->account?->name,
             'email_verified' => $user->email_verified_at !== null,
             'theme' => Themes::keyFor($user),
+            'is_platform_admin' => (bool) $user->is_platform_admin,
+            'impersonator' => $impersonator ? ['id' => $impersonator->id, 'name' => $impersonator->name] : null,
             'plan' => ($plan = $user->account?->plan) ? ['code' => $plan->code, 'name' => $plan->name, 'limits' => $plan->limits ?? []] : null,
             'account' => $user->account ? [
                 'id' => $user->account->id,

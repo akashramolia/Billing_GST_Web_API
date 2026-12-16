@@ -32,6 +32,22 @@ HTTP: 200, 201, 204, 401, 403, 404, 409, 422, 429, 500.
 | PUT | `/auth/password` | current_password, password, password_confirmation |
 | GET | `/auth/devices` · DELETE `/auth/devices/{id}` | tokens |
 | POST | `/auth/delete-account` | password → account scheduled for deletion (30 days), tokens revoked |
+| POST | `/auth/impersonation/end` | only with an impersonation token: revokes it (422 `NOT_IMPERSONATING` otherwise) |
+
+The user object (login, register, `/auth/me`) also has `is_platform_admin` (bool) and `impersonator` (`{id, name}` while the token is an admin impersonation, else null). A platform admin has `account: null`.
+
+### Admin (platform admins only; 403 `FORBIDDEN` for anyone else and for impersonation tokens) — T-049
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/admin/stats` | `{tiles: [{key, label, value}]}`; value is a string |
+| GET | `/admin/accounts` | `?search=&status=active\|suspended&deletion_requested=1&page=&per_page=` → paginated `[{id, name, email, mobile, plan:{id,name}, status, companies_count, users_count, created_at, deletion_requested_at}]` |
+| GET | `/admin/accounts/{id}` | same + `users[{id,name,email,email_verified_at,last_login_at}]`, `companies[{id,name,gstin,state_name,created_at}]`, `vouchers_count` |
+| POST | `/admin/accounts` | name, business_name, email, mobile?, password?, plan_id? → 201 detail. Owner email verified; no password → set-password email |
+| POST | `/admin/accounts/{id}/suspend` | reason? → detail (all subscriber tokens revoked) |
+| POST | `/admin/accounts/{id}/reactivate` | → detail |
+| POST | `/admin/accounts/{id}/impersonate` | → `{token, expires_at, user}`; 2 h token for the owner; 422 if suspended/deletion requested |
+| GET | `/admin/plans` | `[{id, code, name, price, interval, limits, is_active, is_default, sort, accounts_count}]` |
+| POST | `/admin/plans` · PUT `/admin/plans/{id}` | code (create only), name, price, interval (month/year/none), limits (object), is_active, sort |
 
 ### Global lookups (no company)
 `GET /states`, `GET /units`, `GET /gst-rates`, `GET /invoice-templates`, `GET /import-templates/{type}` (xlsx), `POST /tools/validate-gstin`.

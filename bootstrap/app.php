@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Domain\Exceptions\DomainException;
 use App\Http\Middleware\EnsureAccountActive;
 use App\Http\Middleware\EnsureCompanyAccess;
+use App\Http\Middleware\EnsurePlatformAdmin;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -29,6 +30,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'company' => EnsureCompanyAccess::class,
             'account.active' => EnsureAccountActive::class,
+            'platform.admin' => EnsurePlatformAdmin::class,
         ]);
         $middleware->append(SecurityHeaders::class);
         // Company must be resolved (and tenant scope set) before route-model binding.
