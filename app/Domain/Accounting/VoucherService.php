@@ -406,7 +406,7 @@ final class VoucherService
         return [
             'product_id' => $product?->id,
             'ledger_id' => $product ? null : $item->ledgerId,
-            'description' => $item->description ?? $product?->name,
+            'description' => $item->description ?? $product->description ?? $product?->name,
             'hsn_sac' => $item->hsnSac ?? $product?->hsn_sac,
             'qty' => Money::round3($qty),
             'unit_id' => $product?->unit_id,

@@ -162,3 +162,14 @@ it('stores the user theme for web and app', function () {
     $this->putJson('/api/v1/auth/me', ['theme' => 'aristo_dark'])->assertOk()->assertJsonPath('data.theme', 'aristo_dark');
     $this->putJson('/api/v1/auth/me', ['theme' => 'pink'])->assertStatus(422);
 });
+
+it('treats null optional numbers as defaults and stores product description', function () {
+    $unit = $this->getJson('/api/v1/units')->json('data.0.id');
+    $this->postJson($this->base.'/products', [
+        'name' => 'Toyas', 'unit_id' => $unit, 'gst_rate' => '18', 'hsn_sac' => '9503', 'description' => 'Soft toy',
+        'purchase_rate' => null, 'sales_rate' => '50', 'opening_qty' => null, 'opening_rate' => '50', 'min_stock_alert' => null,
+    ])->assertCreated()
+        ->assertJsonPath('data.purchase_rate', '0.0000')
+        ->assertJsonPath('data.opening_qty', '0.000')
+        ->assertJsonPath('data.description', 'Soft toy');
+});

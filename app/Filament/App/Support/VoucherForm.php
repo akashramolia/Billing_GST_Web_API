@@ -57,7 +57,7 @@ final class VoucherForm
         return [
             Section::make()->columnSpanFull()->columns(4)->schema([
                 DatePicker::make('date')->required()->native(false)->displayFormat('d-m-Y')->default(now()->toDateString())->live(onBlur: true),
-                Select::make('party_ledger_id')->label($type->isSalesSide() ? 'Customer' : 'Supplier')
+                QuickCreate::party(Select::make('party_ledger_id')->label($type->isSalesSide() ? 'Customer' : 'Supplier'), $partyType)
                     ->options(fn () => self::parties($partyType))->searchable()->live()
                     ->required($type !== VoucherType::Sales)
                     ->helperText($type === VoucherType::Sales ? 'Leave empty for a cash sale.' : null)
@@ -93,7 +93,7 @@ final class VoucherForm
             Repeater::make('items')->columnSpanFull()->label('Items')->required()->minItems(1)->defaultItems(1)->reorderable(false)
                 ->columns(12)->live(debounce: 500)
                 ->schema([
-                    Select::make('product_id')->label('Product / service')->options(fn () => Product::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id'))
+                    QuickCreate::product(Select::make('product_id')->label('Product / service'))->options(fn () => Product::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id'))
                         ->searchable()->required()->live()->columnSpan(4)
                         ->afterStateUpdated(function (Set $set, $state) use ($type) {
                             $p = $state ? Product::query()->find($state) : null;
@@ -102,6 +102,7 @@ final class VoucherForm
                                 $set('gst_rate', self::rateKey((string) $p->gst_rate));
                                 $set('discount_pct', '0');
                                 $set('qty', '1');
+                                $set('description', $p->description);
                             }
                         }),
                     TextInput::make('qty')->numeric()->minValue(0)->default('1')->required()->columnSpan(2),
@@ -110,6 +111,7 @@ final class VoucherForm
                     Select::make('gst_rate')->label('GST %')->options(collect(config('billing.gst_rates'))->mapWithKeys(fn ($r) => [$r => $r]))->columnSpan(1),
                     Placeholder::make('line_total')->label('Amount')->columnSpan(2)
                         ->content(fn (Get $get) => self::lineTotal($get)),
+                    TextInput::make('description')->label('Description')->placeholder('Shown under the item name on the invoice')->maxLength(255)->columnSpan(12),
                 ]),
             Grid::make(3)->columnSpanFull()->schema([
                 Textarea::make('narration')->rows(3)->columnSpan(2),
@@ -136,7 +138,7 @@ final class VoucherForm
             Repeater::make('items')->columnSpanFull()->label($type === VoucherType::Receipt ? 'Received from' : 'Paid to')->required()->minItems(1)->defaultItems(1)
                 ->reorderable(false)->columns(6)->live(debounce: 500)
                 ->schema([
-                    Select::make('ledger_id')->label('Party / ledger')->options(fn () => self::allLedgersExceptCashBank())->searchable()->required()->live()->columnSpan(4),
+                    QuickCreate::ledger(Select::make('ledger_id')->label('Party / ledger'))->options(fn () => self::allLedgersExceptCashBank())->searchable()->required()->live()->columnSpan(4),
                     TextInput::make('amount')->numeric()->minValue(0.01)->required()->columnSpan(2),
                     Repeater::make('allocations')->label('Bill-wise adjustment')->columnSpanFull()->columns(6)->defaultItems(0)
                         ->addActionLabel('Adjust against a bill')
@@ -170,7 +172,7 @@ final class VoucherForm
             Repeater::make('items')->columnSpanFull()->label('Lines')->required()->minItems(2)->defaultItems(2)->reorderable(false)->columns(12)->live(debounce: 500)
                 ->schema([
                     Select::make('dr_cr')->label('Dr / Cr')->options(['dr' => 'Dr', 'cr' => 'Cr'])->required()->default('dr')->columnSpan(2),
-                    Select::make('ledger_id')->label('Ledger')->options(fn () => Ledger::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id'))->searchable()->required()->columnSpan(5),
+                    QuickCreate::ledger(Select::make('ledger_id')->label('Ledger'))->options(fn () => Ledger::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id'))->searchable()->required()->columnSpan(5),
                     TextInput::make('amount')->numeric()->minValue(0.01)->required()->columnSpan(2),
                     TextInput::make('narration')->label('Line note')->maxLength(255)->columnSpan(3),
                 ]),

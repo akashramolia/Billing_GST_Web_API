@@ -119,11 +119,17 @@ class Reports extends Page implements HasForms
         ], fn ($v) => $v !== null && $v !== '');
     }
 
+    /** Selected report, falling back to the sales register when the picker is cleared. */
+    public function reportKey(): string
+    {
+        return $this->report !== null && $this->report !== '' ? $this->report : 'sales-register';
+    }
+
     /** @return array{rows: list<array<string, mixed>>, meta: array<string, mixed>, error: ?string} */
     public function result(): array
     {
         try {
-            [$rows, $meta] = ReportRegistry::make((string) $this->report)->run($this->filters());
+            [$rows, $meta] = ReportRegistry::make($this->reportKey())->run($this->filters());
 
             return ['rows' => $rows, 'meta' => $meta, 'error' => null];
         } catch (Throwable $e) {
@@ -135,6 +141,6 @@ class Reports extends Page implements HasForms
 
     public function exportUrl(string $format): string
     {
-        return route('filament.app.report.export', array_merge(['tenant' => Filament::getTenant(), 'key' => $this->report, 'format' => $format], $this->filters()));
+        return route('filament.app.report.export', array_merge(['tenant' => Filament::getTenant(), 'key' => $this->reportKey(), 'format' => $format], $this->filters()));
     }
 }

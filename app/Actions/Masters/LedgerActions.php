@@ -20,6 +20,16 @@ final class LedgerActions
     {
         $ledger ??= new Ledger;
 
+        // Empty optional fields arrive as null from the app/web; these columns have defaults.
+        if (array_key_exists('opening_balance', $data) && ($data['opening_balance'] === null || $data['opening_balance'] === '')) {
+            $data['opening_balance'] = '0';
+        }
+        foreach (['opening_type', 'maintain_bill_by_bill', 'is_active'] as $k) {
+            if (array_key_exists($k, $data) && $data[$k] === null) {
+                unset($data[$k]);
+            }
+        }
+
         if ($partyType !== null) {
             $data['party_type'] = $partyType->value;
             $data['group_id'] ??= $ledger->group_id ?? AccountGroup::idForKey($partyType === PartyType::Customer ? 'sundry_debtors' : 'sundry_creditors');

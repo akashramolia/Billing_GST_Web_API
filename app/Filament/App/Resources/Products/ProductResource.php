@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Filament\App\Resources\Products;
 
 use App\Domain\Inventory\FifoStockService;
+use App\Filament\App\Support\QuickCreate;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\Unit;
 use BackedEnum;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
@@ -42,10 +44,12 @@ class ProductResource extends Resource
         return $schema->components([
             Section::make()->columnSpanFull()->columns(3)->schema([
                 TextInput::make('name')->required()->maxLength(150)->columnSpan(2),
+                Textarea::make('description')->rows(2)->maxLength(1000)->columnSpanFull()
+                    ->helperText('Printed under the product name on invoices.'),
                 Select::make('type')->options(['goods' => 'Goods', 'service' => 'Service'])->default('goods')->required()->live(),
                 TextInput::make('code')->maxLength(40),
                 TextInput::make('barcode')->maxLength(64),
-                Select::make('category_id')->label('Category')->options(fn () => ProductCategory::query()->orderBy('name')->pluck('name', 'id'))->searchable(),
+                QuickCreate::category(Select::make('category_id')->label('Category'))->options(fn () => ProductCategory::query()->orderBy('name')->pluck('name', 'id'))->searchable(),
                 Select::make('unit_id')->label('Unit')->required()->searchable()
                     ->options(fn () => Unit::query()->orderBy('code')->get()->mapWithKeys(fn (Unit $u) => [$u->id => $u->code.' - '.$u->name]))
                     ->default(fn () => Unit::query()->where('code', 'PCS')->value('id')),

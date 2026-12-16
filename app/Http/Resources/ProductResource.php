@@ -24,6 +24,7 @@ class ProductResource extends JsonResource
             'type' => $this->type,
             'unit_id' => $this->unit_id,
             'unit_code' => $this->whenLoaded('unit', fn () => $this->unit?->code),
+            'description' => $this->description,
             'hsn_sac' => $this->hsn_sac,
             'gst_rate' => $this->gst_rate,
             'purchase_rate' => $this->purchase_rate,
