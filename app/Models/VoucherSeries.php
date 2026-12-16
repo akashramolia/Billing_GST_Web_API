@@ -8,6 +8,7 @@ use App\Enums\VoucherType;
 use App\Models\Concerns\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class VoucherSeries extends Model
 {
@@ -36,5 +37,11 @@ class VoucherSeries extends Model
     public function financialYear(): BelongsTo
     {
         return $this->belongsTo(FinancialYear::class);
+    }
+
+    /** @return HasMany<Voucher, $this> */
+    public function vouchers(): HasMany
+    {
+        return $this->hasMany(Voucher::class, 'series_id');
     }
 }
