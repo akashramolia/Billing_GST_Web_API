@@ -13,6 +13,7 @@ Company Name*, Address*, City, State* (dropdown, all states + UTs), State Code (
 ## Behaviour & rules
 1. On create, `CompanyProvisioner` runs in one transaction: default groups, system ledgers, current FY, default voucher series for 7 types, default settings. (ARCHITECTURE §8.7)
 2. GSTIN first two digits must equal the state's GST code; PAN auto-filled from GSTIN chars 3–12.
+   A Regular (GST registered) company must have a valid GSTIN (format, check digit, state). The web form requires it; the server checks it when a company is created or switched to Regular, or when its GSTIN is removed. An API create that sends no `gst_registration_type` is not checked (the app's company form does not send one yet). Older Regular companies saved without a GSTIN can still be edited until one of those happens.
 3. Delete company: allowed only if it has **no vouchers**; otherwise "deactivate/archive". Delete requires typing the company name to confirm.
 4. Company switcher shown in the panel top bar; API uses `/companies/{company}`.
 5. **Financial year:** label `2026-27` = 01-04-2026 to 31-03-2027. Creating the next FY copies voucher series (reset to 1). Opening balances for the next FY are computed (closing of previous), not copied manually. Locking an FY blocks any voucher create/edit/cancel dated in it.

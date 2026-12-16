@@ -233,6 +233,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 
 | Date | Change |
 |---|---|
+| 2026-12-16 | Smoke-test fixes: product edit now shows the saved GST % (T-058); a Regular (GST registered) company now needs a GSTIN on the web form and in `CompanyActions` (T-050). |
 | 2026-12-15 | B3: REST API (all endpoints), 35 reports with PDF/XLSX export, dashboard, 3 invoice formats + voucher PDFs, share links, Excel master import, email verify/reset pages, API + tenant-isolation tests. |
 | 2026-12-15 | B1–B2: Laravel skeleton, schema, domain core (GST, posting, FIFO, numbering, bill-wise, audit). |
 | 2026-12-15 | Recorded Akash's decisions D1–D9 (D6: all 3 invoice formats at launch, T-071 → P0); Excel import (T-120) moved to P0. |
