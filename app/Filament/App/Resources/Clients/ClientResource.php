@@ -6,6 +6,8 @@ namespace App\Filament\App\Resources\Clients;
 
 use App\Enums\PartyType;
 use App\Filament\App\Support\LedgerResourceBase;
+use App\Filament\App\Support\RelationManagers\OutstandingBillsRelationManager;
+use App\Filament\App\Support\RelationManagers\PartyHistoryRelationManager;
 use BackedEnum;
 use Filament\Support\Icons\Heroicon;
 use UnitEnum;
@@ -25,6 +27,11 @@ class ClientResource extends LedgerResourceBase
     public static function partyType(): ?PartyType
     {
         return PartyType::Customer;
+    }
+
+    public static function getRelations(): array
+    {
+        return [PartyHistoryRelationManager::class, OutstandingBillsRelationManager::class];
     }
 
     public static function getPages(): array

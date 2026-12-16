@@ -7,6 +7,10 @@ namespace App\Filament\App\Resources\Groups;
 use App\Enums\GroupNature;
 use App\Models\AccountGroup;
 use BackedEnum;
+use App\Filament\App\Pages\Reports;
+use App\Filament\App\Resources\Ledgers\LedgerResource;
+use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -63,7 +67,23 @@ class GroupResource extends Resource
                 TextColumn::make('nature')->badge(),
                 IconColumn::make('is_system')->label('Default')->boolean(),
             ])
-            ->recordActions([EditAction::make()]);
+            ->recordActions([
+                EditAction::make(),
+                ActionGroup::make([
+                    Action::make('ledgers')->label('Ledgers in this group')->icon(Heroicon::OutlinedBookOpen)
+                        ->url(fn (AccountGroup $record) => static::ledgersUrl($record)),
+                    Action::make('summary')->label('Group summary report')->icon(Heroicon::OutlinedChartBar)
+                        ->url(fn (AccountGroup $record) => Reports::getUrl(['report' => 'group-summary', 'group_id' => $record->id])),
+                    Action::make('subGroup')->label('Add sub-group')->icon(Heroicon::OutlinedPlus)
+                        ->url(fn (AccountGroup $record) => static::getUrl('create', ['parent' => $record->id])),
+                ]),
+            ]);
+    }
+
+    /** Ledgers list filtered to this group (app: "View ledgers in this group"). */
+    public static function ledgersUrl(AccountGroup $group): string
+    {
+        return LedgerResource::getUrl('index', ['filters' => ['group_id' => ['value' => $group->id]]]);
     }
 
     public static function getPages(): array

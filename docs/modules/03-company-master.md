@@ -21,7 +21,7 @@ Company Name*, Address*, City, State* (dropdown, all states + UTs), State Code (
 7. Plan gate: `PlanGate::allows($account, 'create_company')` checked (always true in v1).
 
 ## Screens
-Company list/picker, Company form (tabs: Details · GST & Tax · Bank & Invoice · Logo/Signature), Financial Years list, Voucher Series list per FY.
+Company list/picker, Company form (tabs: Details · GST & Tax · Bank & Invoice · Logo/Signature), Financial Years list, Voucher Series list per FY (web: Tools → Invoice & voucher numbering). A company with no vouchers can be deleted (app, API and web Company & settings page); one with vouchers cannot.
 
 ## API
 `GET/POST /companies`, `GET/PUT/DELETE /companies/{company}`, `POST /companies/{company}/logo`, `GET/POST /companies/{company}/financial-years`, `POST .../financial-years/{fy}/lock|unlock`, `GET/POST/PUT /companies/{company}/voucher-series`.

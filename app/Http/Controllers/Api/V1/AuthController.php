@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Actions\Account\ProfileActions;
 use App\Domain\Saas\AccountProvisioner;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ApiResponse;
@@ -124,8 +125,9 @@ final class AuthController extends Controller
             'name' => ['sometimes', 'required', 'string', 'max:100'],
             'mobile' => ['sometimes', 'nullable', 'regex:/^[6-9]\d{9}$/'],
             'theme' => ['sometimes', Rule::in(Themes::keys())],
+            'business_name' => ['sometimes', 'required', 'string', 'max:150'],
         ]);
-        $request->user()->update($data);
+        app(ProfileActions::class)->update($request->user(), $data);
 
         return ApiResponse::data(self::user($request->user()));
     }
@@ -167,9 +169,7 @@ final class AuthController extends Controller
     public function deleteAccount(Request $request): JsonResponse
     {
         $request->validate(['password' => ['required', 'current_password:sanctum']]);
-        $user = $request->user();
-        $user->account?->forceFill(['deletion_requested_at' => now()])->save();
-        $user->tokens()->delete();
+        app(ProfileActions::class)->requestDeletion($request->user(), 'app');
 
         return ApiResponse::data(null, message: 'Your account is scheduled for deletion in 30 days. Contact support to cancel.');
     }
@@ -182,8 +182,10 @@ final class AuthController extends Controller
             'name' => $user->name,
             'email' => $user->email,
             'mobile' => $user->mobile,
+            'business_name' => $user->account?->name,
             'email_verified' => $user->email_verified_at !== null,
             'theme' => Themes::keyFor($user),
+            'plan' => ($plan = $user->account?->plan) ? ['code' => $plan->code, 'name' => $plan->name, 'limits' => $plan->limits ?? []] : null,
             'account' => $user->account ? [
                 'id' => $user->account->id,
                 'name' => $user->account->name,

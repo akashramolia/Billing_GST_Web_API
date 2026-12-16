@@ -28,7 +28,7 @@ HTTP: 200, 201, 204, 401, 403, 404, 409, 422, 429, 500.
 | POST | `/auth/forgot-password` | email |
 | POST | `/auth/reset-password` | token, email, password, password_confirmation |
 | POST | `/auth/email/resend` | resend verification |
-| GET/PUT | `/auth/me` | profile. PUT is partial: name, mobile, theme. `theme` is one of aristo (default), aristo_dark, ocean, emerald, royal; returned in the user object everywhere and shared with the web panels |
+| GET/PUT | `/auth/me` | profile. PUT is partial: name, mobile, theme, business_name (renames the account). The user object includes `business_name` and `plan` (`{code, name, limits}` or null). `theme` is one of aristo (default), aristo_dark, ocean, emerald, royal; returned in the user object everywhere and shared with the web panels |
 | PUT | `/auth/password` | current_password, password, password_confirmation |
 | GET | `/auth/devices` · DELETE `/auth/devices/{id}` | tokens |
 | POST | `/auth/delete-account` | password → account scheduled for deletion (30 days), tokens revoked |
