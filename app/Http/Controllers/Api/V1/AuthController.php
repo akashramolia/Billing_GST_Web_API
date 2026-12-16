@@ -20,6 +20,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password as PasswordRule;
 use Illuminate\Validation\ValidationException;
+use Laravel\Sanctum\PersonalAccessToken;
 
 /** Module 01 — API auth with Sanctum personal access tokens. */
 final class AuthController extends Controller
@@ -81,8 +82,8 @@ final class AuthController extends Controller
     public function endImpersonation(Request $request): JsonResponse
     {
         $token = $request->user()->currentAccessToken();
-        $admin = SubscriberAdmin::impersonatorFromTokenName($token?->name);
-        if ($admin === null) {
+        $admin = SubscriberAdmin::impersonatorOf($request->user());
+        if ($admin === null || ! $token instanceof PersonalAccessToken) {
             return response()->json(['message' => 'This session is not an impersonation.', 'code' => 'NOT_IMPERSONATING'], 422);
         }
         if ($request->user()->account !== null) {
@@ -197,7 +198,7 @@ final class AuthController extends Controller
     /** @return array<string, mixed> */
     public static function user(User $user, ?User $impersonator = null): array
     {
-        $impersonator ??= SubscriberAdmin::impersonatorFromTokenName($user->currentAccessToken()?->name);
+        $impersonator ??= SubscriberAdmin::impersonatorOf($user);
 
         return [
             'id' => $user->id,

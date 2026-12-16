@@ -15,8 +15,7 @@ final class EnsurePlatformAdmin
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
-        $tokenName = $user?->currentAccessToken()?->name;
-        if ($user === null || ! $user->is_platform_admin || SubscriberAdmin::impersonatorFromTokenName($tokenName) !== null) {
+        if ($user === null || ! $user->is_platform_admin || SubscriberAdmin::impersonatorOf($user) !== null) {
             return response()->json(['message' => 'Platform admins only.', 'code' => 'FORBIDDEN'], 403);
         }
 

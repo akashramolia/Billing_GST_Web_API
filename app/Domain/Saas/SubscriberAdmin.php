@@ -11,6 +11,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
+use Laravel\Sanctum\PersonalAccessToken;
 
 /**
  * Platform-admin actions on subscribers (module 02, T-046/T-047/T-049).
@@ -115,10 +116,18 @@ final class SubscriberAdmin
         return ['token' => $token->plainTextToken, 'user' => $owner];
     }
 
-    /** Admin behind an impersonation token, or null when the token is a normal one. */
-    public static function impersonatorFromTokenName(?string $name): ?User
+    /** Admin behind the user's current impersonation token, or null (normal, transient or no token). */
+    public static function impersonatorOf(?User $user): ?User
     {
-        if ($name === null || ! str_starts_with($name, self::IMPERSONATION_TOKEN_PREFIX)) {
+        $token = $user?->currentAccessToken();
+
+        return $token instanceof PersonalAccessToken ? self::impersonatorFromTokenName($token->name) : null;
+    }
+
+    /** Admin behind an impersonation token, or null when the token is a normal one. */
+    public static function impersonatorFromTokenName(mixed $name): ?User
+    {
+        if (! is_string($name) || ! str_starts_with($name, self::IMPERSONATION_TOKEN_PREFIX)) {
             return null;
         }
         $admin = User::query()->find((int) substr($name, strlen(self::IMPERSONATION_TOKEN_PREFIX)));
