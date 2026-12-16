@@ -128,3 +128,16 @@ it('deletes a company without vouchers from the web, and hides delete once it ha
 
     Livewire::test(EditCompany::class)->assertActionHidden('deleteCompany');
 });
+
+it('deletes a new company with its default masters and opening stock through the API', function () {
+    Sanctum::actingAs($this->user);
+    $spare = $this->makeCompany($this->user, attrs: ['name' => 'Spare Co']);
+    $this->product('Bolt', '18', '10', '50');
+    $this->party('Ravi Stores');
+
+    $this->deleteJson('/api/v1/companies/'.$spare->id)->assertNoContent();
+
+    expect(Company::withTrashed()->whereKey($spare->id)->exists())->toBeFalse()
+        ->and(Ledger::withoutGlobalScopes()->where('company_id', $spare->id)->count())->toBe(0)
+        ->and(AccountGroup::withoutGlobalScopes()->where('company_id', $spare->id)->count())->toBe(0);
+});

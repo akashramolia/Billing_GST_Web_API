@@ -13,6 +13,7 @@ use App\Models\Company;
 use App\Models\State;
 use App\Models\Voucher;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 /** Company master (module 03). */
@@ -62,7 +63,22 @@ final class CompanyActions
         if (Voucher::withoutGlobalScopes()->where('company_id', $company->id)->exists()) {
             throw new DomainException('This company has vouchers. Deactivate it instead.', 'COMPANY_IN_USE');
         }
-        $company->forceDelete();
+        // Masters reference each other with restrict keys (sub-groups, ledgers → groups, products → units,
+        // opening stock → products), so a plain delete of the company row fails. Remove them in order.
+        DB::transaction(function () use ($company): void {
+            $id = $company->id;
+            DB::table('stock_fifo_layers')->where('company_id', $id)->delete();
+            DB::table('stock_movements')->where('company_id', $id)->delete();
+            DB::table('products')->where('company_id', $id)->delete();
+            DB::table('product_categories')->where('company_id', $id)->update(['parent_id' => null]);
+            DB::table('product_categories')->where('company_id', $id)->delete();
+            DB::table('units')->where('company_id', $id)->delete();
+            DB::table('ledgers')->where('company_id', $id)->delete();
+            DB::table('account_groups')->where('company_id', $id)->update(['parent_id' => null]);
+            DB::table('account_groups')->where('company_id', $id)->delete();
+            $company->forceDelete();
+        });
+        Storage::disk('local')->deleteDirectory('companies/'.$company->id);
     }
 
     public function storeLogo(Company $company, UploadedFile $file, string $field = 'logo_path'): Company
