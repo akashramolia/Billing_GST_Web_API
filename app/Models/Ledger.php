@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
- * @property \Brick\Math\BigDecimal|null $balance Closing balance set by LedgerBalances for API/list output (not a column).
+ * @property BigDecimal|null $balance Closing balance set by LedgerBalances for API/list output (not a column).
  */
 class Ledger extends Model
 {
