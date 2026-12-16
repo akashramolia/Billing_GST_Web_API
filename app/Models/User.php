@@ -23,7 +23,7 @@ class User extends Authenticatable implements FilamentUser, HasTenants, MustVeri
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable;
 
-    protected $fillable = ['account_id', 'name', 'email', 'mobile', 'password'];
+    protected $fillable = ['account_id', 'name', 'email', 'mobile', 'password', 'theme'];
 
     protected $hidden = ['password', 'remember_token'];
 

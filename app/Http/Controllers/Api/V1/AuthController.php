@@ -8,6 +8,7 @@ use App\Domain\Saas\AccountProvisioner;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ApiResponse;
 use App\Models\User;
+use App\Support\Ui\Themes;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\JsonResponse;
@@ -15,6 +16,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password as PasswordRule;
 use Illuminate\Validation\ValidationException;
 
@@ -119,8 +121,9 @@ final class AuthController extends Controller
     public function updateMe(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:100'],
-            'mobile' => ['nullable', 'regex:/^[6-9]\d{9}$/'],
+            'name' => ['sometimes', 'required', 'string', 'max:100'],
+            'mobile' => ['sometimes', 'nullable', 'regex:/^[6-9]\d{9}$/'],
+            'theme' => ['sometimes', Rule::in(Themes::keys())],
         ]);
         $request->user()->update($data);
 
@@ -180,6 +183,7 @@ final class AuthController extends Controller
             'email' => $user->email,
             'mobile' => $user->mobile,
             'email_verified' => $user->email_verified_at !== null,
+            'theme' => Themes::keyFor($user),
             'account' => $user->account ? [
                 'id' => $user->account->id,
                 'name' => $user->account->name,

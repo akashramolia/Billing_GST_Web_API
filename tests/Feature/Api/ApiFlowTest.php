@@ -156,3 +156,9 @@ it('updates company fields partially and accepts GST screen settings', function 
 it('returns the low stock product list in the paginated envelope', function () {
     $this->getJson($this->base.'/products?low_stock=1')->assertOk()->assertJsonStructure(['data', 'meta' => ['total']]);
 });
+
+it('stores the user theme for web and app', function () {
+    $this->getJson('/api/v1/auth/me')->assertOk()->assertJsonPath('data.theme', 'aristo');
+    $this->putJson('/api/v1/auth/me', ['theme' => 'aristo_dark'])->assertOk()->assertJsonPath('data.theme', 'aristo_dark');
+    $this->putJson('/api/v1/auth/me', ['theme' => 'pink'])->assertStatus(422);
+});
