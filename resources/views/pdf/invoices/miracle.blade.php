@@ -44,7 +44,6 @@
     .items td:first-child { border-left: none; }
     .items table td { border-left: none; }
     .items table td.bl { border-left: 0.7px solid #000; }
-    thead { display: table-header-group; }
     tr { page-break-inside: avoid; }
     .wm { position: fixed; top: 35%; left: 15%; font-size: 70px; color: rgba(200,0,0,0.18); transform: rotate(-30deg); }
 </style></head>
@@ -52,7 +51,7 @@
 @if($v->isCancelled())<div class="wm">CANCELLED</div>@endif
 
 <table class="items box">
-    <thead>
+    <tbody>
     <tr>
         <td colspan="{{ $cols }}" class="c grey bb" style="border-left:none; padding:5px 4px 3px 4px">
             @if($logo)<img src="{{ $logo }}" style="max-height:34px; float:left">@endif
@@ -108,7 +107,7 @@
         <td class="bt bb" style="width:36px">GST %</td>
         <td class="bt bb" style="width:70px">Amount</td>
     </tr>
-    </thead>
+    </tbody>
     <tbody>
     @foreach($v->items as $i)
         @php($pname = $i->product?->name)

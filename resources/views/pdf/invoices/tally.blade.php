@@ -35,7 +35,6 @@
     .items td:first-child { border-left: none; }
     .items table td { border-left: none; }
     .items table td.bl { border-left: 0.7px solid #000; }
-    thead { display: table-header-group; }
     tr { page-break-inside: avoid; }
     .foot { position: fixed; bottom: -22px; left: 0; right: 0; text-align: center; font-size: 7px; }
     .pg:after { content: counter(page); }
@@ -46,7 +45,7 @@
 <div class="foot">This is a Computer Generated Invoice &nbsp; · &nbsp; Page <span class="pg"></span></div>
 
 <table class="items" style="border:0.7px solid #000">
-    <thead>
+    <tbody>
     <tr>
         <td colspan="{{ $cols }}" style="border:none; padding:0">
             <table>
@@ -121,7 +120,7 @@
         @if($showDiscount)<td class="bt bb" style="width:30px">Disc. %</td>@endif
         <td class="bt bb" style="width:70px">Amount</td>
     </tr>
-    </thead>
+    </tbody>
     <tbody>
     @foreach($v->items as $i)
         @php($pname = $i->product?->name)
