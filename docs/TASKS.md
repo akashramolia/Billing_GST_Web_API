@@ -163,8 +163,9 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | T-100 | Dashboard tiles + low stock list + quick actions | 18 | P0 | Review | 100% | Dashboard widgets in web |
 | T-101 | Dashboard charts (monthly sales, monthly GST) | 18 | P1 | Review | 100% | Monthly sales + GST charts |
 | T-102 | Company settings: GST config, invoice customisation, round-off, negative stock (default No), WhatsApp template | 20 | P0 | Review | 100% | Company profile page: Company / Invoice & GST settings / Logo |
-| T-103 | Subscriber data export (ZIP of XLSX + JSON) | 20 | P1 | Todo | 0% | |
+| T-103 | Subscriber data export (ZIP of XLSX + JSON) | 20 | P1 | Done | 100% | App Backup & export button and web Tools → Backup & export |
 | T-104 | Queued large exports with download link | 20 | P2 | Todo | 0% | |
+| T-105 | Export sales invoices to Tally (XML) | 20 | P1 | Review | 100% | Web Sales invoices → Export to Tally (XML) and `GET /companies/{c}/exports/tally-sales` |
 
 ## 8. REST API (for Flutter app)
 
@@ -237,6 +238,15 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 
 | Date | Change |
 |---|---|
+| 2026-12-16 | Two more sales invoice designs: **Tally format** and **Miracle format** (A4), matching sample prints Akash sent. Pick them as the company default, per invoice, or under "PDF in another design"; the app lists them from `GET /invoice-templates`. Design list now lives in `App\Pdf\InvoiceDesigns`. The samples' Buyer's Order No., Other References and Terms of Delivery boxes print empty (no such invoice fields yet). |
+| 2026-12-16 | T-105 Export sales invoices to Tally (XML): web Sales invoices → Export to Tally (XML) (From, To, Tally voucher type) and `GET /companies/{c}/exports/tally-sales`. Posted sales invoices in the range become Tally Item Invoice vouchers built from their ledger entries, with the units, groups, ledgers and stock items they use; UTF-16 file like Tally's own export. Sample in `docs/samples/tally-sales-sample.xml`. |
+| 2026-12-16 | Web forms fill PAN from the GSTIN as it is typed or pasted (company create/edit, ledgers, clients, suppliers, quick add party in vouchers). Only a new valid GSTIN fills it; a hand typed PAN stays until the GSTIN changes (`GstinPan`). |
+| 2026-12-16 | Deploy fix: the cron deploy could not find composer (cron PATH has no `/usr/local/bin`), so every deploy since 2026-12-15 skipped `composer install` and live packages stayed old. `deploy/hostinger-deploy.sh` now adds the usual composer folders to PATH, tries `composer`, `composer2` and `composer.phar`, and stops before touching the code (logged once per commit) if none is found. |
+| 2026-12-16 | Web/app parity 4: company data ZIP (module 20) built on the server for the app's Backup & export button, which called an endpoint that did not exist: `POST /companies/{c}/backup-export`, `GET /exports/{id}`, signed 24 hour download link. Web: Tools → Backup & export. |
+| 2026-12-16 | Web/app parity 3: financial year picker on the web (profile menu → Financial year, shown under the company name). The dashboard, voucher lists (Financial year filter), reports with no dates picked and the numbering page open in that year (`WorkingYear`, kept per company in the session). Report exports now keep the group and year filters. |
+| 2026-12-16 | Web/app parity 2: web profile gets business name, mobile, plan and Delete account; client/supplier pages get History and Outstanding tabs and a New invoice/purchase button (opens with the party filled in); groups link to their ledgers, the group summary report and Add sub-group; Ledgers list filters by group; Products filter Low stock only and a Low stock widget on the dashboard; voucher History on every voucher; Delete company (only while it has no vouchers). Fixed: deleting a company (app or API) failed with a server error on MySQL because its default groups, ledgers and opening stock blocked it; `CompanyActions::delete` now removes them in order. Rules in `ProfileActions` (API and panel). API: `PUT /auth/me` now saves `business_name`; the user object adds `business_name` and `plan {code, name, limits}`, which the app already reads. |
+| 2026-12-16 | Web/app parity: web panel gets Tools → Invoice & voucher numbering (voucher series list, create, edit, default, next number). Series rules moved to `VoucherSeriesActions`, used by the API and the panel; a duplicate series name is now a 422, not a server error. |
+| 2026-12-16 | Smoke-test fixes: product edit now shows the saved GST % (T-058); a Regular (GST registered) company now needs a GSTIN on the web form and in `CompanyActions` (T-050). |
 | 2026-12-15 | B3: REST API (all endpoints), 35 reports with PDF/XLSX export, dashboard, 3 invoice formats + voucher PDFs, share links, Excel master import, email verify/reset pages, API + tenant-isolation tests. |
 | 2026-12-15 | B1–B2: Laravel skeleton, schema, domain core (GST, posting, FIFO, numbering, bill-wise, audit). |
 | 2026-12-15 | Recorded Akash's decisions D1–D9 (D6: all 3 invoice formats at launch, T-071 → P0); Excel import (T-120) moved to P0. |

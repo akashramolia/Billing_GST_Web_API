@@ -16,6 +16,7 @@ use App\Models\BillReference;
 use App\Models\Ledger;
 use App\Models\Product;
 use App\Models\Voucher;
+use App\Pdf\InvoiceDesigns;
 use App\Support\Money;
 use App\Support\Tenancy\CurrentCompany;
 use Brick\Math\RoundingMode;
@@ -74,7 +75,7 @@ final class VoucherForm
                 DatePicker::make('reference_date')->label($type === VoucherType::Purchase ? 'Bill date' : 'Reference date')->native(false)->displayFormat('d-m-Y'),
                 TextInput::make('credit_days')->numeric()->minValue(0)->visible(! $isNote),
                 Select::make('template')->label('Invoice design')->visible($type === VoucherType::Sales)
-                    ->options(['classic' => 'Classic', 'modern' => 'Modern', 'compact' => 'Compact'])
+                    ->options(InvoiceDesigns::options())
                     ->default(fn () => app(CurrentCompany::class)->get()?->setting('invoice_template') ?? 'classic'),
                 Toggle::make('reverse_charge')->inline(false)->visible($type === VoucherType::Purchase),
                 Select::make('original_voucher_id')->label($type === VoucherType::CreditNote ? 'Against invoice' : 'Against purchase bill')

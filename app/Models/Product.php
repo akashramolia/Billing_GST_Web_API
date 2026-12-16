@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToCompany;
 use Brick\Math\BigDecimal;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -60,6 +61,20 @@ class Product extends Model
     public function movements(): HasMany
     {
         return $this->hasMany(StockMovement::class);
+    }
+
+    /**
+     * Goods at or below their low-stock alert today (same rule as the Current stock report and the app's Low stock filter).
+     *
+     * @param  Builder<Product>  $query
+     */
+    public function scopeLowStock(Builder $query): void
+    {
+        $query->where('type', self::TYPE_GOODS)->whereNotNull('min_stock_alert')
+            ->whereRaw(
+                "(select coalesce(sum(case when sm.direction = 'in' then sm.qty else -sm.qty end), 0) from stock_movements sm where sm.product_id = products.id and sm.date <= ?) <= products.min_stock_alert",
+                [now()->toDateString()],
+            );
     }
 
     public function isGoods(): bool

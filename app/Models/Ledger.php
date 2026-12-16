@@ -63,6 +63,18 @@ class Ledger extends Model
         return $this->hasMany(LedgerEntry::class);
     }
 
+    /** Vouchers billed to this client or supplier. @return HasMany<Voucher, $this> */
+    public function partyVouchers(): HasMany
+    {
+        return $this->hasMany(Voucher::class, 'party_ledger_id');
+    }
+
+    /** @return HasMany<BillReference, $this> */
+    public function billReferences(): HasMany
+    {
+        return $this->hasMany(BillReference::class);
+    }
+
     public static function system(SystemLedger $key): self
     {
         return static::query()->where('system_key', $key->value)->firstOrFail();

@@ -6,6 +6,8 @@ namespace App\Filament\App\Pages;
 
 use App\Domain\Exceptions\DomainException;
 use App\Domain\Reports\ReportRegistry;
+use App\Filament\App\Support\WorkingYear;
+use App\Models\AccountGroup;
 use App\Models\Ledger;
 use App\Models\Product;
 use App\Models\ProductCategory;
@@ -60,6 +62,9 @@ class Reports extends Page implements HasForms
     #[Url]
     public ?string $group_by = null;
 
+    #[Url]
+    public ?int $group_id = null;
+
     /** Report groups for the picker. @var array<string, list<string>> */
     private const GROUPS = [
         'Sales & purchase' => ['sales-register', 'sales-register-customer', 'sales-register-product', 'sales-summary-monthly', 'purchase-register', 'gst-rate-wise', 'gst-output', 'gst-input', 'hsn-summary'],
@@ -102,6 +107,9 @@ class Reports extends Page implements HasForms
                 Select::make('category_id')->label('Category')->live()
                     ->options(fn () => ProductCategory::query()->orderBy('name')->pluck('name', 'id'))
                     ->visible(fn ($get) => in_array($get('report'), ['stock-current', 'quantity-product'], true)),
+                Select::make('group_id')->label('Group')->searchable()->live()
+                    ->options(fn () => AccountGroup::query()->orderBy('name')->pluck('name', 'id'))
+                    ->visible(fn ($get) => $get('report') === 'group-summary'),
                 Select::make('group_by')->label('Group by')->live()
                     ->options(['none' => 'Invoice', 'day' => 'Day', 'month' => 'Month', 'year' => 'Year', 'party' => 'Party'])
                     ->visible(fn ($get) => in_array($get('report'), ['sales-register', 'purchase-register'], true)),
@@ -112,10 +120,14 @@ class Reports extends Page implements HasForms
     /** @return array<string, mixed> */
     public function filters(): array
     {
+        // With no dates picked, reports open in the panel's financial year (like the app's year picker).
+        $year = $this->from || $this->to ? null : WorkingYear::id();
+
         return array_filter([
+            'financial_year_id' => $year,
             'from' => $this->from ? substr($this->from, 0, 10) : null, 'to' => $this->to ? substr($this->to, 0, 10) : null,
             'ledger_id' => $this->ledger_id, 'party_id' => $this->party_id, 'product_id' => $this->product_id,
-            'category_id' => $this->category_id, 'group_by' => $this->group_by,
+            'category_id' => $this->category_id, 'group_by' => $this->group_by, 'group_id' => $this->group_id,
         ], fn ($v) => $v !== null && $v !== '');
     }
 

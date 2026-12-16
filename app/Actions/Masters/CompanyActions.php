@@ -13,6 +13,7 @@ use App\Models\Company;
 use App\Models\State;
 use App\Models\Voucher;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 /** Company master (module 03). */
@@ -27,7 +28,10 @@ final class CompanyActions
             throw new DomainException('Your plan does not allow more companies.', 'PLAN_LIMIT');
         }
 
-        return $this->provisioner->create($account, $this->clean($data));
+        $data = $this->clean($data);
+        $this->requireGstinIfRegistered($data, null);
+
+        return $this->provisioner->create($account, $data);
     }
 
     /** @param array<string, mixed> $data */
@@ -36,6 +40,7 @@ final class CompanyActions
         // Partial updates (API PUT with only some fields) keep the other identity fields.
         $data = $this->clean(array_merge($company->only(['name', 'state_id', 'gstin', 'pan']), $data));
         unset($data['books_begin_date']);
+        $this->requireGstinIfRegistered($data, $company);
         if (isset($data['settings'])) {
             $data['settings'] = array_merge($company->settings ?? [], array_intersect_key($data['settings'], config('billing.default_settings')));
         }
@@ -58,7 +63,22 @@ final class CompanyActions
         if (Voucher::withoutGlobalScopes()->where('company_id', $company->id)->exists()) {
             throw new DomainException('This company has vouchers. Deactivate it instead.', 'COMPANY_IN_USE');
         }
-        $company->forceDelete();
+        // Masters reference each other with restrict keys (sub-groups, ledgers → groups, products → units,
+        // opening stock → products), so a plain delete of the company row fails. Remove them in order.
+        DB::transaction(function () use ($company): void {
+            $id = $company->id;
+            DB::table('stock_fifo_layers')->where('company_id', $id)->delete();
+            DB::table('stock_movements')->where('company_id', $id)->delete();
+            DB::table('products')->where('company_id', $id)->delete();
+            DB::table('product_categories')->where('company_id', $id)->update(['parent_id' => null]);
+            DB::table('product_categories')->where('company_id', $id)->delete();
+            DB::table('units')->where('company_id', $id)->delete();
+            DB::table('ledgers')->where('company_id', $id)->delete();
+            DB::table('account_groups')->where('company_id', $id)->update(['parent_id' => null]);
+            DB::table('account_groups')->where('company_id', $id)->delete();
+            $company->forceDelete();
+        });
+        Storage::disk('local')->deleteDirectory('companies/'.$company->id);
     }
 
     public function storeLogo(Company $company, UploadedFile $file, string $field = 'logo_path'): Company
@@ -103,6 +123,29 @@ final class CompanyActions
         $company->save();
 
         return $company;
+    }
+
+    /**
+     * A GST registered (regular) company needs a GSTIN (module 03). Checked when a company is
+     * created or switched to regular, or when its GSTIN is removed. Older regular companies
+     * saved without a GSTIN can still be edited until one of those happens.
+     *
+     * @param  array<string, mixed>  $data  cleaned data
+     */
+    private function requireGstinIfRegistered(array $data, ?Company $company): void
+    {
+        $type = $data['gst_registration_type'] ?? $company?->gst_registration_type;
+        if ($type !== 'regular' || ! empty($data['gstin'])) {
+            return;
+        }
+        $explicit = array_key_exists('gst_registration_type', $data);
+        $turningOn = $company === null ? $explicit : ($explicit && $company->gst_registration_type !== 'regular');
+        $removing = $company !== null && ! empty($company->gstin);
+        if ($turningOn || $removing) {
+            $message = 'Enter the GSTIN, or set GST registration to Unregistered.';
+
+            throw new DomainException($message, 'VALIDATION_FAILED', ['gstin' => [$message]]);
+        }
     }
 
     /**

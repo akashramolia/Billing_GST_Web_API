@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\Voucher;
+use App\Pdf\InvoiceDesigns;
 use App\Pdf\VoucherPdf;
 use Filament\Facades\Filament;
 use Illuminate\Http\Request;
@@ -20,7 +21,7 @@ final class PanelVoucherPdfController extends Controller
         $company = Filament::getTenant();
         abort_unless($company instanceof Company, 404);
         $voucher = Voucher::query()->findOrFail((int) $request->route('voucher'));
-        $data = $request->validate(['format' => ['nullable', 'in:classic,modern,compact'], 'copy' => ['nullable', 'in:original,duplicate,triplicate'], 'download' => ['nullable', 'boolean']]);
+        $data = $request->validate(['format' => ['nullable', InvoiceDesigns::rule()], 'copy' => ['nullable', 'in:original,duplicate,triplicate'], 'download' => ['nullable', 'boolean']]);
 
         return $request->boolean('download')
             ? $pdf->download($company, $voucher, $data['format'] ?? null, $data['copy'] ?? 'original')

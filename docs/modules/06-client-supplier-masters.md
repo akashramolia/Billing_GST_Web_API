@@ -18,7 +18,7 @@ Firm Name*, Address, City, State* (needed for place of supply), State code (auto
 5. Search by name, mobile, GSTIN, city.
 
 ## Screens
-Clients list (name, mobile, GSTIN, city, outstanding), client detail with tabs: Details · Sales history (invoices, CN) · Receipts · Ledger · Outstanding bills. Same for suppliers with purchases/payments.
+Clients list (name, mobile, GSTIN, city, outstanding), client detail with tabs: Details · Sales history (invoices, CN) · Receipts · Ledger · Outstanding bills. Same for suppliers with purchases/payments. Web: History and Outstanding bills tabs on the client/supplier page, plus a New sales invoice / New purchase button that opens the voucher with the party filled in.
 
 ## API
 `GET/POST /companies/{c}/clients`, `GET/PUT/DELETE /clients/{id}`, `GET /clients/{id}/history`, `GET /clients/{id}/outstanding`; same for `/suppliers`. `id` is the ledger id.

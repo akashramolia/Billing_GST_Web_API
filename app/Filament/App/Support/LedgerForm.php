@@ -27,7 +27,7 @@ final class LedgerForm
                 Select::make('opening_type')->label('Dr / Cr')->options(['dr' => 'Dr', 'cr' => 'Cr'])->default($party ? null : 'dr'),
             ]),
             Section::make('GST & contact')->columnSpanFull()->columns(3)->schema([
-                TextInput::make('gstin')->label('GSTIN')->length(15)->extraInputAttributes(['style' => 'text-transform:uppercase']),
+                GstinPan::field(TextInput::make('gstin')->label('GSTIN')->length(15)->extraInputAttributes(['style' => 'text-transform:uppercase'])),
                 TextInput::make('pan')->label('PAN')->length(10),
                 Select::make('state_id')->label('State')->options(fn () => CompanyFields::states())->searchable()->required($party),
                 Textarea::make('address')->rows(2)->maxLength(500)->columnSpan(2),

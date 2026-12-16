@@ -7,6 +7,7 @@ namespace App\Providers\Filament;
 use App\Filament\App\Pages\Auth\Register;
 use App\Filament\App\Pages\Tenancy\EditCompany;
 use App\Filament\App\Pages\Tenancy\RegisterCompany;
+use App\Filament\App\Support\WorkingYearMenuAction;
 use App\Filament\Pages\Auth\EditProfile;
 use App\Filament\Support\InitialsAvatar;
 use App\Filament\Support\ThemeMenuAction;
@@ -47,7 +48,7 @@ class AppPanelProvider extends PanelProvider
             ->registration(Register::class)
             ->passwordReset()
             ->emailVerification()
-            ->userMenuItems([ThemeMenuAction::make()])
+            ->userMenuItems([WorkingYearMenuAction::make(), ThemeMenuAction::make()])
             ->profile(EditProfile::class, isSimple: true)
             ->defaultAvatarProvider(InitialsAvatar::class)
             ->colors(['primary' => Color::hex('#1B27C1'), 'warning' => Color::hex('#EA8B0F'), 'gray' => Color::Slate])
@@ -81,6 +82,7 @@ class AppPanelProvider extends PanelProvider
             ->middleware([ApplyUserTheme::class], isPersistent: true)
             ->renderHook(PanelsRenderHook::HEAD_END, fn (): string => view('filament.theme-head')->render())
             ->renderHook(PanelsRenderHook::BODY_START, fn (): string => view('filament.impersonation-banner')->render())
+            ->renderHook(PanelsRenderHook::TENANT_MENU_AFTER, fn (): string => view('filament.app.working-year')->render())
             ->authMiddleware([
                 Authenticate::class,
             ])

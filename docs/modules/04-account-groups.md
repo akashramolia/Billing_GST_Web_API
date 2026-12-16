@@ -44,7 +44,7 @@ Group Name*, Under Group (parent; empty = primary), Group Nature* (Assets / Liab
 5. Group summary balance = Σ of its ledgers and sub-groups (recursive), computed.
 
 ## Screens
-Tree view list with expand/collapse; form modal; "Group Summary" report link per group.
+Tree view list with expand/collapse; form modal; "Group Summary" report link per group. Web: each group row also has "Ledgers in this group" (Ledgers list filtered by group) and "Add sub-group".
 
 ## API
 `GET /companies/{c}/groups` (flat with parent_id, or `?tree=1`), `POST`, `PUT /groups/{id}`, `DELETE /groups/{id}`, `GET /groups/{id}/summary?from&to`.

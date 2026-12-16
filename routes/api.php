@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Exports\ReportExporter;
 use App\Http\Controllers\Api\V1\Admin\AdminController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\BackupExportController;
 use App\Http\Controllers\Api\V1\CompanyController;
 use App\Http\Controllers\Api\V1\FinancialYearController;
 use App\Http\Controllers\Api\V1\GroupController;
@@ -13,6 +14,7 @@ use App\Http\Controllers\Api\V1\LedgerController;
 use App\Http\Controllers\Api\V1\LookupController;
 use App\Http\Controllers\Api\V1\ProductController;
 use App\Http\Controllers\Api\V1\ReportController;
+use App\Http\Controllers\Api\V1\TallyExportController;
 use App\Http\Controllers\Api\V1\VoucherController;
 use App\Models\AccountGroup;
 use App\Models\Company;
@@ -68,6 +70,7 @@ Route::name('api.')->group(function () {
 
         Route::post('tools/validate-gstin', [LookupController::class, 'validateGstin']);
         Route::get('reports', [ReportController::class, 'index']);
+        Route::get('exports/{export}', [BackupExportController::class, 'show'])->whereNumber('export');
 
         Route::get('companies', [CompanyController::class, 'index']);
         Route::post('companies', [CompanyController::class, 'store']);
@@ -79,6 +82,8 @@ Route::name('api.')->group(function () {
             Route::post('logo', [CompanyController::class, 'logo']);
             Route::get('logo', [CompanyController::class, 'showLogo'])->name('company.logo');
             Route::get('settings', [CompanyController::class, 'settings']);
+            Route::post('backup-export', [BackupExportController::class, 'store'])->middleware('throttle:exports');
+            Route::get('exports/tally-sales', [TallyExportController::class, 'sales'])->middleware('throttle:exports');
             Route::put('settings', [CompanyController::class, 'updateSettings']);
             Route::get('dashboard', [ReportController::class, 'dashboard']);
 

@@ -11,6 +11,7 @@ use App\Enums\VoucherType;
 use App\Filament\Support\Records;
 use App\Models\SharedLink;
 use App\Models\Voucher;
+use App\Pdf\InvoiceDesigns;
 use App\Support\Money;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -68,6 +69,9 @@ abstract class VoucherResourceBase extends Resource
                     ->color(fn ($state) => $state === VoucherStatus::Cancelled ? 'danger' : 'success'),
             ])
             ->filters([
+                SelectFilter::make('financial_year_id')->label('Financial year')
+                    ->options(fn (): array => WorkingYear::options())
+                    ->default(fn (): ?int => WorkingYear::id()),
                 SelectFilter::make('status')->options(['posted' => 'Posted', 'cancelled' => 'Cancelled']),
                 Filter::make('period')->schema([
                     DatePicker::make('from')->native(false)->displayFormat('d-m-Y'),
@@ -82,14 +86,14 @@ abstract class VoucherResourceBase extends Resource
             ]);
     }
 
-    /** PDF, share, duplicate and cancel actions, used in the table and on the edit page. @return array<int, Action> */
+    /** PDF, share, history, duplicate and cancel actions, used in the table and on the edit page. @return array<int, Action> */
     public static function recordMenu(): array
     {
         return [
             Action::make('pdf')->label('Open PDF / print')->icon('heroicon-o-printer')
                 ->url(fn (Voucher $record) => self::pdfUrl($record))->openUrlInNewTab(),
             Action::make('pdfDesign')->label('PDF in another design')->icon('heroicon-o-swatch')->visible(static::type()->hasItems())
-                ->schema([Select::make('format')->options(['classic' => 'Classic', 'modern' => 'Modern', 'compact' => 'Compact'])->required(),
+                ->schema([Select::make('format')->options(InvoiceDesigns::options())->required(),
                     Select::make('copy')->options(['original' => 'Original', 'duplicate' => 'Duplicate', 'triplicate' => 'Triplicate'])->default('original')])
                 ->action(fn (Voucher $record, array $data, $livewire) => $livewire->js('window.open('.json_encode(self::pdfUrl($record, $data)).', "_blank")')),
             Action::make('share')->label('Share on WhatsApp')->icon('heroicon-o-share')
@@ -110,6 +114,10 @@ abstract class VoucherResourceBase extends Resource
                     $mobile = strlen((string) $mobile) === 10 ? '91'.$mobile : $mobile;
                     $livewire->js('window.open('.json_encode('https://wa.me/'.$mobile.'?text='.rawurlencode($text)).', "_blank")');
                 }),
+            Action::make('history')->label('History')->icon('heroicon-o-clock')
+                ->modalHeading(fn (Voucher $record) => 'History of '.$record->voucher_number)
+                ->modalContent(fn (Voucher $record) => view('filament.app.voucher-history', ['entries' => $record->history()]))
+                ->modalSubmitAction(false)->modalCancelActionLabel('Close'),
             Action::make('duplicate')->label('Duplicate')->icon('heroicon-o-document-duplicate')
                 ->url(fn (Voucher $record) => static::getUrl('create', ['from' => $record->id])),
             Action::make('cancel')->label('Cancel voucher')->icon('heroicon-o-x-circle')->color('danger')

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Web\AccountLinksController;
+use App\Http\Controllers\Web\ExportDownloadController;
 use App\Http\Controllers\Web\ImpersonationController;
 use App\Http\Controllers\Web\PublicPagesController;
 use App\Http\Controllers\Web\SharedVoucherController;
@@ -17,6 +18,9 @@ Route::post('delete-account', [PublicPagesController::class, 'deleteAccount'])->
 
 // Public shared invoice link (module 19). Token is random, expiring and revocable.
 Route::get('s/{token}', SharedVoucherController::class)->middleware('throttle:60,1')->name('share.show');
+
+// Company data ZIP (module 20): a signed link that expires with the file (24 hours), shown in the app and the web panel.
+Route::get('exports/{export}/download', ExportDownloadController::class)->middleware(['signed', 'throttle:20,1'])->whereNumber('export')->name('export.download');
 
 // Links sent by email (verify, reset password). Used by web and app users.
 Route::get('email/verify/{id}/{hash}', [AccountLinksController::class, 'verify'])->middleware(['signed', 'throttle:6,1'])->name('verification.verify');

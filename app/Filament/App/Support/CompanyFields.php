@@ -6,6 +6,7 @@ namespace App\Filament\App\Support;
 
 use App\Models\Ledger;
 use App\Models\State;
+use App\Pdf\InvoiceDesigns;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
@@ -25,7 +26,9 @@ final class CompanyFields
                 TextInput::make('name')->label('Company name')->required()->maxLength(150)->columnSpanFull(),
                 Select::make('gst_registration_type')->label('GST registration')->options(['regular' => 'Regular (GST registered)', 'unregistered' => 'Unregistered'])
                     ->default('regular')->required()->live(),
-                TextInput::make('gstin')->label('GSTIN')->length(15)->extraInputAttributes(['style' => 'text-transform:uppercase'])
+                GstinPan::field(TextInput::make('gstin')->label('GSTIN')->length(15)->extraInputAttributes(['style' => 'text-transform:uppercase']))
+                    ->required(fn ($get) => $get('gst_registration_type') === 'regular')
+                    ->validationMessages(['required' => 'Enter the GSTIN, or set GST registration to Unregistered.'])
                     ->visible(fn ($get) => $get('gst_registration_type') !== 'unregistered'),
                 TextInput::make('pan')->label('PAN')->length(10),
                 Select::make('state_id')->label('State')->options(fn () => self::states())->searchable()->required(),
@@ -48,7 +51,7 @@ final class CompanyFields
         return [
             Section::make('Invoice')->columnSpanFull()->columns(2)->schema([
                 Select::make('settings.invoice_template')->label('Default invoice design')
-                    ->options(['classic' => 'Classic (A4)', 'modern' => 'Modern (A4)', 'compact' => 'Compact (A5)'])->required(),
+                    ->options(InvoiceDesigns::options())->required(),
                 CheckboxList::make('settings.invoice_copies')->label('Copies to print')
                     ->options(['original' => 'Original', 'duplicate' => 'Duplicate', 'triplicate' => 'Triplicate'])->columns(3),
                 Toggle::make('settings.show_discount_column')->label('Show discount column'),

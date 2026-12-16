@@ -28,7 +28,7 @@ HTTP: 200, 201, 204, 401, 403, 404, 409, 422, 429, 500.
 | POST | `/auth/forgot-password` | email |
 | POST | `/auth/reset-password` | token, email, password, password_confirmation |
 | POST | `/auth/email/resend` | resend verification |
-| GET/PUT | `/auth/me` | profile. PUT is partial: name, mobile, theme. `theme` is one of aristo (default), aristo_dark, ocean, emerald, royal; returned in the user object everywhere and shared with the web panels |
+| GET/PUT | `/auth/me` | profile. PUT is partial: name, mobile, theme, business_name (renames the account). The user object includes `business_name` and `plan` (`{code, name, limits}` or null). `theme` is one of aristo (default), aristo_dark, ocean, emerald, royal; returned in the user object everywhere and shared with the web panels |
 | PUT | `/auth/password` | current_password, password, password_confirmation |
 | GET | `/auth/devices` · DELETE `/auth/devices/{id}` | tokens |
 | POST | `/auth/delete-account` | password → account scheduled for deletion (30 days), tokens revoked |
@@ -91,7 +91,7 @@ Per-type endpoints (preferred by the app):
 Each base path: `GET` (list; filters `from`, `to`, `fy`, `party_id`, `status`, `search`), `POST` (create), `GET /{id}`, `PUT /{id}` (edit). **No DELETE.**
 Generic: `GET /vouchers?type=&from=&to=` (Day-Book style list), `GET /vouchers/{id}/history` (audit).
 `POST /{id}/duplicate` returns a pre-filled unsaved payload. `POST /{id}/cancel` body `{reason}`.
-`GET /{id}/pdf?format=classic|modern|compact&copy=original|duplicate|triplicate` → `application/pdf`.
+`GET /{id}/pdf?format=classic|modern|compact|tally|miracle&copy=original|duplicate|triplicate` → `application/pdf`.
 
 **Sales invoice create body (example):**
 ```json
@@ -121,7 +121,7 @@ Response `data` includes computed `voucher_number`, line taxes, `taxable_total`,
 
 **Share link:** `POST /{type}/{id}/share-link` → `{id, url, expires_at, message, whatsapp_url}`. `url` is public (`/billing/s/{token}`), streams the PDF, expires after 7 days, `410` when expired, revoked or cancelled. Revoke: `DELETE /companies/{company}/share-links/{id}`.
 
-**PDF:** `GET /{type}/{id}/pdf?format=classic|modern|compact&copy=original|duplicate|triplicate` (format defaults to the invoice's template, then the company setting).
+**PDF:** `GET /{type}/{id}/pdf?format=classic|modern|compact|tally|miracle&copy=original|duplicate|triplicate` (format defaults to the invoice's template, then the company setting).
 
 ### Reports
 `GET /companies/{company}/reports/{key}` with `from, to, fy, group_by, party_id, product_id, category_id, ledger_id, group_id, monthly, export=pdf|xlsx`. Keys: see modules 16 and 17 (e.g. `sales-register`, `gst-rate-wise`, `trial-balance`, `profit-loss`, `balance-sheet`, `day-book`, `ledger`).
@@ -132,7 +132,8 @@ JSON: `{ data: rows[], meta: { totals: {...}, filters: {...} } }`. With `export`
 `POST /companies/{company}/imports` (multipart: `type`, `file` xlsx ≤ 10 MB, `mode` = `valid_only` (default) | `all_or_nothing`, `on_existing` = `skip` (default) | `update`) → `201` with the validated import:
 `{id, type, mode, status: "validated", summary: {total, valid, invalid, existing, on_existing, preview: [first 50 rows with row, ok, existing + columns]}, errors: [{row, column, message}]}`. Rows are matched to existing records by name.
 `GET /companies/{company}/imports/{id}` · `POST /companies/{company}/imports/{id}/commit` → `status: "committed"`, `summary.created|updated|skipped`. `all_or_nothing` with any error → `422 IMPORT_HAS_ERRORS`, nothing saved. Committing twice → `422 IMPORT_ALREADY_COMMITTED`.
-Later: `POST /companies/{company}/backup-export` · `GET /exports/{id}` (T-103).
+`POST /companies/{company}/backup-export` → `202` `{export_id, id, status: "pending", url: null, expires_at: null, created_at}`; a second request within 10 minutes returns the export already being built (T-103). `GET /exports/{id}` (only exports of the signed-in account's companies, else `404`) → same shape with `status` = `pending|processing|done|failed|expired`; when done, `url` is a signed download link (no token needed) that works until `expires_at` (24 hours). The ZIP holds one `.xlsx` per table and `company.json`.
+`GET /companies/{company}/exports/tally-sales?from=YYYY-MM-DD&to=YYYY-MM-DD&voucher_type=Sales` → file download `Tally-Sales-{Company}-{from}-to-{to}.xml` (`application/xml; charset=UTF-16LE`): posted sales invoices in the range as a Tally import file (T-105). `voucher_type` is the Tally voucher type name (optional, default `Sales`, max 50). `422` when there are no posted sales invoices in the range, `to` is before `from`, or the range is longer than 400 days. Export rate limit applies.
 
 ## 4. Rate limits
 General 120/min per token; auth 10/min per IP; PDF/export 20/min per token; reports 60/min per token. `429` with `Retry-After`.
