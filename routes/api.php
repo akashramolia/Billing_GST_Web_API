@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\V1\LedgerController;
 use App\Http\Controllers\Api\V1\LookupController;
 use App\Http\Controllers\Api\V1\ProductController;
 use App\Http\Controllers\Api\V1\ReportController;
+use App\Http\Controllers\Api\V1\TallyExportController;
 use App\Http\Controllers\Api\V1\VoucherController;
 use App\Models\AccountGroup;
 use App\Models\Company;
@@ -66,6 +67,7 @@ Route::name('api.')->group(function () {
             Route::get('logo', [CompanyController::class, 'showLogo'])->name('company.logo');
             Route::get('settings', [CompanyController::class, 'settings']);
             Route::post('backup-export', [BackupExportController::class, 'store'])->middleware('throttle:exports');
+            Route::get('exports/tally-sales', [TallyExportController::class, 'sales'])->middleware('throttle:exports');
             Route::put('settings', [CompanyController::class, 'updateSettings']);
             Route::get('dashboard', [ReportController::class, 'dashboard']);
 
