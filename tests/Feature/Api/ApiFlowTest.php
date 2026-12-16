@@ -100,7 +100,9 @@ it('lists the Tally and Miracle designs and prints a local, discounted, rounded 
     $codes = collect($this->getJson('/api/v1/invoice-templates')->assertOk()->json('data'))->pluck('code')->all();
     expect($codes)->toContain('tally', 'miracle');
 
+    app(CurrentCompany::class)->set($this->company);
     $local = $this->party('Rajkot Buyer', 'customer', '24');
+    app(CurrentCompany::class)->set(null);
     $id = $this->postJson($this->base.'/sales-invoices', [
         'date' => '2026-12-12', 'party_ledger_id' => $local->id, 'template' => 'tally', 'narration' => 'Test remarks',
         'items' => [
