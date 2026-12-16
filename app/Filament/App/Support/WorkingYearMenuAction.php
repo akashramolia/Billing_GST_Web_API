@@ -16,7 +16,7 @@ final class WorkingYearMenuAction
     public static function make(): Action
     {
         return Action::make('workingYear')
-            ->label(fn (): string => 'Financial year '.(WorkingYear::get()?->label ?? ''))
+            ->label(fn (): string => 'Financial year '.(WorkingYear::get()->label ?? ''))
             ->icon(Heroicon::OutlinedCalendarDays)
             ->visible(fn (): bool => app(CurrentCompany::class)->id() !== null)
             ->modalHeading('Choose the financial year')
