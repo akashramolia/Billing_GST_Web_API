@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\SharedLink;
 use App\Models\Voucher;
+use App\Pdf\InvoiceDesigns;
 use App\Support\Tenancy\CurrentCompany;
 use Illuminate\Http\UploadedFile;
 use Laravel\Sanctum\Sanctum;
@@ -95,13 +96,32 @@ it('serves every report key', function () {
     $this->getJson($this->base.'/dashboard')->assertOk()->assertJsonStructure(['data' => ['tiles', 'charts']]);
 });
 
-it('renders invoice PDFs in all three formats and a public share link', function () {
+it('lists the Tally and Miracle designs and prints a local, discounted, rounded invoice in them', function () {
+    $codes = collect($this->getJson('/api/v1/invoice-templates')->assertOk()->json('data'))->pluck('code')->all();
+    expect($codes)->toContain('tally', 'miracle');
+
+    $local = $this->party('Rajkot Buyer', 'customer', '24');
+    $id = $this->postJson($this->base.'/sales-invoices', [
+        'date' => '2026-12-12', 'party_ledger_id' => $local->id, 'template' => 'tally', 'narration' => 'Test remarks',
+        'items' => [
+            ['product_id' => $this->bolt->id, 'qty' => '3', 'rate' => '33.33', 'discount_pct' => '5', 'description' => 'DIE NO 4321_06'],
+            ['product_id' => $this->bolt->id, 'qty' => '1.5', 'rate' => '10.05'],
+        ],
+    ])->assertCreated()->assertJsonPath('data.template', 'tally')->json('data.id');
+
+    foreach (['tally', 'miracle'] as $format) {
+        $this->get($this->base."/sales-invoices/{$id}/pdf?format={$format}")->assertOk()->assertHeader('content-type', 'application/pdf');
+    }
+    $this->getJson($this->base."/sales-invoices/{$id}/pdf?format=nope")->assertStatus(422);
+});
+
+it('renders invoice PDFs in every design and a public share link', function () {
     $id = $this->postJson($this->base.'/sales-invoices', [
         'date' => '2026-12-12', 'party_ledger_id' => $this->client->id,
         'items' => [['product_id' => $this->bolt->id, 'qty' => '1', 'rate' => '100']],
     ])->json('data.id');
 
-    foreach (['classic', 'modern', 'compact'] as $format) {
+    foreach (InvoiceDesigns::codes() as $format) {
         $this->get($this->base."/sales-invoices/{$id}/pdf?format={$format}")->assertOk()->assertHeader('content-type', 'application/pdf');
     }
 

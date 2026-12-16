@@ -11,6 +11,7 @@ use App\Enums\VoucherType;
 use App\Filament\Support\Records;
 use App\Models\SharedLink;
 use App\Models\Voucher;
+use App\Pdf\InvoiceDesigns;
 use App\Support\Money;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -92,7 +93,7 @@ abstract class VoucherResourceBase extends Resource
             Action::make('pdf')->label('Open PDF / print')->icon('heroicon-o-printer')
                 ->url(fn (Voucher $record) => self::pdfUrl($record))->openUrlInNewTab(),
             Action::make('pdfDesign')->label('PDF in another design')->icon('heroicon-o-swatch')->visible(static::type()->hasItems())
-                ->schema([Select::make('format')->options(['classic' => 'Classic', 'modern' => 'Modern', 'compact' => 'Compact'])->required(),
+                ->schema([Select::make('format')->options(InvoiceDesigns::options())->required(),
                     Select::make('copy')->options(['original' => 'Original', 'duplicate' => 'Duplicate', 'triplicate' => 'Triplicate'])->default('original')])
                 ->action(fn (Voucher $record, array $data, $livewire) => $livewire->js('window.open('.json_encode(self::pdfUrl($record, $data)).', "_blank")')),
             Action::make('share')->label('Share on WhatsApp')->icon('heroicon-o-share')

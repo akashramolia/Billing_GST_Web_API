@@ -4,12 +4,12 @@
 Professional GST invoice PDFs (and voucher PDFs), selectable formats, printing, and sharing.
 
 ## Scope
-- **v1:** 3 invoice formats (templates) — **Classic** (bordered, Tally-like), **Modern** (clean, logo header), **Compact** (A5 / half-page). Company default format + override per invoice. Original / Duplicate / Triplicate copy labels. Logo, signature, bank details, terms, amount in words, HSN-wise tax summary table, QR for UPI (optional, if UPI ID set). PDFs for receipt, payment, CN, DN, journal. Report PDFs. Browser print (web) from the PDF. WhatsApp share via public link.
+- **v1:** 5 invoice formats (templates) — **Classic** (bordered), **Modern** (clean, logo header), **Compact** (A5 / half-page), **Tally format** (laid out like a TallyPrime "Tax Invoice": header boxes, Sl/Description/HSN/Quantity/Rate/per/Amount, tax and round-off lines in the item box, HSN tax table, tax in words, PAN, declaration) and **Miracle format** (laid out like a Miracle accounting print: name band, Debit Memo / Cash Memo, M/s. party box, SrNo/Product/HSN/Qty/Rate/GST %/Amount, GSTIN and bank box, GST and bill amount in words, rate-wise Central/State tax, terms). Company default format + override per invoice. Original / Duplicate / Triplicate copy labels. Logo, signature, bank details, terms, amount in words, HSN-wise tax summary table, QR for UPI (optional, if UPI ID set). PDFs for receipt, payment, CN, DN, journal. Report PDFs. Browser print (web) from the PDF. WhatsApp share via public link.
 - **Later:** thermal 58/80 mm format + Bluetooth printing (app), custom template designer, e-Invoice IRN QR, email invoice to customer.
 
 ## Behaviour & rules
 1. PDFs rendered server-side with dompdf from Blade views in `resources/views/pdf/`. Fonts: DejaVu Sans (₹ glyph) + a Devanagari-capable font for Hindi names.
-2. Templates are registered in `invoice_templates` (code, name, view, paper size). Adding a template = new Blade view + seed row.
+2. Templates are registered in `invoice_templates` (code, name, view, paper size). Adding a template = new Blade view + one entry in `App\Pdf\InvoiceDesigns::ALL` (the seeder, web pickers and API validation all read that list; the deploy re-runs `ReferenceDataSeeder`, which seeds the row).
 3. Long invoices paginate with header repeated and "Continued…" footer; totals on last page.
 4. Cancelled → "CANCELLED" watermark.
 5. **WhatsApp share (web):** `POST .../share-link` creates `shared_links` token (expires 7 days) → opens `https://wa.me/<party mobile>?text=<message with link>`; the link `/billing/s/{token}` streams the PDF. Message template per company setting ("Dear {party}, please find invoice {no} for ₹{total}: {link}").
@@ -17,7 +17,7 @@ Professional GST invoice PDFs (and voucher PDFs), selectable formats, printing, 
 7. Print: web opens PDF in new tab with print dialog.
 
 ## API
-`GET /.../{type}/{id}/pdf?format=classic|modern|compact&copy=original` (binary `application/pdf`), `POST /.../{id}/share-link` → `{url, expires_at}`, `DELETE /share-links/{id}`.
+`GET /.../{type}/{id}/pdf?format=classic|modern|compact|tally|miracle&copy=original` (binary `application/pdf`), `POST /.../{id}/share-link` → `{url, expires_at}`, `DELETE /share-links/{id}`.
 
 ## Acceptance criteria
 - Each format renders case-1 invoice with all Rule 46 particulars and correct totals.
