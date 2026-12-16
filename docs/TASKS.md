@@ -233,6 +233,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 
 | Date | Change |
 |---|---|
+| 2026-12-16 | Web forms fill PAN from the GSTIN as it is typed or pasted (company create/edit, ledgers, clients, suppliers, quick add party in vouchers). Only a new valid GSTIN fills it; a hand typed PAN stays until the GSTIN changes (`GstinPan`). |
 | 2026-12-16 | Deploy fix: the cron deploy could not find composer (cron PATH has no `/usr/local/bin`), so every deploy since 2026-12-15 skipped `composer install` and live packages stayed old. `deploy/hostinger-deploy.sh` now adds the usual composer folders to PATH, tries `composer`, `composer2` and `composer.phar`, and stops before touching the code (logged once per commit) if none is found. |
 | 2026-12-16 | Web/app parity 4: company data ZIP (module 20) built on the server for the app's Backup & export button, which called an endpoint that did not exist: `POST /companies/{c}/backup-export`, `GET /exports/{id}`, signed 24 hour download link. Web: Tools → Backup & export. |
 | 2026-12-16 | Web/app parity 3: financial year picker on the web (profile menu → Financial year, shown under the company name). The dashboard, voucher lists (Financial year filter), reports with no dates picked and the numbering page open in that year (`WorkingYear`, kept per company in the session). Report exports now keep the group and year filters. |
