@@ -15,7 +15,7 @@ Client spec §9: FY selection, numbering, GST config, invoice customisation, bac
 | Login & password | Profile | module 01 |
 | Data security | Devices list, logout all, password change | SECURITY.md |
 | **Backup (server)** | Automatic daily | spatie/laravel-backup + Hostinger backup; admin sees status |
-| **Backup (subscriber download)** | Settings → Backup | Download company data as ZIP (XLSX per master + vouchers + lines + entries, plus a JSON file) |
+| **Backup (subscriber download)** | Settings → Backup (web: Tools → Backup & export) | Download company data as ZIP (XLSX per master + vouchers + lines + entries, plus company.json and a README). Built in the background (`BuildCompanyBackup` job, queue drained by the scheduler), link signed and valid 24 hours, file removed by the daily `model:prune`. Rules in `BackupExportActions`, ZIP in `Domain\Backup\CompanyBackup`. |
 | **Restore** | — | **Later.** v1: restore is done by support from server backup on request (self-service restore of a multi-tenant DB is risky) |
 
 ## Rules
@@ -24,7 +24,7 @@ Client spec §9: FY selection, numbering, GST config, invoice customisation, bac
 3. Large exports (> 5,000 rows) are queued; user gets a download link (stored in `exports`, expires 24 h).
 
 ## API
-`GET/PUT /companies/{c}/settings`, `POST /companies/{c}/backup-export` → `{export_id}`, `GET /exports/{id}` → status/url.
+`GET/PUT /companies/{c}/settings`, `POST /companies/{c}/backup-export` → 202 `{export_id, status, url: null}` (a second request within 10 minutes returns the export already being built), `GET /exports/{id}` → `{export_id, status: pending|processing|done|failed|expired, url, expires_at}`; `url` is a signed web link (`/exports/{id}/download`) that needs no sign-in and works until `expires_at`.
 
 ## Acceptance criteria
 - Turning round-off off → new invoices have round_off 0 and grand total with paise.

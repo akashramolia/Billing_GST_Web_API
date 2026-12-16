@@ -116,7 +116,7 @@ JSON: `{ data: rows[], meta: { totals: {...}, filters: {...} } }`. With `export`
 `POST /companies/{company}/imports` (multipart: `type`, `file` xlsx ≤ 10 MB, `mode` = `valid_only` (default) | `all_or_nothing`, `on_existing` = `skip` (default) | `update`) → `201` with the validated import:
 `{id, type, mode, status: "validated", summary: {total, valid, invalid, existing, on_existing, preview: [first 50 rows with row, ok, existing + columns]}, errors: [{row, column, message}]}`. Rows are matched to existing records by name.
 `GET /companies/{company}/imports/{id}` · `POST /companies/{company}/imports/{id}/commit` → `status: "committed"`, `summary.created|updated|skipped`. `all_or_nothing` with any error → `422 IMPORT_HAS_ERRORS`, nothing saved. Committing twice → `422 IMPORT_ALREADY_COMMITTED`.
-Later: `POST /companies/{company}/backup-export` · `GET /exports/{id}` (T-103).
+`POST /companies/{company}/backup-export` → `202` `{export_id, id, status: "pending", url: null, expires_at: null, created_at}`; a second request within 10 minutes returns the export already being built (T-103). `GET /exports/{id}` (only exports of the signed-in account's companies, else `404`) → same shape with `status` = `pending|processing|done|failed|expired`; when done, `url` is a signed download link (no token needed) that works until `expires_at` (24 hours). The ZIP holds one `.xlsx` per table and `company.json`.
 
 ## 4. Rate limits
 General 120/min per token; auth 10/min per IP; PDF/export 20/min per token; reports 60/min per token. `429` with `Retry-After`.
