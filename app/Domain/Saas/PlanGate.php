@@ -14,7 +14,7 @@ final class PlanGate
 {
     public function allows(Account $account, string $feature): bool
     {
-        $limits = $account->plan?->limits ?? [];
+        $limits = $account->plan->limits ?? [];
 
         return match ($feature) {
             'create_company' => $this->underLimit($limits['max_companies'] ?? null, fn () => $account->companies()->count()),

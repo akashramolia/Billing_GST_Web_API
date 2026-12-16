@@ -322,7 +322,7 @@ final class PostingEngine
             'voucher_id' => $v->id,
             'ref_type' => $type->value,
             'against_id' => $against?->id,
-            'bill_no' => $against?->bill_no ?? $v->voucher_number,
+            'bill_no' => $against->bill_no ?? $v->voucher_number,
             'bill_date' => $v->date->toDateString(),
             'due_date' => null,
             'amount' => Money::str($amount),

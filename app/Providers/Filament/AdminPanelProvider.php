@@ -4,6 +4,7 @@ namespace App\Providers\Filament;
 
 use App\Filament\Pages\Auth\EditProfile;
 use App\Filament\Support\InitialsAvatar;
+use App\Filament\Support\ThemeMenuAction;
 use App\Http\Middleware\ApplyUserTheme;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -31,6 +32,7 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login()
+            ->userMenuItems([ThemeMenuAction::make()])
             ->profile(EditProfile::class, isSimple: false)
             ->defaultAvatarProvider(InitialsAvatar::class)
             ->colors(['primary' => Color::hex('#1B27C1'), 'warning' => Color::hex('#EA8B0F'), 'gray' => Color::Slate])

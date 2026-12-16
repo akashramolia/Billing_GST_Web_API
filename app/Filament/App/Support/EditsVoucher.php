@@ -7,8 +7,8 @@ namespace App\Filament\App\Support;
 use App\Domain\Accounting\VoucherInput;
 use App\Domain\Accounting\VoucherService;
 use App\Filament\Concerns\RunsDomainActions;
+use App\Filament\Support\Records;
 use App\Models\Voucher;
-use Filament\Facades\Filament;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Model;
 
@@ -27,16 +27,16 @@ trait EditsVoucher
 
     protected function mutateFormDataBeforeFill(array $data): array
     {
-        return VoucherForm::fill($this->getRecord());
+        return VoucherForm::fill(Records::as($this->getRecord(), Voucher::class));
     }
 
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        /** @var Voucher $record */
+        $record = Records::as($record, Voucher::class);
         $type = static::getResource()::type();
 
         return $this->domain(fn () => app(VoucherService::class)->update(
-            Filament::getTenant(), $record, VoucherInput::fromArray($type, VoucherForm::payload($data)), auth()->user()
+            Records::company(), $record, VoucherInput::fromArray($type, VoucherForm::payload($data)), auth()->user()
         ));
     }
 
@@ -47,13 +47,13 @@ trait EditsVoucher
 
     protected function getFormActions(): array
     {
-        return $this->getRecord()->isCancelled() ? [] : parent::getFormActions();
+        return Records::as($this->getRecord(), Voucher::class)->isCancelled() ? [] : parent::getFormActions();
     }
 
     public function mount(int|string $record): void
     {
         parent::mount($record);
-        if ($this->getRecord()->isCancelled()) {
+        if (Records::as($this->getRecord(), Voucher::class)->isCancelled()) {
             $this->form->disabled();
         }
     }

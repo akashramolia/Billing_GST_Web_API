@@ -6,10 +6,10 @@ namespace App\Filament\App\Pages;
 
 use App\Domain\Exceptions\DomainException;
 use App\Domain\Import\MasterImporter;
+use App\Filament\Support\Records;
 use App\Models\Import;
 use BackedEnum;
 use Filament\Actions\Action;
-use Filament\Facades\Filament;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Concerns\InteractsWithForms;
@@ -67,9 +67,9 @@ class ImportData extends Page implements HasForms
 
     public function check(MasterImporter $importer): void
     {
-        $state = $this->form->getState();
+        $state = $this->getSchema('form')?->getState() ?? [];
         $tmp = (string) $state['file'];
-        $company = Filament::getTenant();
+        $company = Records::company();
         $path = 'imports/'.$company->id.'/'.bin2hex(random_bytes(12)).'.xlsx';
         Storage::disk('local')->move($tmp, $path);
 

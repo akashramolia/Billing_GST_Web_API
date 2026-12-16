@@ -17,7 +17,7 @@ class Register extends BaseRegister
     public function form(Schema $schema): Schema
     {
         return $schema->components([
-            $this->getNameFormComponent()->label('Your name'),
+            TextInput::make('name')->label('Your name')->required()->maxLength(255)->autofocus(),
             TextInput::make('business_name')->label('Business name')->required()->maxLength(150),
             $this->getEmailFormComponent(),
             TextInput::make('mobile')->label('Mobile')->tel()->regex('/^[6-9]\d{9}$/')->maxLength(10),

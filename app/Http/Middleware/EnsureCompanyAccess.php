@@ -24,7 +24,7 @@ final class EnsureCompanyAccess
         $id = $param instanceof Company ? $param->id : (int) $param;
         $user = $request->user();
 
-        $company = Company::query()->whereKey($id)->where('account_id', $user?->account_id ?? 0)->first();
+        $company = Company::query()->whereKey($id)->where('account_id', $user->account_id ?? 0)->first();
         abort_if($company === null, 404);
 
         $this->current->set($company);

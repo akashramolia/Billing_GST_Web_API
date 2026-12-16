@@ -7,8 +7,8 @@ namespace App\Filament\App\Support;
 use App\Domain\Accounting\VoucherInput;
 use App\Domain\Accounting\VoucherService;
 use App\Filament\Concerns\RunsDomainActions;
+use App\Filament\Support\Records;
 use App\Models\Voucher;
-use Filament\Facades\Filament;
 use Illuminate\Database\Eloquent\Model;
 
 /** Create page behaviour for voucher resources: prefill from ?from= (duplicate), save via VoucherService. */
@@ -36,7 +36,7 @@ trait CreatesVoucher
         $type = static::getResource()::type();
 
         return $this->domain(fn () => app(VoucherService::class)->create(
-            Filament::getTenant(), VoucherInput::fromArray($type, VoucherForm::payload($data)), auth()->user()
+            Records::company(), VoucherInput::fromArray($type, VoucherForm::payload($data)), auth()->user()
         ));
     }
 
@@ -47,6 +47,6 @@ trait CreatesVoucher
 
     protected function getCreatedNotificationTitle(): ?string
     {
-        return 'Saved as '.$this->getRecord()->voucher_number;
+        return 'Saved as '.Records::as($this->getRecord(), Voucher::class)->voucher_number;
     }
 }

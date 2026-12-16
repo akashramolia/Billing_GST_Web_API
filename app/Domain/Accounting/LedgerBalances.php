@@ -34,7 +34,7 @@ final class LedgerBalances
 
         $out = [];
         foreach ($rows as $r) {
-            $out[(int) $r->ledger_id] = ['debit' => Money::of((string) $r->dr)->toScale(2), 'credit' => Money::of((string) $r->cr)->toScale(2)];
+            $out[(int) $r->ledger_id] = ['debit' => Money::of((string) $r->getAttribute('dr'))->toScale(2), 'credit' => Money::of((string) $r->getAttribute('cr'))->toScale(2)];
         }
 
         return $out;

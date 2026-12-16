@@ -15,7 +15,7 @@ use Carbon\CarbonImmutable;
 /** Module 18. Figures exclude cancelled vouchers; sales are net of credit notes. */
 final class Dashboard
 {
-    public function __construct(private readonly FinalAccounts $fa, private readonly CurrentStock $stock, private readonly LedgerBalances $balances) {}
+    public function __construct(private readonly CurrentStock $stock, private readonly LedgerBalances $balances) {}
 
     /** @return array<string, mixed> */
     public function build(string $fyFrom, string $fyTo): array
