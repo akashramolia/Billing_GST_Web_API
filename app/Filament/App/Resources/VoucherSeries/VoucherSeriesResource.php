@@ -7,6 +7,7 @@ namespace App\Filament\App\Resources\VoucherSeries;
 use App\Actions\Masters\VoucherSeriesActions;
 use App\Domain\Exceptions\DomainException;
 use App\Enums\VoucherType;
+use App\Filament\App\Support\WorkingYear;
 use App\Models\FinancialYear;
 use App\Models\VoucherSeries;
 use BackedEnum;
@@ -128,11 +129,7 @@ class VoucherSeriesResource extends Resource
 
     public static function currentYearId(): ?int
     {
-        $today = now()->toDateString();
-        $fy = FinancialYear::query()->where('start_date', '<=', $today)->where('end_date', '>=', $today)->first()
-            ?? FinancialYear::query()->orderByDesc('start_date')->first();
-
-        return $fy?->id;
+        return WorkingYear::id();
     }
 
     public static function getPages(): array
