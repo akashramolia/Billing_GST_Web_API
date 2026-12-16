@@ -1,0 +1,33 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Web;
+
+use App\Domain\Reports\ReportRegistry;
+use App\Exports\ReportExporter;
+use App\Http\Controllers\Controller;
+use App\Models\Company;
+use Filament\Facades\Filament;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
+
+/** Web panel report export (PDF / XLSX). */
+final class PanelReportExportController extends Controller
+{
+    public function __invoke(Request $request, ReportExporter $exporter): Response
+    {
+        $company = Filament::getTenant();
+        abort_unless($company instanceof Company, 404);
+        $filters = $request->validate([
+            'from' => ['nullable', 'date'], 'to' => ['nullable', 'date'], 'group_by' => ['nullable', 'in:none,day,month,year,party'],
+            'party_id' => ['nullable', 'integer'], 'product_id' => ['nullable', 'integer'], 'category_id' => ['nullable', 'integer'],
+            'ledger_id' => ['nullable', 'integer'],
+        ]);
+        $format = $request->route('format');
+        abort_unless(in_array($format, ['pdf', 'xlsx'], true), 404);
+        [$rows, $meta] = ReportRegistry::make((string) $request->route('key'))->run($filters);
+
+        return $exporter->download($company, $rows, $meta, $format);
+    }
+}

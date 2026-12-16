@@ -1,0 +1,118 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\Admin\Resources\Accounts;
+
+use App\Models\Account;
+use App\Models\Voucher;
+use BackedEnum;
+use Filament\Actions\Action;
+use Filament\Actions\ViewAction;
+use Filament\Infolists\Components\RepeatableEntry;
+use Filament\Infolists\Components\TextEntry;
+use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+
+/** SaaS subscribers (module 02, T-043). */
+class AccountResource extends Resource
+{
+    protected static ?string $model = Account::class;
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBuildingStorefront;
+
+    protected static ?string $navigationLabel = 'Subscribers';
+
+    protected static ?string $modelLabel = 'subscriber';
+
+    protected static ?string $slug = 'subscribers';
+
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->with('plan')->withCount(['companies', 'users']);
+    }
+
+    public static function infolist(Schema $schema): Schema
+    {
+        return $schema->components([
+            Section::make()->columns(3)->schema([
+                TextEntry::make('name'), TextEntry::make('email'), TextEntry::make('mobile'),
+                TextEntry::make('plan.name')->label('Plan'), TextEntry::make('status')->badge(),
+                TextEntry::make('created_at')->label('Signed up')->dateTime('d-m-Y H:i'),
+                TextEntry::make('deletion_requested_at')->label('Deletion requested')->dateTime('d-m-Y H:i')->placeholder('—'),
+                TextEntry::make('vouchers')->label('Vouchers (all companies)')
+                    ->state(fn (Account $record) => Voucher::query()->whereIn('company_id', $record->companies()->pluck('id'))->count()),
+            ]),
+            Section::make('Users')->schema([
+                RepeatableEntry::make('users')->columns(4)->schema([
+                    TextEntry::make('name'), TextEntry::make('email'),
+                    TextEntry::make('email_verified_at')->label('Verified')->dateTime('d-m-Y')->placeholder('no'),
+                    TextEntry::make('last_login_at')->label('Last login')->dateTime('d-m-Y H:i')->placeholder('—'),
+                ]),
+            ]),
+            Section::make('Companies')->schema([
+                RepeatableEntry::make('companies')->columns(4)->schema([
+                    TextEntry::make('name'), TextEntry::make('gstin')->placeholder('—'),
+                    TextEntry::make('state.name')->label('State'), TextEntry::make('created_at')->dateTime('d-m-Y'),
+                ]),
+            ]),
+        ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table->defaultSort('created_at', 'desc')
+            ->columns([
+                TextColumn::make('name')->searchable()->sortable(),
+                TextColumn::make('email')->searchable(),
+                TextColumn::make('mobile')->searchable()->toggleable(),
+                TextColumn::make('plan.name')->label('Plan'),
+                TextColumn::make('companies_count')->label('Companies')->sortable(),
+                TextColumn::make('users_count')->label('Users'),
+                TextColumn::make('status')->badge()->color(fn ($state) => $state === Account::STATUS_SUSPENDED ? 'danger' : 'success'),
+                TextColumn::make('deletion_requested_at')->label('Deletion')->date('d-m-Y')->placeholder('—')->toggleable(),
+                TextColumn::make('created_at')->label('Signed up')->date('d-m-Y')->sortable(),
+            ])
+            ->filters([
+                SelectFilter::make('status')->options([Account::STATUS_ACTIVE => 'Active', Account::STATUS_SUSPENDED => 'Suspended']),
+                TernaryFilter::make('deletion_requested_at')->label('Deletion requested')->nullable(),
+            ])
+            ->recordActions([
+                ViewAction::make(),
+                Action::make('suspend')->color('danger')->icon('heroicon-o-no-symbol')->requiresConfirmation()
+                    ->modalDescription('Users of this subscriber are signed out and cannot use the web panel or the app until reactivated.')
+                    ->visible(fn (Account $record) => ! $record->isSuspended())
+                    ->action(function (Account $record): void {
+                        $record->update(['status' => Account::STATUS_SUSPENDED]);
+                        $record->users()->each(fn ($u) => $u->tokens()->delete());
+                        activity('admin')->performedOn($record)->causedBy(auth()->user())->log('suspended');
+                    }),
+                Action::make('reactivate')->color('success')->icon('heroicon-o-check-circle')->requiresConfirmation()
+                    ->visible(fn (Account $record) => $record->isSuspended())
+                    ->action(function (Account $record): void {
+                        $record->update(['status' => Account::STATUS_ACTIVE]);
+                        activity('admin')->performedOn($record)->causedBy(auth()->user())->log('reactivated');
+                    }),
+            ]);
+    }
+
+    public static function canCreate(): bool
+    {
+        return false;
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => Pages\ListAccounts::route('/'),
+            'view' => Pages\ViewAccount::route('/{record}'),
+        ];
+    }
+}

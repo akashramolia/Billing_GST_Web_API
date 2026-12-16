@@ -38,6 +38,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions): void {
         $isApi = fn (Request $request) => $request->is('api/*') || $request->expectsJson();
         $exceptions->shouldRenderJsonWhen($isApi);
+        // Business-rule errors are expected user errors (422), not server faults.
+        $exceptions->dontReport(DomainException::class);
 
         $exceptions->render(function (DomainException $e, Request $request) use ($isApi) {
             if (! $isApi($request)) {

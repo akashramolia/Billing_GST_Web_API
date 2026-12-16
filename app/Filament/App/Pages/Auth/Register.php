@@ -1,0 +1,33 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\App\Pages\Auth;
+
+use App\Domain\Saas\AccountProvisioner;
+use Filament\Auth\Pages\Register as BaseRegister;
+use Filament\Forms\Components\TextInput;
+use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Model;
+use SensitiveParameter;
+
+/** Sign-up creates the SaaS account (free plan) + owner user (module 01). */
+class Register extends BaseRegister
+{
+    public function form(Schema $schema): Schema
+    {
+        return $schema->components([
+            $this->getNameFormComponent()->label('Your name'),
+            TextInput::make('business_name')->label('Business name')->required()->maxLength(150),
+            $this->getEmailFormComponent(),
+            TextInput::make('mobile')->label('Mobile')->tel()->regex('/^[6-9]\d{9}$/')->maxLength(10),
+            $this->getPasswordFormComponent(),
+            $this->getPasswordConfirmationFormComponent(),
+        ]);
+    }
+
+    protected function handleRegistration(#[SensitiveParameter] array $data): Model
+    {
+        return app(AccountProvisioner::class)->register($data);
+    }
+}

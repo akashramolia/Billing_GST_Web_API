@@ -33,7 +33,8 @@ final class CompanyActions
     /** @param array<string, mixed> $data */
     public function update(Company $company, array $data): Company
     {
-        $data = $this->clean($data);
+        // Partial updates (API PUT with only some fields) keep the other identity fields.
+        $data = $this->clean(array_merge($company->only(['name', 'state_id', 'gstin', 'pan']), $data));
         unset($data['books_begin_date']);
         if (isset($data['settings'])) {
             $data['settings'] = array_merge($company->settings ?? [], array_intersect_key($data['settings'], config('billing.default_settings')));
@@ -62,8 +63,28 @@ final class CompanyActions
 
     public function storeLogo(Company $company, UploadedFile $file, string $field = 'logo_path'): Company
     {
+        return $this->storeImage($company, (string) file_get_contents($file->getRealPath()), $field);
+    }
+
+    /** Web panel upload: a file Filament put on the local disk; it is re-encoded then removed. */
+    public function storeLocalFile(Company $company, string $tmpPath, string $field = 'logo_path'): Company
+    {
+        if (! str_starts_with($tmpPath, 'tmp-uploads/') || ! Storage::disk('local')->exists($tmpPath)) {
+            throw new DomainException('Upload failed. Please try again.', 'VALIDATION_FAILED');
+        }
+        $contents = (string) Storage::disk('local')->get($tmpPath);
+        Storage::disk('local')->delete($tmpPath);
+
+        return $this->storeImage($company, $contents, $field);
+    }
+
+    private function storeImage(Company $company, string $contents, string $field): Company
+    {
+        if (! in_array($field, ['logo_path', 'signature_path'], true)) {
+            throw new \InvalidArgumentException('Unknown image field.');
+        }
         // Re-encode through GD to strip any payload (SECURITY §4).
-        $image = @imagecreatefromstring((string) file_get_contents($file->getRealPath()));
+        $image = @imagecreatefromstring($contents);
         if ($image === false) {
             throw new DomainException('Upload a PNG, JPG or WEBP image.', 'VALIDATION_FAILED', ['logo' => ['Upload a PNG, JPG or WEBP image.']]);
         }

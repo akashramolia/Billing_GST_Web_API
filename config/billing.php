@@ -14,6 +14,9 @@ return [
         'invoice_copies' => ['original'],
         'invoice_terms' => "1. Goods once sold will not be taken back.\n2. Subject to local jurisdiction.",
         'show_discount_column' => true,
+        'show_hsn' => true,
+        'default_sales_ledger_id' => null,
+        'default_purchase_ledger_id' => null,
         'bank_details' => null,
         'upi_id' => null,
         'whatsapp_message' => 'Dear {party}, please find {type} {number} dated {date} for Rs. {total}: {link}',
@@ -29,4 +32,8 @@ return [
 
     'logo_max_kb' => 1024,
     'import_max_kb' => 10240,
+
+    // Shown on public pages (privacy, terms, delete account) and store listings.
+    'support_email' => env('BILLING_SUPPORT_EMAIL', 'info.aristo.org@gmail.com'),
+    'operator' => env('BILLING_OPERATOR', 'Aristo'),
 ];

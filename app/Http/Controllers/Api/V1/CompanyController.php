@@ -23,10 +23,10 @@ final class CompanyController extends Controller
     public static function rules(bool $creating = true): array
     {
         return [
-            'name' => ['required', 'string', 'max:150'],
+            'name' => [$creating ? 'required' : 'sometimes', 'string', 'max:150'],
             'address' => ['nullable', 'string', 'max:500'],
             'city' => ['nullable', 'string', 'max:100'],
-            'state_id' => ['required', 'integer', 'exists:states,id'],
+            'state_id' => [$creating ? 'required' : 'sometimes', 'integer', 'exists:states,id'],
             'pincode' => ['nullable', 'digits:6'],
             'gstin' => ['nullable', 'string', 'size:15'],
             'pan' => ['nullable', 'string', 'size:10'],
@@ -89,7 +89,7 @@ final class CompanyController extends Controller
 
     public function settings(Company $company): JsonResponse
     {
-        return ApiResponse::data(array_merge(config('billing.default_settings'), $company->settings ?? []));
+        return ApiResponse::data(array_merge(config('billing.default_settings'), $company->settings ?? [], ['gst_registration_type' => $company->gst_registration_type]));
     }
 
     public function updateSettings(Request $request, Company $company): JsonResponse
@@ -106,8 +106,19 @@ final class CompanyController extends Controller
             'upi_id' => ['sometimes', 'nullable', 'string', 'max:100'],
             'whatsapp_message' => ['sometimes', 'nullable', 'string', 'max:500'],
             'signatory' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'show_hsn' => ['sometimes', 'boolean'],
+            'default_sales_ledger_id' => ['sometimes', 'nullable', 'integer', Rule::exists('ledgers', 'id')->where('company_id', $company->id)],
+            'default_purchase_ledger_id' => ['sometimes', 'nullable', 'integer', Rule::exists('ledgers', 'id')->where('company_id', $company->id)],
+            // Company column, accepted here too so the app's GST settings screen can save in one call.
+            'gst_registration_type' => ['sometimes', Rule::in(['regular', 'unregistered'])],
         ]);
+        if (array_key_exists('gst_registration_type', $data)) {
+            $this->actions->update($company, ['gst_registration_type' => $data['gst_registration_type']]);
+            unset($data['gst_registration_type']);
+        }
 
-        return ApiResponse::data(array_merge(config('billing.default_settings'), $this->actions->updateSettings($company, $data)->settings));
+        $company = $this->actions->updateSettings($company, $data);
+
+        return ApiResponse::data(array_merge(config('billing.default_settings'), $company->settings ?? [], ['gst_registration_type' => $company->gst_registration_type]));
     }
 }

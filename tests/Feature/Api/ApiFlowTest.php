@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\SharedLink;
+use App\Models\Voucher;
 use App\Support\Tenancy\CurrentCompany;
 use Illuminate\Http\UploadedFile;
 use Laravel\Sanctum\Sanctum;
@@ -127,4 +128,31 @@ it('imports clients from the Excel template with row errors', function () {
         ->assertJsonPath('data.status', 'committed')
         ->assertJsonPath('data.summary.created', 1);
     $this->getJson($this->base.'/clients?search=Pune')->assertJsonPath('data.0.opening_balance', '2500.00');
+});
+
+it('updates company fields partially and accepts GST screen settings', function () {
+    $this->putJson($this->base, ['city' => 'Rajkot'])->assertOk()
+        ->assertJsonPath('data.city', 'Rajkot')
+        ->assertJsonPath('data.name', $this->company->name);
+
+    $sales = $this->postJson($this->base.'/ledgers', ['name' => 'Export Sales', 'group_id' => $this->getJson($this->base.'/groups')->collect('data')->firstWhere('system_key', 'sales')['id']])
+        ->assertCreated()->json('data.id');
+
+    $this->putJson($this->base.'/settings', [
+        'gst_registration_type' => 'regular', 'show_hsn' => false,
+        'default_sales_ledger_id' => $sales, 'default_purchase_ledger_id' => null,
+    ])->assertOk()
+        ->assertJsonPath('data.show_hsn', false)
+        ->assertJsonPath('data.default_sales_ledger_id', $sales)
+        ->assertJsonPath('data.gst_registration_type', 'regular');
+
+    $id = $this->postJson($this->base.'/sales-invoices', [
+        'date' => '2026-12-12', 'party_ledger_id' => $this->client->id,
+        'items' => [['product_id' => $this->bolt->id, 'qty' => '1', 'rate' => '10']],
+    ])->assertCreated()->json('data.id');
+    expect(Voucher::query()->withoutGlobalScopes()->find($id)->main_ledger_id)->toBe($sales);
+});
+
+it('returns the low stock product list in the paginated envelope', function () {
+    $this->getJson($this->base.'/products?low_stock=1')->assertOk()->assertJsonStructure(['data', 'meta' => ['total']]);
 });

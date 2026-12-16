@@ -49,16 +49,16 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | ID | Task | Module | Pri | Status | Progress | Notes |
 |---|---|---|---|---|---|---|
 | T-001 | Create Laravel 13 project, strict types, Pint, Larastan, Pest, CI workflow (MySQL service) | STANDARDS | P0 | Review | 90% | CI green on B1; Larastan non-blocking until baseline |
-| T-002 | Install Filament 5, create `admin` and `app` panels with paths `/admin`, `/app` | ARCH §2 | P0 | In progress | 30% | D1 decided: Filament; Filament installed; panels next |
+| T-002 | Install Filament 5, create `admin` and `app` panels with paths `/admin`, `/app` | ARCH §2 | P0 | Review | 100% | Admin /billing/admin and subscriber /billing/app panels live |
 | T-003 | Config `APP_URL=/billing` subfolder, cookie name/path, timezone Asia/Kolkata, `config/billing.php` | ARCH §3 | P0 | Review | 100% |  |
-| T-004 | Hostinger: create MySQL DB/user, set PHP 8.3+, create `billing_app` dir, `public_html/billing` entry, `.htaccess` | ARCH §3 | P0 | Todo | 0% | Don't touch existing site files |
-| T-005 | Deployment pipeline (build assets, composer --no-dev, rsync, migrate, optimize) | ARCH §3 | P0 | Todo | 0% | D5 decided: GitHub Actions over SSH. Need SSH access enabled in hPanel + deploy key |
-| T-006 | Cron: `schedule:run` every minute; queue worker via scheduler | ARCH §3 | P0 | Todo | 0% | |
-| T-007 | Mail via Gmail SMTP from `info.aristo.org@gmail.com` (app password in server .env) for verification/reset | 01 | P0 | Todo | 0% | Akash to finish the Gmail setup (2-step verification + app password) |
-| T-008 | Daily backup (spatie/laravel-backup), encrypted, retention 7d+4w | SECURITY §8 | P0 | Todo | 0% | |
-| T-009 | Security headers, HTTPS redirect, deny dotfiles/vendor | SECURITY §5–6 | P0 | Review | 70% | SecurityHeaders middleware done; HTTPS/.htaccess at deploy |
+| T-004 | Hostinger: create MySQL DB/user, set PHP 8.3+, create `billing_app` dir, `public_html/billing` entry, `.htaccess` | ARCH §3 | P0 | Done | 100% | DB u628978116_billing, PHP 8.3, ~/billing_app, public_html/billing symlink to ~/billing_app/public |
+| T-005 | Deployment pipeline (build assets, composer --no-dev, rsync, migrate, optimize) | ARCH §3 | P0 | Done | 100% | Pull-based: cron runs deploy/hostinger-deploy.sh every 2 min (GitHub Actions secrets/deploy keys not usable from our tooling). Branch in ~/billing_shared/branch |
+| T-006 | Cron: `schedule:run` every minute; queue worker via scheduler | ARCH §3 | P0 | Done | 100% | schedule:run every minute; queue:work --stop-when-empty from scheduler |
+| T-007 | Mail via Gmail SMTP from `info.aristo.org@gmail.com` (app password in server .env) for verification/reset | 01 | P0 | Blocked | 80% | Code ready; Akash to put Gmail app password in ~/billing_shared/.env (MAIL_PASSWORD, MAIL_MAILER=smtp). Until then mail is only logged |
+| T-008 | Daily backup (spatie/laravel-backup), encrypted, retention 7d+4w | SECURITY §8 | P0 | Review | 90% | spatie backup daily DB 01:30, weekly files, encrypted zip, keep 7d/4w/3m; verify first run |
+| T-009 | Security headers, HTTPS redirect, deny dotfiles/vendor | SECURITY §5–6 | P0 | Review | 90% | SecurityHeaders middleware; HTTPS via Hostinger; .htaccess from public/ |
 | T-010 | Error tracking/log rotation (daily, 14 days) | STANDARDS §8 | P1 | Todo | 0% | |
-| T-011 | Protect `public_html/billing` from the main site's deploy: check how the Aristo-Business repo deploys aristo.org.in and exclude the `billing/` folder (no wipe on Git deploy or rsync `--delete`); add a "Billing" link on the main site | ARCH §3 | P0 | Todo | 0% | Separate repos confirmed fine (15 Dec). Need Akash to share Aristo-Business deploy method |
+| T-011 | Protect `public_html/billing` from the main site's deploy: check how the Aristo-Business repo deploys aristo.org.in and exclude the `billing/` folder (no wipe on Git deploy or rsync `--delete`); add a "Billing" link on the main site | ARCH §3 | P0 | In progress | 60% | Deploy script re-creates the /billing symlink within 2 min if removed. Main-site deploy method (manual uploads, no git) must not delete public_html/billing |
 
 ## 1. Foundation (domain core)
 
@@ -85,38 +85,38 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 
 | ID | Task | Module | Pri | Status | Progress | Notes |
 |---|---|---|---|---|---|---|
-| T-040 | Web sign-up, email verify, login, logout, forgot/reset, throttling | 01 | P0 | In progress | 50% | API + email verify/reset web pages done; web sign-up/login in Filament next |
-| T-041 | Profile, change password, devices list/revoke | 01 | P0 | In progress | 60% | API done; web page next |
-| T-042 | Account deletion request (in-app + public web page) + purge job | 01 | P0 | In progress | 30% | Required by Play Store / App Store; API request endpoint done; public page + purge job next |
-| T-043 | Admin panel: dashboard stats, subscribers list/detail, suspend/reactivate | 02 | P0 | Todo | 0% | |
-| T-044 | Admin panel: plans CRUD, audit log viewer, system health (backup, failed jobs) | 02 | P1 | Todo | 0% | |
-| T-045 | Public landing page `/billing` + privacy policy + terms pages | 01 | P0 | Todo | 0% | Stores need privacy URL |
+| T-040 | Web sign-up, email verify, login, logout, forgot/reset, throttling | 01 | P0 | Review | 100% | Web sign-up, verify, login, reset in Filament app panel |
+| T-041 | Profile, change password, devices list/revoke | 01 | P0 | Review | 90% | Web profile + password in Filament profile; devices list in API only |
+| T-042 | Account deletion request (in-app + public web page) + purge job | 01 | P0 | Review | 100% | In-app (API) + public page /billing/delete-account + purge job (30 days) |
+| T-043 | Admin panel: dashboard stats, subscribers list/detail, suspend/reactivate | 02 | P0 | Review | 100% | Web panel done, browser-tested locally; live on aristo.org.in/billing |
+| T-044 | Admin panel: plans CRUD, audit log viewer, system health (backup, failed jobs) | 02 | P1 | In progress | 60% | Plans CRUD + platform stats (failed jobs, last backup) done; audit log viewer next |
+| T-045 | Public landing page `/billing` + privacy policy + terms pages | 01 | P0 | Review | 100% | /billing (landing), /billing/privacy, /billing/terms |
 
 ## 3. Masters (web)
 
 | ID | Task | Module | Pri | Status | Progress | Notes |
 |---|---|---|---|---|---|---|
-| T-050 | Company CRUD + logo + switcher + first-company onboarding | 03 | P0 | Todo | 0% | |
-| T-051 | Financial years (create next, select, lock/unlock) | 03 | P0 | Todo | 0% | |
+| T-050 | Company CRUD + logo + switcher + first-company onboarding | 03 | P0 | Review | 100% | Web panel done, browser-tested locally; live on aristo.org.in/billing |
+| T-051 | Financial years (create next, select, lock/unlock) | 03 | P0 | Review | 100% | Tools > Financial years: create next, lock/unlock; API too |
 | T-052 | Voucher series management | 03 | P1 | Todo | 0% | Defaults auto-created in P0 |
-| T-053 | Accounting groups tree CRUD | 04 | P0 | Todo | 0% | |
-| T-054 | Ledger master CRUD + opening balances + delete protection | 05 | P0 | Todo | 0% | |
-| T-055 | Client master + supplier master (views over ledgers) + search | 06 | P0 | Todo | 0% | |
+| T-053 | Accounting groups tree CRUD | 04 | P0 | Review | 100% | Web panel done, browser-tested locally; live on aristo.org.in/billing |
+| T-054 | Ledger master CRUD + opening balances + delete protection | 05 | P0 | Review | 100% | Web panel done, browser-tested locally; live on aristo.org.in/billing |
+| T-055 | Client master + supplier master (views over ledgers) + search | 06 | P0 | Review | 100% | Web panel done, browser-tested locally; live on aristo.org.in/billing |
 | T-056 | Client/supplier detail tabs (history, outstanding) | 06 | P1 | Todo | 0% | |
-| T-057 | Categories + units CRUD | 07 | P0 | Todo | 0% | |
-| T-058 | Product master CRUD + opening stock + low-stock flag | 07 | P0 | Todo | 0% | |
+| T-057 | Categories + units CRUD | 07 | P0 | Review | 100% | Categories in web; units are seeded lookups (API CRUD) |
+| T-058 | Product master CRUD + opening stock + low-stock flag | 07 | P0 | Review | 100% | Web panel done, browser-tested locally; live on aristo.org.in/billing |
 
 ## 4. Vouchers (web)
 
 | ID | Task | Module | Pri | Status | Progress | Notes |
 |---|---|---|---|---|---|---|
-| T-060 | Sales invoice entry screen (live GST, keyboard grid), list, view, edit, cancel, duplicate | 11 | P0 | Todo | 0% | |
-| T-061 | Purchase entry, list, edit, cancel, duplicate-bill check | 12 | P0 | Todo | 0% | |
-| T-062 | Receipt voucher with bill-wise allocation | 13 | P0 | Todo | 0% | |
-| T-063 | Payment voucher with bill-wise allocation | 13 | P0 | Todo | 0% | |
-| T-064 | Journal voucher (multi-line, balanced) | 14 | P0 | Todo | 0% | Presets (depreciation etc.) P1 |
-| T-065 | Credit note (item + financial, link to invoice, stock in) | 15 | P0 | Todo | 0% | |
-| T-066 | Debit note (item + financial, link to bill, stock out) | 15 | P0 | Todo | 0% | |
+| T-060 | Sales invoice entry screen (live GST, keyboard grid), list, view, edit, cancel, duplicate | 11 | P0 | Review | 100% | Web panel done, browser-tested locally; live on aristo.org.in/billing |
+| T-061 | Purchase entry, list, edit, cancel, duplicate-bill check | 12 | P0 | Review | 100% | Web panel done, browser-tested locally; live on aristo.org.in/billing |
+| T-062 | Receipt voucher with bill-wise allocation | 13 | P0 | Review | 100% | Web panel done, browser-tested locally; live on aristo.org.in/billing |
+| T-063 | Payment voucher with bill-wise allocation | 13 | P0 | Review | 100% | Web panel done, browser-tested locally; live on aristo.org.in/billing |
+| T-064 | Journal voucher (multi-line, balanced) | 14 | P0 | Review | 100% | Web panel done, browser-tested locally; live on aristo.org.in/billing; presets P1 |
+| T-065 | Credit note (item + financial, link to invoice, stock in) | 15 | P0 | Review | 100% | Web panel done, browser-tested locally; live on aristo.org.in/billing |
+| T-066 | Debit note (item + financial, link to bill, stock out) | 15 | P0 | Review | 100% | Web panel done, browser-tested locally; live on aristo.org.in/billing |
 | T-067 | Voucher history (audit) tab | 10 | P1 | Todo | 0% | |
 | T-068 | Journal presets (depreciation, outstanding/prepaid expenses, provisions) | 14 | P1 | Todo | 0% | |
 
@@ -124,41 +124,41 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 
 | ID | Task | Module | Pri | Status | Progress | Notes |
 |---|---|---|---|---|---|---|
-| T-070 | Invoice PDF — Classic format (Rule 46 complete, multi-page, ₹ font, amount in words) | 19 | P0 | Review | 90% | All 3 invoice formats + voucher PDFs render (dompdf); web print button next |
-| T-071 | Invoice formats Modern + Compact, format selector per invoice + default | 19 | P0 | Review | 90% | D6: all 3 at launch; All 3 invoice formats + voucher PDFs render (dompdf); web print button next |
-| T-072 | PDFs for receipt, payment, CN, DN, journal | 19 | P0 | Review | 90% | All 3 invoice formats + voucher PDFs render (dompdf); web print button next |
+| T-070 | Invoice PDF — Classic format (Rule 46 complete, multi-page, ₹ font, amount in words) | 19 | P0 | Review | 100% | All 3 formats; open/print from web list |
+| T-071 | Invoice formats Modern + Compact, format selector per invoice + default | 19 | P0 | Review | 100% | All 3 formats; "PDF in another design" action |
+| T-072 | PDFs for receipt, payment, CN, DN, journal | 19 | P0 | Review | 100% | Voucher PDFs from web and API |
 | T-073 | Share links + WhatsApp share (wa.me) + public PDF route | 19 | P0 | Review | 100% | Public /billing/s/{token}, expiry 7 days, revocable, noindex, WhatsApp text |
-| T-074 | Print from web (open PDF + print dialog), copy labels | 19 | P0 | Todo | 0% | |
+| T-074 | Print from web (open PDF + print dialog), copy labels | 19 | P0 | Review | 100% | PDF opens in a new tab for printing |
 
 ## 6. Reports
 
 | ID | Task | Module | Pri | Status | Progress | Notes |
 |---|---|---|---|---|---|---|
-| T-080 | Report framework: filters (date, FY, month), totals, PDF + XLSX export, drill-down | 16, 17 | P0 | In progress | 75% | Report class + API + PDF/XLSX export done and checked; web page next |
-| T-081 | Sales register (daily/monthly/yearly/date-wise) + customer-wise + product-wise | 16 | P0 | In progress | 75% | Report class + API + PDF/XLSX export done and checked; web page next |
-| T-082 | Monthly sales summary | 16 | P0 | In progress | 75% | Report class + API + PDF/XLSX export done and checked; web page next |
-| T-083 | GST rate-wise report (output + input) | 16 | P0 | In progress | 75% | Report class + API + PDF/XLSX export done and checked; web page next |
-| T-084 | Purchase register (+ supplier-wise) | 16 | P0 | In progress | 75% | Report class + API + PDF/XLSX export done and checked; web page next |
-| T-085 | Current stock + stock register | 16, 08 | P0 | In progress | 75% | Report class + API + PDF/XLSX export done and checked; web page next |
-| T-086 | Customer & supplier outstanding (with ageing) | 16 | P0 | In progress | 75% | Report class + API + PDF/XLSX export done and checked; web page next |
-| T-087 | Quantity reports (product, monthly, category, total) | 16 | P1 | In progress | 75% | Report class + API + PDF/XLSX export done and checked; web page next |
-| T-088 | HSN summary | 16 | P1 | In progress | 75% | Report class + API + PDF/XLSX export done and checked; web page next |
-| T-089 | Day book, ledger book, cash book, bank book | 17 | P0 | In progress | 75% | Report class + API + PDF/XLSX export done and checked; web page next |
-| T-090 | Trial balance, group summary | 17 | P0 | In progress | 75% | Report class + API + PDF/XLSX export done and checked; web page next |
-| T-091 | Profit & loss (with FIFO closing stock), balance sheet | 17 | P0 | In progress | 75% | Report class + API + PDF/XLSX export done and checked; web page next |
-| T-092 | Bill-wise outstanding, receivables, payables | 17 | P1 | In progress | 75% | Basic outstanding in T-086 is P0; Report class + API + PDF/XLSX export done and checked; web page next |
-| T-093 | Registers: voucher, journal, payment, receipt, CN, DN | 17 | P1 | In progress | 75% | Report class + API + PDF/XLSX export done and checked; web page next |
-| T-094 | GST input / output tax reports | 17 | P1 | In progress | 75% | Rate-wise in T-083 is P0; Report class + API + PDF/XLSX export done and checked; web page next |
+| T-080 | Report framework: filters (date, FY, month), totals, PDF + XLSX export, drill-down | 16, 17 | P0 | Review | 100% | Reports page in web with PDF/XLSX export |
+| T-081 | Sales register (daily/monthly/yearly/date-wise) + customer-wise + product-wise | 16 | P0 | Review | 100% | Reports page in web with PDF/XLSX export |
+| T-082 | Monthly sales summary | 16 | P0 | Review | 100% | Reports page in web with PDF/XLSX export |
+| T-083 | GST rate-wise report (output + input) | 16 | P0 | Review | 100% | Reports page in web with PDF/XLSX export |
+| T-084 | Purchase register (+ supplier-wise) | 16 | P0 | Review | 100% | Reports page in web with PDF/XLSX export |
+| T-085 | Current stock + stock register | 16, 08 | P0 | Review | 100% | Reports page in web with PDF/XLSX export |
+| T-086 | Customer & supplier outstanding (with ageing) | 16 | P0 | Review | 100% | Reports page in web with PDF/XLSX export |
+| T-087 | Quantity reports (product, monthly, category, total) | 16 | P1 | Review | 100% | Reports page in web with PDF/XLSX export |
+| T-088 | HSN summary | 16 | P1 | Review | 100% | Reports page in web with PDF/XLSX export |
+| T-089 | Day book, ledger book, cash book, bank book | 17 | P0 | Review | 100% | Reports page in web with PDF/XLSX export |
+| T-090 | Trial balance, group summary | 17 | P0 | Review | 100% | Reports page in web with PDF/XLSX export |
+| T-091 | Profit & loss (with FIFO closing stock), balance sheet | 17 | P0 | Review | 100% | Reports page in web with PDF/XLSX export |
+| T-092 | Bill-wise outstanding, receivables, payables | 17 | P1 | Review | 100% | Reports page in web with PDF/XLSX export |
+| T-093 | Registers: voucher, journal, payment, receipt, CN, DN | 17 | P1 | Review | 100% | Reports page in web with PDF/XLSX export |
+| T-094 | GST input / output tax reports | 17 | P1 | Review | 100% | Reports page in web with PDF/XLSX export |
 | T-095 | Cash flow statement (direct method) | 17 | P2 | Todo | 0% | |
-| T-096 | P&L summary report (billing menu shortcut) | 16 | P1 | In progress | 75% | Report class + API + PDF/XLSX export done and checked; web page next |
+| T-096 | P&L summary report (billing menu shortcut) | 16 | P1 | Review | 100% | Reports page in web with PDF/XLSX export |
 
 ## 7. Dashboard & settings
 
 | ID | Task | Module | Pri | Status | Progress | Notes |
 |---|---|---|---|---|---|---|
-| T-100 | Dashboard tiles + low stock list + quick actions | 18 | P0 | In progress | 70% | Dashboard data + API done; web widgets next |
-| T-101 | Dashboard charts (monthly sales, monthly GST) | 18 | P1 | In progress | 70% | Chart data in dashboard API |
-| T-102 | Company settings: GST config, invoice customisation, round-off, negative stock (default No), WhatsApp template | 20 | P0 | In progress | 50% | Settings API done; web page next |
+| T-100 | Dashboard tiles + low stock list + quick actions | 18 | P0 | Review | 100% | Dashboard widgets in web |
+| T-101 | Dashboard charts (monthly sales, monthly GST) | 18 | P1 | Review | 100% | Monthly sales + GST charts |
+| T-102 | Company settings: GST config, invoice customisation, round-off, negative stock (default No), WhatsApp template | 20 | P0 | Review | 100% | Company profile page: Company / Invoice & GST settings / Logo |
 | T-103 | Subscriber data export (ZIP of XLSX + JSON) | 20 | P1 | Todo | 0% | |
 | T-104 | Queued large exports with download link | 20 | P2 | Todo | 0% | |
 
@@ -191,8 +191,8 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | T-130 | End-to-end manual QA script (TESTING §8) on staging subfolder | TESTING | P0 | Todo | 0% | |
 | T-131 | Cross-tenant manual test with two accounts | SECURITY §11 | P0 | Todo | 0% | |
 | T-132 | Accounting tie-out: TB balances, P&L = BS difference, GST report = tax ledgers | TESTING §3 | P0 | Todo | 0% | |
-| T-133 | Production deploy, smoke test, backup verified | ARCH §3 | P0 | Todo | 0% | |
-| T-134 | Store listing support URLs (privacy, delete account, support email) live | 01 | P0 | Todo | 0% | Needed by app thread |
+| T-133 | Production deploy, smoke test, backup verified | ARCH §3 | P0 | In progress | 70% | Deployed and smoke-tested from server; backup run to verify |
+| T-134 | Store listing support URLs (privacy, delete account, support email) live | 01 | P0 | Review | 100% | Privacy /billing/privacy, delete account /billing/delete-account, support email |
 
 ## 11. Post-launch backlog (P2)
 

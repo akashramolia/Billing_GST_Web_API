@@ -36,6 +36,7 @@ Route::name('api.')->group(function () {
     Route::get('units', [LookupController::class, 'units']);
     Route::get('gst-rates', [LookupController::class, 'gstRates']);
     Route::get('invoice-templates', [LookupController::class, 'invoiceTemplates']);
+    Route::get('import-templates/{type}', [ImportController::class, 'template'])->name('import-template');
 
     Route::middleware(['auth:sanctum', 'account.active', 'throttle:api'])->group(function () {
         Route::prefix('auth')->name('auth.')->group(function () {
@@ -50,7 +51,6 @@ Route::name('api.')->group(function () {
         });
 
         Route::post('tools/validate-gstin', [LookupController::class, 'validateGstin']);
-        Route::get('import-templates/{type}', [ImportController::class, 'template']);
         Route::get('reports', [ReportController::class, 'index']);
 
         Route::get('companies', [CompanyController::class, 'index']);
