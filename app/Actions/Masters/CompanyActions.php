@@ -27,7 +27,10 @@ final class CompanyActions
             throw new DomainException('Your plan does not allow more companies.', 'PLAN_LIMIT');
         }
 
-        return $this->provisioner->create($account, $this->clean($data));
+        $data = $this->clean($data);
+        $this->requireGstinIfRegistered($data, null);
+
+        return $this->provisioner->create($account, $data);
     }
 
     /** @param array<string, mixed> $data */
@@ -36,6 +39,7 @@ final class CompanyActions
         // Partial updates (API PUT with only some fields) keep the other identity fields.
         $data = $this->clean(array_merge($company->only(['name', 'state_id', 'gstin', 'pan']), $data));
         unset($data['books_begin_date']);
+        $this->requireGstinIfRegistered($data, $company);
         if (isset($data['settings'])) {
             $data['settings'] = array_merge($company->settings ?? [], array_intersect_key($data['settings'], config('billing.default_settings')));
         }
@@ -103,6 +107,29 @@ final class CompanyActions
         $company->save();
 
         return $company;
+    }
+
+    /**
+     * A GST registered (regular) company needs a GSTIN (module 03). Checked when a company is
+     * created or switched to regular, or when its GSTIN is removed. Older regular companies
+     * saved without a GSTIN can still be edited until one of those happens.
+     *
+     * @param  array<string, mixed>  $data  cleaned data
+     */
+    private function requireGstinIfRegistered(array $data, ?Company $company): void
+    {
+        $type = $data['gst_registration_type'] ?? $company?->gst_registration_type;
+        if ($type !== 'regular' || ! empty($data['gstin'])) {
+            return;
+        }
+        $explicit = array_key_exists('gst_registration_type', $data);
+        $turningOn = $company === null ? $explicit : ($explicit && $company->gst_registration_type !== 'regular');
+        $removing = $company !== null && ! empty($company->gstin);
+        if ($turningOn || $removing) {
+            $message = 'Enter the GSTIN, or set GST registration to Unregistered.';
+
+            throw new DomainException($message, 'VALIDATION_FAILED', ['gstin' => [$message]]);
+        }
     }
 
     /**

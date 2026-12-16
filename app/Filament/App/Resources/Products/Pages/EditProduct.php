@@ -7,6 +7,7 @@ namespace App\Filament\App\Resources\Products\Pages;
 use App\Actions\Masters\ProductActions;
 use App\Filament\App\Pages\Reports;
 use App\Filament\App\Resources\Products\ProductResource;
+use App\Filament\App\Support\VoucherForm;
 use App\Filament\Concerns\RunsDomainActions;
 use App\Filament\Support\Records;
 use App\Models\Product;
@@ -32,6 +33,24 @@ class EditProduct extends EditRecord
         }
 
         return $data;
+    }
+
+    /**
+     * The GST % select uses keys like "18", but the decimal column loads as "18.00",
+     * which left the box empty on edit. @param array<string, mixed> $data @return array<string, mixed>
+     */
+    public static function fillData(array $data): array
+    {
+        if (isset($data['gst_rate']) && $data['gst_rate'] !== '') {
+            $data['gst_rate'] = VoucherForm::rateKey((string) $data['gst_rate']);
+        }
+
+        return $data;
+    }
+
+    protected function mutateFormDataBeforeFill(array $data): array
+    {
+        return self::fillData($data);
     }
 
     protected function handleRecordUpdate(Model $record, array $data): Model
