@@ -13,6 +13,7 @@ use App\Http\Resources\VoucherResource;
 use App\Models\Company;
 use App\Models\SharedLink;
 use App\Models\Voucher;
+use App\Pdf\InvoiceDesigns;
 use App\Pdf\VoucherPdf;
 use App\Support\Money;
 use Illuminate\Http\JsonResponse;
@@ -57,7 +58,7 @@ final class VoucherController extends Controller
                 'reverse_charge' => ['nullable', 'boolean'],
                 'payment_terms' => ['nullable', 'string', 'max:255'],
                 'credit_days' => ['nullable', 'integer', 'min:0', 'max:3650'],
-                'template' => ['nullable', 'in:classic,modern,compact'],
+                'template' => ['nullable', InvoiceDesigns::rule()],
                 'billing_name' => ['nullable', 'string', 'max:150'],
                 'billing_address' => ['nullable', 'string', 'max:500'],
                 'billing_mobile' => ['nullable', 'string', 'max:20'],
@@ -205,7 +206,7 @@ final class VoucherController extends Controller
     public function pdf(Request $request, Company $company, Voucher $voucher, VoucherPdf $pdf): Response
     {
         $this->assertType($request, $voucher);
-        $data = $request->validate(['format' => ['nullable', 'in:classic,modern,compact'], 'copy' => ['nullable', 'in:original,duplicate,triplicate']]);
+        $data = $request->validate(['format' => ['nullable', InvoiceDesigns::rule()], 'copy' => ['nullable', 'in:original,duplicate,triplicate']]);
 
         return $pdf->download($company, $voucher, $data['format'] ?? null, $data['copy'] ?? 'original');
     }

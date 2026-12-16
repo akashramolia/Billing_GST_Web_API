@@ -75,7 +75,7 @@ Per-type endpoints (preferred by the app):
 Each base path: `GET` (list; filters `from`, `to`, `fy`, `party_id`, `status`, `search`), `POST` (create), `GET /{id}`, `PUT /{id}` (edit). **No DELETE.**
 Generic: `GET /vouchers?type=&from=&to=` (Day-Book style list), `GET /vouchers/{id}/history` (audit).
 `POST /{id}/duplicate` returns a pre-filled unsaved payload. `POST /{id}/cancel` body `{reason}`.
-`GET /{id}/pdf?format=classic|modern|compact&copy=original|duplicate|triplicate` → `application/pdf`.
+`GET /{id}/pdf?format=classic|modern|compact|tally|miracle&copy=original|duplicate|triplicate` → `application/pdf`.
 
 **Sales invoice create body (example):**
 ```json
@@ -105,7 +105,7 @@ Response `data` includes computed `voucher_number`, line taxes, `taxable_total`,
 
 **Share link:** `POST /{type}/{id}/share-link` → `{id, url, expires_at, message, whatsapp_url}`. `url` is public (`/billing/s/{token}`), streams the PDF, expires after 7 days, `410` when expired, revoked or cancelled. Revoke: `DELETE /companies/{company}/share-links/{id}`.
 
-**PDF:** `GET /{type}/{id}/pdf?format=classic|modern|compact&copy=original|duplicate|triplicate` (format defaults to the invoice's template, then the company setting).
+**PDF:** `GET /{type}/{id}/pdf?format=classic|modern|compact|tally|miracle&copy=original|duplicate|triplicate` (format defaults to the invoice's template, then the company setting).
 
 ### Reports
 `GET /companies/{company}/reports/{key}` with `from, to, fy, group_by, party_id, product_id, category_id, ledger_id, group_id, monthly, export=pdf|xlsx`. Keys: see modules 16 and 17 (e.g. `sales-register`, `gst-rate-wise`, `trial-balance`, `profit-loss`, `balance-sheet`, `day-book`, `ledger`).

@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\ApiResponse;
 use App\Http\Resources\CompanyResource;
 use App\Models\Company;
+use App\Pdf\InvoiceDesigns;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -98,7 +99,7 @@ final class CompanyController extends Controller
             'round_off' => ['sometimes', 'boolean'],
             'allow_negative_stock' => ['sometimes', 'boolean'],
             'rates_include_tax' => ['sometimes', 'boolean'],
-            'invoice_template' => ['sometimes', Rule::in(['classic', 'modern', 'compact'])],
+            'invoice_template' => ['sometimes', Rule::in(InvoiceDesigns::codes())],
             'invoice_copies' => ['sometimes', 'array'],
             'invoice_terms' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'show_discount_column' => ['sometimes', 'boolean'],
