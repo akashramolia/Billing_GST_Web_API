@@ -36,6 +36,15 @@ HTTP: 200, 201, 204, 401, 403, 404, 409, 422, 429, 500.
 
 The user object (login, register, `/auth/me`) also has `is_platform_admin` (bool) and `impersonator` (`{id, name}` while the token is an admin impersonation, else null). A platform admin has `account: null`.
 
+### App version / force update (T-123)
+Every app request should send `X-App-Platform: android|ios` and `X-App-Version: 1.2.0` (version name, no +build). If the admin marked that version "update required", any API call (auth included, `/admin/*` excluded) returns **426** `{code: "UPDATE_REQUIRED", message, store_url, latest_version}`. Requests without the headers, and versions not listed, are not blocked.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/app/version-check` | no auth; `?platform=android\|ios&version=1.2.0` → `{update_required, latest_version, store_url, message}`. Call at startup and on resume |
+| GET | `/admin/app-versions` | admin → `[{id, platform, version, update_required, is_latest, store_url, message, created_at}]` |
+| POST | `/admin/app-versions` · PUT/DELETE `/admin/app-versions/{id}` | platform, version, update_required?, store_url? (https), message? |
+
 ### Admin (platform admins only; 403 `FORBIDDEN` for anyone else and for impersonation tokens) — T-049
 | Method | Path | Notes |
 |---|---|---|

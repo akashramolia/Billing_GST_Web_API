@@ -180,6 +180,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | T-116 | Report endpoints (JSON + export) | 22 | P0 | Review | 100% | Same report classes as web; Smoke-tested end-to-end on local MySQL; feature tests in CI |
 | T-117 | Tenant-isolation test suite across all endpoints | TESTING §4 | P0 | Review | 100% | tests/Feature/Api/TenantIsolationTest.php |
 | T-118 | API docs kept in sync with app repo `docs/API_CONTRACT.md` | 22 | P0 | In progress | 80% | 22-rest-api.md updated; app thread told |
+| T-123 | Force app update: admin "App versions" page (mark a version update required), public `GET /app/version-check`, 426 UPDATE_REQUIRED for blocked versions via X-App-Platform/X-App-Version headers, admin API CRUD | 02, 22 | P0 | Review | 100% | Akash 16 Dec; agreed with app thread; app shows the Update page |
 
 ## 9. Import
 

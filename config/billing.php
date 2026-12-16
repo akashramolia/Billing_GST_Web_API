@@ -30,6 +30,14 @@ return [
         'per_page_max' => 100,
     ],
 
+    // Mobile app store links used by the force-update check (T-123); a version row can override.
+    'app' => [
+        'store_urls' => [
+            'android' => 'https://play.google.com/store/apps/details?id=billing.aristo.org',
+            'ios' => null,
+        ],
+    ],
+
     'logo_max_kb' => 1024,
     'import_max_kb' => 10240,
 

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Domain\Exceptions\DomainException;
+use App\Http\Middleware\CheckAppVersion;
 use App\Http\Middleware\EnsureAccountActive;
 use App\Http\Middleware\EnsureCompanyAccess;
 use App\Http\Middleware\EnsurePlatformAdmin;
@@ -33,6 +34,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'platform.admin' => EnsurePlatformAdmin::class,
         ]);
         $middleware->append(SecurityHeaders::class);
+        $middleware->api(prepend: [CheckAppVersion::class]);
         // Company must be resolved (and tenant scope set) before route-model binding.
         $middleware->prependToPriorityList(SubstituteBindings::class, EnsureCompanyAccess::class);
         $middleware->trustProxies(at: '*');

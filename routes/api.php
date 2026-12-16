@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Exports\ReportExporter;
 use App\Http\Controllers\Api\V1\Admin\AdminController;
+use App\Http\Controllers\Api\V1\AppVersionController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BackupExportController;
 use App\Http\Controllers\Api\V1\CompanyController;
@@ -34,6 +35,9 @@ Route::name('api.')->group(function () {
         Route::post('reset-password', [AuthController::class, 'resetPassword'])->name('reset');
     });
 
+    // Force-update check (T-123), no auth: the app calls it at startup and on resume.
+    Route::get('app/version-check', [AppVersionController::class, 'check'])->middleware('throttle:60,1')->name('app.version-check');
+
     // Global lookups (no auth needed for reference data).
     Route::get('states', [LookupController::class, 'states']);
     Route::get('units', [LookupController::class, 'units']);
@@ -53,6 +57,10 @@ Route::name('api.')->group(function () {
         Route::get('plans', [AdminController::class, 'plans'])->name('plans');
         Route::post('plans', [AdminController::class, 'storePlan'])->name('plans.store');
         Route::put('plans/{id}', [AdminController::class, 'updatePlan'])->whereNumber('id')->name('plans.update');
+        Route::get('app-versions', [AppVersionController::class, 'index'])->name('app-versions');
+        Route::post('app-versions', [AppVersionController::class, 'store'])->name('app-versions.store');
+        Route::put('app-versions/{id}', [AppVersionController::class, 'update'])->whereNumber('id')->name('app-versions.update');
+        Route::delete('app-versions/{id}', [AppVersionController::class, 'destroy'])->whereNumber('id')->name('app-versions.destroy');
     });
 
     Route::middleware(['auth:sanctum', 'account.active', 'throttle:api'])->group(function () {

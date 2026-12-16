@@ -19,6 +19,8 @@ Owner's control room for the SaaS: see who subscribed, manage plans (future), su
 3. Plans have `limits` JSON; `PlanGate` reads it. v1 Free plan: no limits (or generous limits set by Akash).
 4. Admin actions are audited.
 
+8. **App versions / force update** (T-123): admin page *App versions* lists Android/iOS versions with an "Update required" toggle (plus bulk mark/allow), optional store link and message. A marked version gets 426 UPDATE_REQUIRED on every API call and the app shows only its Update page. Unlisted versions are never blocked; `/admin/*` is never blocked so an admin can unmark.
+
 ## Screens
 Filament resources: `AccountResource`, `PlanResource`, `AuditResource`; widgets: stats overview, sign-ups chart.
 
