@@ -2,7 +2,9 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Pages\Auth\EditProfile;
 use App\Filament\Support\InitialsAvatar;
+use App\Http\Middleware\ApplyUserTheme;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -11,6 +13,7 @@ use Filament\Pages\Dashboard;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
+use Filament\View\PanelsRenderHook;
 use Filament\Widgets\AccountWidget;
 use Filament\Widgets\FilamentInfoWidget;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
@@ -28,11 +31,9 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login()
-            ->profile()
+            ->profile(EditProfile::class, isSimple: false)
             ->defaultAvatarProvider(InitialsAvatar::class)
-            ->colors([
-                'primary' => Color::Indigo,
-            ])
+            ->colors(['primary' => Color::hex('#1B27C1'), 'warning' => Color::hex('#EA8B0F'), 'gray' => Color::Slate])
             ->brandName('Aristo Billing · Admin')
             ->discoverResources(in: app_path('Filament/Admin/Resources'), for: 'App\Filament\Admin\Resources')
             ->discoverPages(in: app_path('Filament/Admin/Pages'), for: 'App\Filament\Admin\Pages')
@@ -55,6 +56,8 @@ class AdminPanelProvider extends PanelProvider
                 SubstituteBindings::class,
                 DispatchServingFilamentEvent::class,
             ])
+            ->middleware([ApplyUserTheme::class], isPersistent: true)
+            ->renderHook(PanelsRenderHook::HEAD_END, fn (): string => view('filament.theme-head')->render())
             ->authMiddleware([
                 Authenticate::class,
             ]);

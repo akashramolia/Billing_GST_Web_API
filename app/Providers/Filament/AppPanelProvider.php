@@ -7,9 +7,11 @@ namespace App\Providers\Filament;
 use App\Filament\App\Pages\Auth\Register;
 use App\Filament\App\Pages\Tenancy\EditCompany;
 use App\Filament\App\Pages\Tenancy\RegisterCompany;
+use App\Filament\Pages\Auth\EditProfile;
 use App\Filament\Support\InitialsAvatar;
 use App\Http\Controllers\Web\PanelReportExportController;
 use App\Http\Controllers\Web\PanelVoucherPdfController;
+use App\Http\Middleware\ApplyUserTheme;
 use App\Http\Middleware\SetCurrentCompanyFromTenant;
 use App\Models\Company;
 use Filament\Http\Middleware\Authenticate;
@@ -21,6 +23,7 @@ use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
 use Filament\Support\Enums\Width;
+use Filament\View\PanelsRenderHook;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -43,9 +46,9 @@ class AppPanelProvider extends PanelProvider
             ->registration(Register::class)
             ->passwordReset()
             ->emailVerification()
-            ->profile(isSimple: false)
+            ->profile(EditProfile::class, isSimple: true)
             ->defaultAvatarProvider(InitialsAvatar::class)
-            ->colors(['primary' => Color::Blue, 'gray' => Color::Slate])
+            ->colors(['primary' => Color::hex('#1B27C1'), 'warning' => Color::hex('#EA8B0F'), 'gray' => Color::Slate])
             ->maxContentWidth(Width::Full)
             ->sidebarCollapsibleOnDesktop()
             ->databaseNotifications(false)
@@ -73,6 +76,8 @@ class AppPanelProvider extends PanelProvider
                 SubstituteBindings::class,
                 DispatchServingFilamentEvent::class,
             ])
+            ->middleware([ApplyUserTheme::class], isPersistent: true)
+            ->renderHook(PanelsRenderHook::HEAD_END, fn (): string => view('filament.theme-head')->render())
             ->authMiddleware([
                 Authenticate::class,
             ])
