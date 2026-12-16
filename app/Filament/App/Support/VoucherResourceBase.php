@@ -68,6 +68,9 @@ abstract class VoucherResourceBase extends Resource
                     ->color(fn ($state) => $state === VoucherStatus::Cancelled ? 'danger' : 'success'),
             ])
             ->filters([
+                SelectFilter::make('financial_year_id')->label('Financial year')
+                    ->options(fn (): array => WorkingYear::options())
+                    ->default(fn (): ?int => WorkingYear::id()),
                 SelectFilter::make('status')->options(['posted' => 'Posted', 'cancelled' => 'Cancelled']),
                 Filter::make('period')->schema([
                     DatePicker::make('from')->native(false)->displayFormat('d-m-Y'),

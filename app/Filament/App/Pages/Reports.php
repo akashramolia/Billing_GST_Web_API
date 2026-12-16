@@ -6,6 +6,7 @@ namespace App\Filament\App\Pages;
 
 use App\Domain\Exceptions\DomainException;
 use App\Domain\Reports\ReportRegistry;
+use App\Filament\App\Support\WorkingYear;
 use App\Models\AccountGroup;
 use App\Models\Ledger;
 use App\Models\Product;
@@ -119,7 +120,11 @@ class Reports extends Page implements HasForms
     /** @return array<string, mixed> */
     public function filters(): array
     {
+        // With no dates picked, reports open in the panel's financial year (like the app's year picker).
+        $year = $this->from || $this->to ? null : WorkingYear::id();
+
         return array_filter([
+            'financial_year_id' => $year,
             'from' => $this->from ? substr($this->from, 0, 10) : null, 'to' => $this->to ? substr($this->to, 0, 10) : null,
             'ledger_id' => $this->ledger_id, 'party_id' => $this->party_id, 'product_id' => $this->product_id,
             'category_id' => $this->category_id, 'group_by' => $this->group_by, 'group_id' => $this->group_id,
