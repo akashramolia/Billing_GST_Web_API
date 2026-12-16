@@ -93,7 +93,7 @@ class ProductResource extends Resource
                 SelectFilter::make('type')->options(['goods' => 'Goods', 'service' => 'Service']),
                 TernaryFilter::make('is_active')->label('Active'),
                 Filter::make('low_stock')->label('Low stock only')->toggle()
-                    ->query(fn (Builder $query) => $query->lowStock()),
+                    ->query(fn (Builder $query) => $query->whereIn('products.id', Product::query()->lowStock()->select('products.id'))),
             ])
             ->recordActions([EditAction::make()]);
     }

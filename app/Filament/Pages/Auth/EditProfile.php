@@ -35,7 +35,7 @@ class EditProfile extends BaseEditProfile
             Select::make('theme')->label('Theme')->options(Themes::options())->required()->native(false)
                 ->default(config('billing.default_theme'))->selectablePlaceholder(false),
             TextEntry::make('plan')->label('Plan')->visible($hasAccount)
-                ->state(fn (): string => $this->profileUser()->account?->plan?->name ?? 'Free'),
+                ->state(fn (): string => $this->profileUser()->account->plan->name ?? 'Free'),
             $this->getPasswordFormComponent(),
             $this->getPasswordConfirmationFormComponent(),
             $this->getCurrentPasswordFormComponent(),
