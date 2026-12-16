@@ -14,6 +14,20 @@ REPO="https://github.com/akashramolia/Billing_GST_Web_API.git"
 LOG="$SHARED/deploy.log"
 BRANCH="$(cat "$SHARED/branch" 2>/dev/null || echo main)"
 
+# Cron starts with a minimal PATH (/usr/bin:/bin), which leaves out where
+# Hostinger installs composer. Add the usual places, then find composer.
+export PATH="$HOME/.local/bin:$HOME/bin:/usr/local/bin:/opt/cpanel/composer/bin:$PATH"
+find_composer() {
+  local c
+  for c in composer composer2; do
+    if command -v "$c" >/dev/null 2>&1; then command -v "$c"; return 0; fi
+  done
+  for c in "$HOME/composer.phar" "$SHARED/composer.phar"; do
+    if [ -f "$c" ]; then echo "php $c"; return 0; fi
+  done
+  return 1
+}
+
 exec 9>"$SHARED/deploy.lock"
 flock -n 9 || exit 0
 
@@ -31,13 +45,25 @@ if [ ! -L "$WEB" ]; then ln -sfn "$APP/public" "$WEB"; fi
 
 if [ "$NEW" = "$CUR" ] && [ -z "${FORCE:-}" ]; then exit 0; fi
 
+# Stop before touching the code if composer can't be found, so the site keeps
+# running the last version whose packages are installed.
+if ! COMPOSER_BIN="$(find_composer)"; then
+  # Log once per commit, not on every 2-minute run.
+  if [ "$(cat "$SHARED/composer_missing" 2>/dev/null)" != "$NEW" ]; then
+    echo "=== $(date -Is) FAILED: composer not found on PATH ($PATH); not deploying $NEW" >> "$LOG"
+    echo "$NEW" > "$SHARED/composer_missing"
+  fi
+  exit 1
+fi
+
 {
   echo "=== $(date -Is) deploying $BRANCH $NEW (was $CUR)"
   git checkout -q -f -B "$BRANCH" "origin/$BRANCH"
   git reset -q --hard "origin/$BRANCH"
   ln -sfn "$SHARED/.env" "$APP/.env"
   mkdir -p storage/framework/{cache/data,sessions,views} storage/logs storage/app/private bootstrap/cache
-  composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction --no-progress 2>&1
+  echo "Using composer: $COMPOSER_BIN"
+  $COMPOSER_BIN install --no-dev --prefer-dist --optimize-autoloader --no-interaction --no-progress 2>&1
   php artisan down --retry=15 || true
   php artisan migrate --force
   php artisan db:seed --class=Database\\Seeders\\ReferenceDataSeeder --force
