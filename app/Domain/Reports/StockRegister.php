@@ -65,7 +65,7 @@ class StockRegister extends Report
                 $rows[] = [
                     'date' => $m->date->toDateString(),
                     'product' => $products[$pid]->name ?? '',
-                    'particulars' => $m->source === 'opening' ? 'Opening Stock' : ($m->voucher?->voucher_type->label().' — '.($m->voucher?->billing_name ?? '')),
+                    'particulars' => $m->source === 'opening' ? 'Opening Stock' : ($m->voucher?->voucher_type->label().' — '.($m->voucher->billing_name ?? '')),
                     'voucher_number' => $m->voucher?->voucher_number,
                     'voucher_id' => $m->voucher_id,
                     'in_qty' => $m->direction === 'in' ? Money::str($qty, 3) : null,

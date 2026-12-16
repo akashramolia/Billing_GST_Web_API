@@ -7,6 +7,8 @@ namespace App\Filament\App\Resources\Groups\Pages;
 use App\Actions\Masters\GroupActions;
 use App\Filament\App\Resources\Groups\GroupResource;
 use App\Filament\Concerns\RunsDomainActions;
+use App\Filament\Support\Records;
+use App\Models\AccountGroup;
 use Filament\Actions\Action;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
@@ -19,18 +21,19 @@ class EditGroup extends EditRecord
 
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        $data['parent_id'] ??= $record->is_system ? $record->parent_id : null;
+        $group = Records::as($record, AccountGroup::class);
+        $data['parent_id'] ??= $group->is_system ? $group->parent_id : null;
 
-        return $this->domain(fn () => app(GroupActions::class)->save($data, $record));
+        return $this->domain(fn () => app(GroupActions::class)->save($data, $group));
     }
 
     protected function getHeaderActions(): array
     {
         return [
             Action::make('delete')->color('danger')->icon('heroicon-o-trash')->requiresConfirmation()
-                ->hidden(fn () => $this->record->is_system)
+                ->hidden(fn () => Records::as($this->record, AccountGroup::class)->is_system)
                 ->action(function () {
-                    $this->domain(fn () => app(GroupActions::class)->delete($this->record));
+                    $this->domain(fn () => app(GroupActions::class)->delete(Records::as($this->record, AccountGroup::class)));
                     $this->redirect(GroupResource::getUrl());
                 }),
         ];

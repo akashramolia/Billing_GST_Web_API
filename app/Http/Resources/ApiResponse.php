@@ -15,7 +15,7 @@ final class ApiResponse
     public static function paginated(LengthAwarePaginator $page, string $resource): JsonResponse
     {
         return response()->json([
-            'data' => $resource::collection($page->getCollection())->resolve(),
+            'data' => $resource::collection(collect($page->items()))->resolve(),
             'meta' => [
                 'current_page' => $page->currentPage(),
                 'per_page' => $page->perPage(),

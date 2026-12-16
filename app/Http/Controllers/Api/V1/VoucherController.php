@@ -194,7 +194,7 @@ final class VoucherController extends Controller
     {
         return ApiResponse::data($voucher->history()->map(fn ($a) => [
             'event' => $a->event,
-            'user' => $a->causer?->name,
+            'user' => $a->causer?->getAttribute('name'),
             'at' => $a->created_at?->toIso8601String(),
             'ip' => $a->properties['ip'] ?? null,
             'old' => $a->properties['old'] ?? null,
@@ -220,14 +220,14 @@ final class VoucherController extends Controller
         ]);
         $url = route('share.show', ['token' => $link->token]);
         $message = strtr((string) $company->setting('whatsapp_message'), [
-            '{party}' => (string) ($voucher->billing_name ?? $voucher->party?->name ?? 'Customer'),
+            '{party}' => (string) ($voucher->billing_name ?? $voucher->party->name ?? 'Customer'),
             '{type}' => $voucher->voucher_type->label(),
             '{number}' => $voucher->voucher_number,
             '{date}' => $voucher->date->format('d-m-Y'),
             '{total}' => Money::format($voucher->grand_total),
             '{link}' => $url,
         ]);
-        $mobile = preg_replace('/\D/', '', (string) ($voucher->billing_mobile ?? $voucher->party?->mobile ?? ''));
+        $mobile = preg_replace('/\D/', '', (string) ($voucher->billing_mobile ?? $voucher->party->mobile ?? ''));
         if (strlen((string) $mobile) === 10) {
             $mobile = '91'.$mobile;
         }

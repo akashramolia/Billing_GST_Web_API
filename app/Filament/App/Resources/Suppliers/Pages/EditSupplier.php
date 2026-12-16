@@ -8,6 +8,7 @@ use App\Actions\Masters\LedgerActions;
 use App\Filament\App\Pages\Reports;
 use App\Filament\App\Resources\Suppliers\SupplierResource;
 use App\Filament\Concerns\RunsDomainActions;
+use App\Filament\Support\Records;
 use App\Models\Ledger;
 use Filament\Actions\Action;
 use Filament\Resources\Pages\EditRecord;
@@ -21,19 +22,18 @@ class EditSupplier extends EditRecord
 
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        /** @var Ledger $record */
-        return $this->domain(fn () => app(LedgerActions::class)->save($data, $record, SupplierResource::partyType()));
+        return $this->domain(fn () => app(LedgerActions::class)->save($data, Records::as($record, Ledger::class), SupplierResource::partyType()));
     }
 
     protected function getHeaderActions(): array
     {
         return [
             Action::make('statement')->label('Statement')->icon('heroicon-o-document-text')
-                ->url(fn () => Reports::getUrl(['report' => 'ledger', 'ledger_id' => $this->record->id])),
+                ->url(fn () => Reports::getUrl(['report' => 'ledger', 'ledger_id' => Records::as($this->record, Ledger::class)->id])),
             Action::make('delete')->label('Delete')->color('danger')->icon('heroicon-o-trash')->requiresConfirmation()
-                ->hidden(fn () => $this->record->is_system)
+                ->hidden(fn () => Records::as($this->record, Ledger::class)->is_system)
                 ->action(function () {
-                    $this->domain(fn () => app(LedgerActions::class)->delete($this->record));
+                    $this->domain(fn () => app(LedgerActions::class)->delete(Records::as($this->record, Ledger::class)));
                     $this->redirect(SupplierResource::getUrl());
                 }),
         ];

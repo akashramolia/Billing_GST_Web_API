@@ -8,6 +8,7 @@ use App\Domain\Accounting\VoucherService;
 use App\Domain\Exceptions\DomainException;
 use App\Enums\VoucherStatus;
 use App\Enums\VoucherType;
+use App\Filament\Support\Records;
 use App\Models\SharedLink;
 use App\Models\Voucher;
 use App\Support\Money;
@@ -57,7 +58,7 @@ abstract class VoucherResourceBase extends Resource
                 TextColumn::make('date')->date('d-m-Y')->sortable(),
                 TextColumn::make('voucher_number')->label('No.')->searchable()->sortable(),
                 TextColumn::make('party_display')->label($type->hasItems() ? ($type->isSalesSide() ? 'Customer' : 'Supplier') : 'Account')
-                    ->state(fn (Voucher $r) => $r->party?->name ?? $r->billing_name ?? $r->cashBankLedger?->name ?? '—'),
+                    ->state(fn (Voucher $r) => $r->party->name ?? $r->billing_name ?? $r->cashBankLedger->name ?? '—'),
                 TextColumn::make('reference_no')->label('Ref.')->toggleable(isToggledHiddenByDefault: $type !== VoucherType::Purchase),
                 TextColumn::make('taxable_total')->label('Taxable')->alignEnd()->visible($type->hasItems())->formatStateUsing(fn ($state) => Money::format($state)),
                 TextColumn::make('gst')->label('GST')->alignEnd()->visible($type->hasItems())
@@ -98,14 +99,14 @@ abstract class VoucherResourceBase extends Resource
                         'voucher_id' => $record->id, 'token' => Str::random(48),
                         'expires_at' => now()->addDays((int) config('billing.share_link_days')),
                     ]);
-                    $company = Filament::getTenant();
+                    $company = Records::company();
                     $url = route('share.show', ['token' => $link->token]);
                     $text = strtr((string) $company->setting('whatsapp_message'), [
-                        '{party}' => (string) ($record->billing_name ?? $record->party?->name ?? 'Customer'), '{type}' => $record->voucher_type->label(),
+                        '{party}' => (string) ($record->billing_name ?? $record->party->name ?? 'Customer'), '{type}' => $record->voucher_type->label(),
                         '{number}' => $record->voucher_number, '{date}' => $record->date->format('d-m-Y'),
                         '{total}' => Money::format($record->grand_total), '{link}' => $url,
                     ]);
-                    $mobile = preg_replace('/\D/', '', (string) ($record->billing_mobile ?? $record->party?->mobile ?? ''));
+                    $mobile = preg_replace('/\D/', '', (string) ($record->billing_mobile ?? $record->party->mobile ?? ''));
                     $mobile = strlen((string) $mobile) === 10 ? '91'.$mobile : $mobile;
                     $livewire->js('window.open('.json_encode('https://wa.me/'.$mobile.'?text='.rawurlencode($text)).', "_blank")');
                 }),

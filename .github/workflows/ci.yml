@@ -43,6 +43,5 @@ jobs:
         run: vendor/bin/pest
       - name: Larastan
         run: vendor/bin/phpstan analyse --memory-limit=1G --no-progress
-        continue-on-error: true
       - name: Composer audit
         run: composer audit

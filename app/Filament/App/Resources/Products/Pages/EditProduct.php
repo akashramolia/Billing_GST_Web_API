@@ -8,6 +8,8 @@ use App\Actions\Masters\ProductActions;
 use App\Filament\App\Pages\Reports;
 use App\Filament\App\Resources\Products\ProductResource;
 use App\Filament\Concerns\RunsDomainActions;
+use App\Filament\Support\Records;
+use App\Models\Product;
 use Filament\Actions\Action;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
@@ -34,17 +36,17 @@ class EditProduct extends EditRecord
 
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
-        return $this->domain(fn () => app(ProductActions::class)->save(self::strings($data), $record));
+        return $this->domain(fn () => app(ProductActions::class)->save(self::strings($data), Records::as($record, Product::class)));
     }
 
     protected function getHeaderActions(): array
     {
         return [
             Action::make('stock')->label('Stock register')->icon('heroicon-o-queue-list')
-                ->url(fn () => Reports::getUrl(['report' => 'stock-register', 'product_id' => $this->record->id])),
+                ->url(fn () => Reports::getUrl(['report' => 'stock-register', 'product_id' => Records::as($this->record, Product::class)->id])),
             Action::make('delete')->color('danger')->icon('heroicon-o-trash')->requiresConfirmation()
                 ->action(function () {
-                    $this->domain(fn () => app(ProductActions::class)->delete($this->record));
+                    $this->domain(fn () => app(ProductActions::class)->delete(Records::as($this->record, Product::class)));
                     $this->redirect(ProductResource::getUrl());
                 }),
         ];

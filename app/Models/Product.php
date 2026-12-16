@@ -10,6 +10,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
+/**
+ * @property \Brick\Math\BigDecimal|null $current_stock Quantity on hand set by FIFO stock service for API output (not a column).
+ */
 class Product extends Model
 {
     use BelongsToCompany;

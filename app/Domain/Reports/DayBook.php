@@ -50,7 +50,7 @@ class DayBook extends Report
             $particulars = match ($v->voucher_type->value) {
                 'receipt', 'payment' => $v->items->map(fn ($i) => $i->ledger?->name)->filter()->implode(', '),
                 'journal' => $v->items->where('dr_cr', 'dr')->map(fn ($i) => $i->ledger?->name)->filter()->implode(', '),
-                default => $v->billing_name ?? $v->party?->name ?? 'Cash',
+                default => $v->billing_name ?? $v->party->name ?? 'Cash',
             };
             if ($v->originalVoucher) {
                 $particulars .= ' (against '.$v->originalVoucher->voucher_number.')';

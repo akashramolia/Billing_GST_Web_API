@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions\Masters;
 
 use App\Domain\Exceptions\DomainException;
+use App\Enums\GroupNature;
 use App\Models\AccountGroup;
 
 /** Accounting group master (module 04). */
@@ -33,7 +34,7 @@ final class GroupActions
             if (empty($data['nature'])) {
                 throw new DomainException('Choose the group nature.', 'VALIDATION_FAILED', ['nature' => ['Choose the group nature.']]);
             }
-            $group->nature = $data['nature'];
+            $group->nature = GroupNature::from((string) $data['nature']);
             $group->affects_gross_profit = (bool) ($data['affects_gross_profit'] ?? false);
         }
 

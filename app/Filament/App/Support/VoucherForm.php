@@ -230,7 +230,7 @@ final class VoucherForm
         $data['items'] = $voucher->items->map(fn ($i) => [
             'product_id' => $i->product_id, 'ledger_id' => $i->ledger_id, 'description' => $i->description,
             'qty' => (string) $i->qty, 'rate' => (string) $i->rate, 'discount_pct' => (string) $i->discount_pct, 'gst_rate' => $i->gst_rate !== null ? self::rateKey((string) $i->gst_rate) : null,
-            'amount' => (string) $i->amount, 'dr_cr' => $i->dr_cr instanceof \BackedEnum ? $i->dr_cr->value : $i->dr_cr, 'narration' => $i->narration,
+            'amount' => (string) $i->line_total, 'dr_cr' => $i->dr_cr, 'narration' => $i->narration,
             'allocations' => $i->allocations ?? [],
         ])->all();
 

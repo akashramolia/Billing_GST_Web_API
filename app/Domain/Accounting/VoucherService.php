@@ -9,6 +9,7 @@ use App\Domain\Gst\GstCalculator;
 use App\Domain\Gst\LineInput;
 use App\Domain\Gst\LineResult;
 use App\Enums\DrCr;
+use App\Enums\PaymentMode;
 use App\Enums\VoucherStatus;
 use App\Enums\VoucherType;
 use App\Models\Company;
@@ -21,6 +22,7 @@ use App\Models\VoucherItem;
 use App\Support\Money;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -208,7 +210,7 @@ final class VoucherService
         $type = $in->type;
         $party = $in->partyLedgerId ? Ledger::query()->findOrFail($in->partyLedgerId) : null;
 
-        $voucher->date = $in->date;
+        $voucher->date = Carbon::parse($in->date);
         $voucher->party_ledger_id = $party?->id;
         $voucher->cash_bank_ledger_id = $in->cashBankLedgerId;
         $voucher->main_ledger_id = $in->mainLedgerId ?? match ($type->value) {
@@ -217,19 +219,19 @@ final class VoucherService
             default => null,
         };
         $voucher->reference_no = $in->referenceNo;
-        $voucher->reference_date = $in->referenceDate;
+        $voucher->reference_date = $in->referenceDate !== null ? Carbon::parse($in->referenceDate) : null;
         $voucher->place_of_supply_state_id = $pos;
         $voucher->is_interstate = $interstate;
         $voucher->reverse_charge = $in->reverseCharge;
         $voucher->payment_terms = $in->paymentTerms;
         $voucher->credit_days = $in->creditDays ?? $party?->credit_days;
-        $voucher->due_date = $voucher->credit_days ? CarbonImmutable::parse($in->date)->addDays((int) $voucher->credit_days)->toDateString() : null;
+        $voucher->due_date = $voucher->credit_days ? Carbon::parse($in->date)->addDays((int) $voucher->credit_days) : null;
         $voucher->original_voucher_id = $in->originalVoucherId;
         $voucher->note_type = $type === VoucherType::CreditNote || $type === VoucherType::DebitNote ? ($in->noteType ?? 'item') : null;
         $voucher->reason = $in->reason;
-        $voucher->payment_mode = $in->paymentMode;
+        $voucher->payment_mode = $in->paymentMode !== null ? PaymentMode::tryFrom($in->paymentMode) : null;
         $voucher->cheque_no = $in->chequeNo;
-        $voucher->cheque_date = $in->chequeDate;
+        $voucher->cheque_date = $in->chequeDate !== null ? Carbon::parse($in->chequeDate) : null;
         $voucher->narration = $in->narration;
         $voucher->billing_name = $in->billingName ?? $party?->name;
         $voucher->billing_address = $in->billingAddress ?? $party?->address;
@@ -282,7 +284,7 @@ final class VoucherService
 
         // Item vouchers (sales, purchase, CN, DN).
         if ($type->hasItems()) {
-            $pos = $in->placeOfSupplyStateId ?? $party?->state_id ?? $company->state_id;
+            $pos = $in->placeOfSupplyStateId ?? $party->state_id ?? $company->state_id;
             if ($in->originalVoucherId) {
                 $orig = Voucher::query()->find($in->originalVoucherId);
                 if ($orig === null) {
@@ -292,7 +294,7 @@ final class VoucherService
             }
             if ($type === VoucherType::Purchase || $type === VoucherType::DebitNote) {
                 // Inter-state when supplier state differs from ours (module 09).
-                $supplierState = $in->placeOfSupplyStateId ?? $party?->state_id ?? $company->state_id;
+                $supplierState = $in->placeOfSupplyStateId ?? $party->state_id ?? $company->state_id;
                 $interstate = $supplierState !== $company->state_id;
                 $pos = $company->state_id;
                 if ($in->placeOfSupplyStateId !== null) {
