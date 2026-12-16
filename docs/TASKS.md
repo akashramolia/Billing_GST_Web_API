@@ -161,6 +161,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | T-102 | Company settings: GST config, invoice customisation, round-off, negative stock (default No), WhatsApp template | 20 | P0 | Review | 100% | Company profile page: Company / Invoice & GST settings / Logo |
 | T-103 | Subscriber data export (ZIP of XLSX + JSON) | 20 | P1 | Done | 100% | App Backup & export button and web Tools → Backup & export |
 | T-104 | Queued large exports with download link | 20 | P2 | Todo | 0% | |
+| T-105 | Export sales invoices to Tally (XML) | 20 | P1 | Review | 100% | Web Sales invoices → Export to Tally (XML) and `GET /companies/{c}/exports/tally-sales` |
 
 ## 8. REST API (for Flutter app)
 
@@ -233,6 +234,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 
 | Date | Change |
 |---|---|
+| 2026-12-16 | T-105 Export sales invoices to Tally (XML): web Sales invoices → Export to Tally (XML) (From, To, Tally voucher type) and `GET /companies/{c}/exports/tally-sales`. Posted sales invoices in the range become Tally Item Invoice vouchers built from their ledger entries, with the units, groups, ledgers and stock items they use; UTF-16 file like Tally's own export. Sample in `docs/samples/tally-sales-sample.xml`. |
 | 2026-12-16 | Deploy fix: the cron deploy could not find composer (cron PATH has no `/usr/local/bin`), so every deploy since 2026-12-15 skipped `composer install` and live packages stayed old. `deploy/hostinger-deploy.sh` now adds the usual composer folders to PATH, tries `composer`, `composer2` and `composer.phar`, and stops before touching the code (logged once per commit) if none is found. |
 | 2026-12-16 | Web/app parity 4: company data ZIP (module 20) built on the server for the app's Backup & export button, which called an endpoint that did not exist: `POST /companies/{c}/backup-export`, `GET /exports/{id}`, signed 24 hour download link. Web: Tools → Backup & export. |
 | 2026-12-16 | Web/app parity 3: financial year picker on the web (profile menu → Financial year, shown under the company name). The dashboard, voucher lists (Financial year filter), reports with no dates picked and the numbering page open in that year (`WorkingYear`, kept per company in the session). Report exports now keep the group and year filters. |

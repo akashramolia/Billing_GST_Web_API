@@ -34,7 +34,7 @@ it('returns 404 for every route of a company the user does not own', function (s
     ['GET', '/clients/{ledger}/outstanding'], ['GET', '/products'], ['GET', '/products/{product}'], ['GET', '/stock'],
     ['GET', '/sales-invoices'], ['GET', '/sales-invoices/{voucher}'], ['GET', '/sales-invoices/{voucher}/pdf'],
     ['POST', '/sales-invoices/{voucher}/cancel'], ['POST', '/sales-invoices/{voucher}/share-link'], ['GET', '/vouchers/{voucher}/history'],
-    ['GET', '/reports/trial-balance'], ['GET', '/reports/sales-register'], ['POST', '/imports'],
+    ['GET', '/reports/trial-balance'], ['GET', '/reports/sales-register'], ['POST', '/imports'], ['GET', '/exports/tally-sales'],
 ]);
 
 it('returns 404 for another company\'s record through the user\'s own company', function () {
