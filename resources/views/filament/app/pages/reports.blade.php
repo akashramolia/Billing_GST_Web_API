@@ -1,76 +1,195 @@
 <x-filament-panels::page>
-    {{ $this->form }}
-
+    @php($t = \App\Support\Ui\Themes::get(\App\Support\Ui\Themes::keyFor(auth()->user())))
     @php($r = $this->result())
     @php($meta = $r['meta'])
+    @php($v = $this->view($r))
+    @php($rows = $v['rows'])
+    @php($totals = $v['totals'])
+    @php($links = $this->links($rows))
+    @php($sortable = $this->sortable($r['rows'], $meta))
+    @php($numeric = fn ($type) => in_array($type, ['money', 'qty', 'int'], true))
     @php($fmt = function ($v, $type) {
         if ($v === null || $v === '') return '';
         return match ($type) {
-            'money' => \App\Support\Money::format($v),
-            'qty' => rtrim(rtrim((string) $v, '0'), '.') === '' ? '0' : rtrim(rtrim((string) $v, '0'), '.'),
+            'money' => \App\Support\Money::of((string) $v)->isZero() ? '–' : \App\Support\Money::format($v),
+            'qty' => \App\Support\Money::of((string) $v)->isZero() ? '–' : rtrim(rtrim(\App\Support\Money::format($v, 3), '0'), '.'),
+            'int' => (string) $v === '0' ? '–' : (string) $v,
             'date' => \Illuminate\Support\Carbon::parse($v)->format('d-m-Y'),
-            default => is_array($v) ? json_encode($v) : (string) $v,
+            default => is_array($v) ? (string) ($v['name'] ?? '') : (string) $v,
         };
     })
+    @php($tile = function ($s) use ($fmt) {
+        return match ($s['type']) {
+            'money' => '₹ '.\App\Support\Money::format($s['value']),
+            'qty' => rtrim(rtrim(\App\Support\Money::format($s['value'], 3), '0'), '.'),
+            default => $s['value'],
+        };
+    })
+    @php($active = $this->activePreset())
 
-    <x-filament::section>
-        <x-slot name="heading">{{ $meta['title'] ?? '' }}
-            @if (! empty($meta['filters']['from']))
-                <span style="font-size:13px;font-weight:400;color:#6b7280">· {{ \Illuminate\Support\Carbon::parse($meta['filters']['from'])->format('d-m-Y') }} to {{ \Illuminate\Support\Carbon::parse($meta['filters']['to'])->format('d-m-Y') }}</span>
-            @endif
-        </x-slot>
-        <x-slot name="afterHeader">
-            <div style="display:flex;gap:8px">
-                <x-filament::button tag="a" :href="$this->exportUrl('pdf')" target="_blank" icon="heroicon-o-printer" size="sm" color="gray">PDF / print</x-filament::button>
-                <x-filament::button tag="a" :href="$this->exportUrl('xlsx')" icon="heroicon-o-table-cells" size="sm" color="gray">Excel</x-filament::button>
-            </div>
-        </x-slot>
+    <style>
+        .rpt { --p: {{ $t['primary'] }}; --navy: #0B1460; --acc: {{ $t['accent'] }}; --line: #e5e7eb; --soft: #F1F3FA; --mut: #64748b; --card: #fff; --zebra: #FAFBFD; --hover: #EEF0FF; --txt: #0f172a; }
+        html.dark .rpt { --line: rgba(255,255,255,.1); --soft: rgba(255,255,255,.05); --mut: #94a3b8; --card: rgb(24 24 27); --zebra: rgba(255,255,255,.02); --hover: rgba(99,102,241,.15); --txt: #f1f5f9; }
+        .rpt { display: flex; flex-direction: column; gap: 16px; color: var(--txt); }
+        .rpt-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+        .rpt-crumb { font-size: 12px; color: var(--mut); }
+        .rpt-crumb b { color: var(--p); font-weight: 500; }
+        .rpt-title { font-size: 22px; font-weight: 700; letter-spacing: -.01em; margin-top: 2px; }
+        .rpt-period { font-size: 13px; color: var(--mut); margin-top: 2px; }
+        .rpt-btns { display: flex; gap: 8px; }
+        .rpt-btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 7px 13px; font-weight: 600; font-size: 13px; }
+        .rpt-btn:hover { border-color: var(--p); color: var(--p); }
+        .rpt-btn.xl { color: #15803d; }
+        .rpt-card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 1px 2px rgba(15,23,42,.04); }
+        .rpt-filters { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+        .rpt-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+        .rpt-chip { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line); font-size: 12px; color: var(--mut); background: var(--card); cursor: pointer; }
+        .rpt-chip:hover { border-color: var(--p); color: var(--p); }
+        .rpt-chip.on { background: var(--p); border-color: var(--p); color: #fff; }
+        .rpt-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
+        .rpt-kpi { padding: 14px 16px; }
+        .rpt-kpi .l { color: var(--mut); font-size: 12px; font-weight: 500; }
+        .rpt-kpi .v { font-size: 21px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+        .rpt-kpi .s { font-size: 11.5px; color: var(--mut); margin-top: 3px; }
+        .rpt-kpi.hl { background: linear-gradient(135deg, var(--p), var(--navy)); border: 0; color: #fff; }
+        .rpt-kpi.hl .l, .rpt-kpi.hl .s { color: rgba(255,255,255,.75); }
+        .rpt-tbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+        .rpt-tbar .c { color: var(--mut); font-size: 13px; }
+        .rpt-search { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; width: 240px; font-size: 13px; background: transparent; }
+        .rpt-scroll { overflow: auto; max-height: calc(100vh - 220px); }
+        .rpt-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+        .rpt-table th { position: sticky; top: 0; z-index: 1; background: var(--soft); backdrop-filter: blur(6px); color: var(--mut); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+        html:not(.dark) .rpt-table th { background: #F1F3FA; }
+        .rpt-table th.sort { cursor: pointer; }
+        .rpt-table th.sort:hover { color: var(--p); }
+        .rpt-table td { padding: 9px 14px; border-bottom: 1px solid var(--line); }
+        .rpt-table tbody tr:nth-child(even) td { background: var(--zebra); }
+        .rpt-table tbody tr:hover td { background: var(--hover); }
+        .rpt-table .n { text-align: right; white-space: nowrap; }
+        .rpt-table .z { color: #cbd5e1; }
+        .rpt-table .neg { color: #dc2626; }
+        .rpt-table .b { font-weight: 700; }
+        .rpt-table a.lnk { color: var(--p); font-weight: 600; }
+        .rpt-table a.lnk:hover { text-decoration: underline; }
+        .rpt-table tfoot td { position: sticky; bottom: 0; background: var(--navy); color: #fff; font-weight: 700; padding: 11px 14px; border: 0; white-space: nowrap; }
+        .rpt-extra { display: flex; flex-wrap: wrap; gap: 24px; padding: 12px 16px; font-size: 13px; border-top: 1px solid var(--line); }
+        .rpt-extra span { color: var(--mut); }
+        .rpt-empty { padding: 40px; text-align: center; color: var(--mut); }
+    </style>
 
-        @if ($r['error'])
-            <p style="color:#dc2626">{{ $r['error'] }}</p>
-        @elseif (count($r['rows']) === 0)
-            <p style="color:#6b7280">No entries for this period.</p>
-        @else
-            <div style="overflow-x:auto">
-                <table style="width:100%;font-size:13px;border-collapse:collapse">
-                    <thead>
-                        <tr style="border-bottom:1px solid #d1d5db">
-                            @foreach ($meta['columns'] as $c)
-                                <th style="padding:8px;font-weight:600;{{ in_array($c['type'], ['money', 'qty', 'int']) ? 'text-align:right' : 'text-align:left' }}">{{ $c['label'] }}</th>
-                            @endforeach
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach ($r['rows'] as $row)
-                            <tr style="border-bottom:1px solid #f1f5f9;{{ (isset($row['level']) && $row['level'] === 0) || ! empty($row['_bold']) ? 'font-weight:600' : '' }}">
-                                @foreach ($meta['columns'] as $c)
-                                    <td style="padding:5px 8px;{{ in_array($c['type'], ['money', 'qty', 'int']) ? 'text-align:right;font-variant-numeric:tabular-nums;' : '' }}{{ $loop->first && isset($row['level']) ? 'padding-left:'.(8 + 16 * (int) $row['level']).'px' : '' }}">{{ $fmt($row[$c['key']] ?? null, $c['type']) }}</td>
-                                @endforeach
-                            </tr>
-                        @endforeach
-                    </tbody>
-                    @if (! empty($meta['totals']))
-                        <tfoot>
-                            <tr style="font-weight:700;border-top:2px solid #9ca3af">
-                                @foreach ($meta['columns'] as $i => $c)
-                                    <td style="padding:8px;{{ in_array($c['type'], ['money', 'qty', 'int']) ? 'text-align:right;font-variant-numeric:tabular-nums;' : '' }}">
-                                        @if ($i === 0) Total @endif
-                                        @if (isset($meta['totals'][$c['key']]) && ! is_array($meta['totals'][$c['key']])) {{ $fmt($meta['totals'][$c['key']], $c['type']) }} @endif
-                                    </td>
-                                @endforeach
-                            </tr>
-                        </tfoot>
-                    @endif
-                </table>
+    <div class="rpt">
+        <div class="rpt-head">
+            <div>
+                <div class="rpt-crumb">Reports › <b>{{ $this->sectionName() }}</b></div>
+                <div class="rpt-title">{{ $meta['title'] ?? '' }}</div>
+                @if (! empty($meta['filters']['from']))
+                    <div class="rpt-period">
+                        {{ \Illuminate\Support\Carbon::parse($meta['filters']['from'])->format('j M Y') }} – {{ \Illuminate\Support\Carbon::parse($meta['filters']['to'])->format('j M Y') }}
+                        · {{ \Filament\Facades\Filament::getTenant()?->name }}
+                        @if (\Filament\Facades\Filament::getTenant()?->gstin) · GSTIN {{ \Filament\Facades\Filament::getTenant()->gstin }} @endif
+                    </div>
+                @endif
             </div>
-            @php($extra = collect($meta['totals'] ?? [])->reject(fn ($v, $k) => collect($meta['columns'])->pluck('key')->contains($k) || is_array($v)))
-            @if ($extra->isNotEmpty())
-                <div style="margin-top:16px;display:flex;flex-wrap:wrap;gap:24px;font-size:13px">
-                    @foreach ($extra as $k => $v)
-                        <div><span style="color:#6b7280">{{ \Illuminate\Support\Str::headline($k) }}:</span> <span style="font-weight:600">{{ is_numeric($v) ? \App\Support\Money::format($v) : $v }}</span></div>
-                    @endforeach
-                </div>
-            @endif
+            <div class="rpt-btns">
+                <a class="rpt-btn" href="{{ $this->exportUrl('pdf', true) }}" target="_blank"><x-filament::icon icon="heroicon-o-printer" class="h-4 w-4" /> Print</a>
+                <a class="rpt-btn" href="{{ $this->exportUrl('pdf') }}"><x-filament::icon icon="heroicon-o-document-arrow-down" class="h-4 w-4" /> PDF</a>
+                <a class="rpt-btn xl" href="{{ $this->exportUrl('xlsx') }}"><x-filament::icon icon="heroicon-o-table-cells" class="h-4 w-4" /> Excel</a>
+            </div>
+        </div>
+
+        <div class="rpt-card rpt-filters">
+            {{ $this->form }}
+            <div class="rpt-chips">
+                @foreach ($this->presets() as $key => $label)
+                    <button type="button" wire:click="preset('{{ $key }}')" class="rpt-chip {{ $active === $key ? 'on' : '' }}">{{ $label }}</button>
+                @endforeach
+            </div>
+        </div>
+
+        @if (! $r['error'] && ! empty($meta['summary']))
+            <div class="rpt-kpis">
+                @foreach ($meta['summary'] as $i => $s)
+                    <div class="rpt-card rpt-kpi {{ $i === 0 ? 'hl' : '' }}">
+                        <div class="l">{{ $s['label'] }}</div>
+                        <div class="v">{{ $tile($s) }}</div>
+                        @if (! empty($s['sub']))<div class="s">{{ $s['sub'] }}</div>@endif
+                    </div>
+                @endforeach
+            </div>
         @endif
-    </x-filament::section>
+
+        <div class="rpt-card" style="overflow:hidden">
+            @if ($r['error'])
+                <div class="rpt-empty" style="color:#dc2626">{{ $r['error'] }}</div>
+            @else
+                <div class="rpt-tbar">
+                    <div class="c">
+                        {{ count($rows) }} {{ \Illuminate\Support\Str::plural('row', count($rows)) }}@if ($v['filtered']) of {{ count($r['rows']) }}@endif
+                        @if ($links !== []) · click a row to open it @endif
+                    </div>
+                    <input type="search" class="rpt-search" placeholder="Search…" wire:model.live.debounce.300ms="search">
+                </div>
+                @if (count($rows) === 0)
+                    <div class="rpt-empty">{{ $v['filtered'] ? 'Nothing matches your search.' : 'No entries for this period.' }}</div>
+                @else
+                    <div class="rpt-scroll">
+                        <table class="rpt-table">
+                            <thead>
+                                <tr>
+                                    @foreach ($meta['columns'] as $c)
+                                        <th class="{{ $numeric($c['type']) ? 'n' : '' }} {{ $sortable ? 'sort' : '' }}" @if ($sortable) wire:click="sortBy('{{ $c['key'] }}')" @endif>
+                                            {{ $c['label'] }}@if ($this->sort === $c['key']) {{ $this->dir === 'asc' ? '↑' : '↓' }}@endif
+                                        </th>
+                                    @endforeach
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($rows as $i => $row)
+                                    @php($bold = (isset($row['level']) && $row['level'] === 0) || in_array($row['kind'] ?? null, ['group', 'result'], true) || ! empty($row['_bold']))
+                                    <tr style="{{ $bold ? 'font-weight:600;' : '' }}{{ isset($links[$i]) ? 'cursor:pointer;' : '' }}" @if (isset($links[$i])) onclick="window.location=@js($links[$i])" @endif>
+                                        @foreach ($meta['columns'] as $c)
+                                            @php($val = $row[$c['key']] ?? null)
+                                            @php($txt = $fmt($val, $c['type']))
+                                            <td class="{{ $numeric($c['type']) ? 'n' : '' }} {{ $txt === '–' ? 'z' : '' }} {{ $numeric($c['type']) && is_numeric($val) && (float) $val < 0 ? 'neg' : '' }} {{ in_array($c['key'], \App\Domain\Reports\ReportSummary::MAIN, true) && $numeric($c['type']) ? 'b' : '' }}"
+                                                @if ($loop->first && isset($row['level'])) style="padding-left:{{ 14 + 18 * (int) $row['level'] }}px" @endif>
+                                                @if ($loop->first && isset($links[$i]))
+                                                    <a class="lnk" href="{{ $links[$i] }}">{{ $txt }}</a>
+                                                @else
+                                                    {{ $txt }}
+                                                @endif
+                                            </td>
+                                        @endforeach
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                            @if (! empty($totals))
+                                <tfoot>
+                                    <tr>
+                                        @foreach ($meta['columns'] as $i => $c)
+                                            <td class="{{ $numeric($c['type']) ? 'n' : '' }}">
+                                                @if ($i === 0)
+                                                    Total{{ $v['filtered'] ? ' (search)' : '' }}
+                                                @elseif (isset($totals[$c['key']]) && is_scalar($totals[$c['key']]))
+                                                    {{ $fmt($totals[$c['key']], $c['type']) }}
+                                                @endif
+                                            </td>
+                                        @endforeach
+                                    </tr>
+                                </tfoot>
+                            @endif
+                        </table>
+                    </div>
+                    @php($shown = collect($meta['summary'] ?? [])->pluck('key')->all())
+                    @php($extra = collect($meta['totals'] ?? [])->reject(fn ($val, $k) => collect($meta['columns'])->pluck('key')->contains($k) || in_array($k, $shown, true) || is_array($val) || str_ends_with((string) $k, '_label')))
+                    @if ($extra->isNotEmpty())
+                        <div class="rpt-extra">
+                            @foreach ($extra as $k => $val)
+                                <div><span>{{ \Illuminate\Support\Str::headline($k) }}:</span> <b>{{ is_int($val) || ctype_digit((string) $val) ? $val : (is_numeric($val) ? \App\Support\Money::format($val) : $val) }}</b></div>
+                            @endforeach
+                        </div>
+                    @endif
+                @endif
+            @endif
+        </div>
+    </div>
 </x-filament-panels::page>
