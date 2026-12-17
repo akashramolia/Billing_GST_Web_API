@@ -166,6 +166,8 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | T-135 | Report fixes (Akash 18 Dec): app Sales Register "Date-wise" (`group_by=date`) failed with "The selected group by is invalid", now accepted as voucher-wise; summary boxes removed from the web report page, PDF/print and Excel | 16, 17 | P0 | Review | 100% | `Report::normalize` maps `date` → `none`; `meta.summary` stays in the API for the app's summary card |
 | T-136 | Report header names the filter: when a report is filtered by party, ledger, product, category or group, the web page, PDF/print and Excel show it ("Party: Abc Ltd") | 16, 17 | P0 | Review | 100% | `meta.filter_labels` from `Report::filterLabels` (company-scoped lookups) |
 | T-137 | Voucher view data: `GET /{type}/{id}` returns ledger/product names on lines, bill numbers on allocations, party / cash-bank / main ledger objects and the posted Dr/Cr `entries`, so the app's receipt view no longer shows "-" for the ledger | 22 | P0 | Review | 100% | Receipt and theme redesign wait for Akash's OK on samples |
+| T-138 | Receipt / payment / journal PDF redesign (Akash 18 Dec, sample approved): report-style header with logo, "Received from / Paid to", outlined amount box, bill-wise settlement ("Against INV/…"), mode/ref, amount in words, signatory | 19 | P0 | Review | 100% | `pdf/vouchers/ledger_voucher.blade.php`, `VoucherPdf::billNos` |
+| T-139 | Web panel theme like the report page (sample approved): soft table headers, striped rows, light totals row, dot section headings, thin accent on dashboard stats; never a box filled with colour | 02 | P0 | Review | 100% | CSS in `filament/theme-head.blade.php` |
 
 ## 7. Dashboard & settings
 
@@ -251,6 +253,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 
 | Date | Change |
 |---|---|
+| 2026-12-18 | T-138 receipt/payment/journal PDF redesign and T-139 web theme (report-page look on every screen; colour only on accents, never a filled box). Akash approved both samples. |
 | 2026-12-18 | T-135..T-137: app Sales Register "Date-wise" error fixed (`group_by=date` accepted); summary boxes removed from the web report page, PDF/print and Excel; reports filtered by party/ledger/product/category/group name it in the header (`meta.filter_labels`); voucher detail API returns names (lines, allocations' bill numbers, party, cash/bank, entries). |
 | 2026-12-17 | T-097..T-099 reports redesign (Akash approved the sample): new web report page, branded PDF and formatted Excel for all reports. API adds `meta.summary` (headline tiles) and `meta.row_count`; customer-wise sales rows carry `ledger_id` for drill-down. |
 | 2026-12-16 | Two more sales invoice designs: **Tally format** and **Miracle format** (A4), matching sample prints Akash sent. Pick them as the company default, per invoice, or under "PDF in another design"; the app lists them from `GET /invoice-templates`. Design list now lives in `App\Pdf\InvoiceDesigns`. The samples' Buyer's Order No., Other References and Terms of Delivery boxes print empty (no such invoice fields yet). |

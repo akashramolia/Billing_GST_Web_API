@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Models\SharedLink;
 use App\Models\Voucher;
 use App\Pdf\InvoiceDesigns;
+use App\Pdf\VoucherPdf;
 use App\Support\Tenancy\CurrentCompany;
 use Illuminate\Http\UploadedFile;
 use Laravel\Sanctum\Sanctum;
@@ -86,6 +87,12 @@ it('allocates a receipt against a bill and keeps the trial balance equal', funct
         ->and($show->json('data.cash_bank_ledger.name'))->not->toBeEmpty()
         ->and($show->json('data.items.0.allocations.0.bill_no'))->toBe($inv->json('data.voucher_number'))
         ->and(array_column($show->json('data.entries'), 'ledger_name'))->toContain($this->client->name);
+
+    // Redesigned receipt PDF (T-138) names the bill it settles.
+    $data = app(VoucherPdf::class)->viewData($this->company, Voucher::query()->findOrFail($rct));
+    expect($data['billNos'])->toBe([$bill['id'] => $inv->json('data.voucher_number')]);
+    $pdf = $this->get($this->base.'/receipts/'.$rct.'/pdf')->assertOk();
+    expect(substr((string) $pdf->getContent(), 0, 4))->toBe('%PDF');
 
     $this->getJson($this->base.'/clients/'.$this->client->id.'/outstanding')->assertJsonPath('meta.total_pending', '680.00');
 
