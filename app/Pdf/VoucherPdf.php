@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Pdf;
 
+use App\Exports\ReportExporter;
 use App\Models\BillReference;
 use App\Models\Company;
 use App\Models\Voucher;
@@ -52,7 +53,7 @@ final class VoucherPdf
             'hsn' => array_values($hsn),
             'words' => Money::inWords($voucher->grand_total),
             'm' => fn ($v) => Money::format($v),
-            'address' => \App\Exports\ReportExporter::address($company),
+            'address' => ReportExporter::address($company),
             'billNos' => $this->billNos($voucher),
             'showDiscount' => (bool) $company->setting('show_discount_column') && $voucher->items->contains(fn ($i) => Money::of($i->discount_pct)->isPositive()),
         ];

@@ -93,3 +93,7 @@ $taxable = BigDecimal::of($qty)->multipliedBy($rate)->toScale(2, RoundingMode::H
 
 - Module behaviour lives in `docs/modules/NN-*.md`. Change the doc in the same PR as the code.
 - Keep `docs/AI_KNOWLEDGE.md` index current when adding a doc.
+
+
+## UI look (Akash 18 Dec)
+Every web and app screen follows the report page: white cards with thin borders, soft header rows, striped rows, dot section headings. Colour goes on icons, dots, thin borders, pills and text only. **Never fill a whole box or tile with colour.**
