@@ -95,6 +95,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | T-047 | Admin web: impersonate a subscriber (log in as its owner from the subscriber page; banner with Stop; audit logged; admin session restored on stop) | 02, SECURITY | P0 | Review | 100% | Akash 16 Dec. Orange bar with Stop; audit logged; browser-tested locally |
 | T-048 | While impersonating: switch to another subscriber from the header (searchable list) | 02 | P0 | Review | 100% | Akash 16 Dec. Switcher in the orange top bar; browser-tested locally |
 | T-049 | Admin API for the app: admin login flag, stats, subscribers list/detail/create, suspend/reactivate, plans, impersonate (short-lived subscriber token) + stop | 02, 22 | P0 | Review | 100% | Akash 16 Dec. Endpoints in 22-rest-api.md § Admin; agreed with app thread; app screens in app repo |
+| T-04A | Group admin role: logs in to admin panel/app admin; creates and manages only their own subscribers; impersonates only those; only platform admin creates group admins (web + API) | 02, SECURITY | P0 | Review | 100% | Akash 17 Dec. Group admins page (super), scoped subscribers/stats/impersonation, web + API; browser-tested |
 
 ## 3. Masters (web)
 
@@ -109,6 +110,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | T-056 | Client/supplier detail tabs (history, outstanding) | 06 | P1 | Todo | 0% | |
 | T-057 | Categories + units CRUD | 07 | P0 | Review | 100% | Categories in web; units are seeded lookups (API CRUD) |
 | T-058 | Product master CRUD + opening stock + low-stock flag | 07 | P0 | Review | 100% | Web panel done, browser-tested locally; live on aristo.org.in/billing |
+| T-059 | Show current ledger balance (Dr/Cr) when a ledger or party is picked in any voucher, web and app | 05, 10 | P0 | Review | 100% | Akash 17 Dec. Web: balance shown next to party/ledger pickers in all vouchers; API balance_type + list balances |
 
 ## 4. Vouchers (web)
 
@@ -123,6 +125,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | T-066 | Debit note (item + financial, link to bill, stock out) | 15 | P0 | Review | 100% | Web panel done, browser-tested locally; live on aristo.org.in/billing |
 | T-067 | Voucher history (audit) tab | 10 | P1 | Todo | 0% | |
 | T-068 | Journal presets (depreciation, outstanding/prepaid expenses, provisions) | 14 | P1 | Todo | 0% | |
+| T-069 | Delete option for all voucher types (web + API); postings removed, number not reused, audit copy kept | 10 | P0 | Review | 100% | Akash 17 Dec. Akash chose Tally-style delete; web Delete voucher action + API DELETE; browser-tested |
 
 ## 5. PDF, print, share
 
@@ -133,6 +136,8 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | T-072 | PDFs for receipt, payment, CN, DN, journal | 19 | P0 | Review | 100% | Voucher PDFs from web and API |
 | T-073 | Share links + WhatsApp share (wa.me) + public PDF route | 19 | P0 | Review | 100% | Public /billing/s/{token}, expiry 7 days, revocable, noindex, WhatsApp text |
 | T-074 | Print from web (open PDF + print dialog), copy labels | 19 | P0 | Review | 100% | PDF opens in a new tab for printing |
+| T-075 | Payment QR code image upload in company invoice settings, printed on all invoice designs (web + API) | 19 | P0 | Review | 100% | Akash 17 Dec. Settings → Invoice: QR upload/remove; printed on all 5 designs; API invoice-qr |
+| T-076 | Bug: company default invoice design not used for PDF preview / share link (voucher stored the design at creation) | 19 | P0 | Review | 100% | Akash 17 Dec. Root cause: Tally/Miracle missing from invoice_templates table so PDFs fell back to Classic; designs now from code list; vouchers store no design unless picked |
 
 ## 6. Reports
 
@@ -166,6 +171,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | T-103 | Subscriber data export (ZIP of XLSX + JSON) | 20 | P1 | Done | 100% | App Backup & export button and web Tools → Backup & export |
 | T-104 | Queued large exports with download link | 20 | P2 | Todo | 0% | |
 | T-105 | Export sales invoices to Tally (XML) | 20 | P1 | Review | 100% | Web Sales invoices → Export to Tally (XML) and `GET /companies/{c}/exports/tally-sales` |
+| T-106 | Totals row in every grid and list (web tables, API list `meta.totals`); rule added to docs/STANDARDS.md | 18, 22 | P0 | Review | 100% | Akash 17 Dec. Totals rows on all web tables; meta.totals on list APIs; rule in STANDARDS.md |
 
 ## 8. REST API (for Flutter app)
 

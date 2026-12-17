@@ -91,3 +91,35 @@ it('impersonates, switches and stops on the web', function () {
 it('refuses web switch without an impersonation session', function () {
     $this->actingAs($this->subscriber)->post('/impersonation/switch', ['account_id' => $this->subscriber->account_id])->assertForbidden();
 });
+
+it('lets the platform admin create group admins who manage only their own subscribers (T-04A)', function () {
+    Notification::fake();
+    $h = ['Authorization' => 'Bearer '.adminToken($this->admin)];
+    $this->postJson('/api/v1/admin/admins', ['name' => 'Group', 'email' => 'group@example.com', 'password' => 'Group#1234'], $h)
+        ->assertCreated()->assertJsonPath('data.accounts_count', 0);
+
+    $this->app['auth']->forgetGuards();
+    $g = ['Authorization' => 'Bearer '.$this->postJson('/api/v1/auth/login', ['email' => 'group@example.com', 'password' => 'Group#1234', 'device_name' => 't'])
+        ->assertOk()->assertJsonPath('data.user.admin_role', 'group')->json('data.token')];
+
+    $this->app['auth']->forgetGuards();
+    $own = $this->postJson('/api/v1/admin/accounts', ['name' => 'Gita', 'business_name' => 'Gita Mart', 'email' => 'gita@example.com', 'password' => 'Gita#1234'], $g)
+        ->assertCreated()->assertJsonPath('data.admin.name', 'Group')->json('data.id');
+
+    $this->app['auth']->forgetGuards();
+    $this->getJson('/api/v1/admin/accounts', $g)->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.id', $own);
+    $this->app['auth']->forgetGuards();
+    $this->getJson('/api/v1/admin/accounts/'.$this->subscriber->account_id, $g)->assertNotFound();
+    $this->app['auth']->forgetGuards();
+    $this->postJson('/api/v1/admin/accounts/'.$this->subscriber->account_id.'/impersonate', [], $g)->assertNotFound();
+    $this->app['auth']->forgetGuards();
+    $this->postJson('/api/v1/admin/accounts/'.$own.'/impersonate', [], $g)->assertOk();
+    foreach (['plans', 'app-versions', 'admins'] as $path) {
+        $this->app['auth']->forgetGuards();
+        $this->getJson('/api/v1/admin/'.$path, $g)->assertForbidden();
+    }
+    $this->app['auth']->forgetGuards();
+    $this->postJson('/api/v1/admin/admins', ['name' => 'X', 'email' => 'x@example.com'], $g)->assertForbidden();
+    $this->app['auth']->forgetGuards();
+    $this->getJson('/api/v1/admin/stats', $g)->assertOk()->assertJsonPath('data.tiles.0.value', '1');
+});

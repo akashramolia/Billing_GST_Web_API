@@ -15,7 +15,8 @@ Laravel backend for a SaaS GST billing + Tally-style double-entry accounting pro
 - No `float` for money, quantity or rates. Use `brick/math` and `DECIMAL` columns. API sends money as strings.
 - GST: intra-state → CGST + SGST, inter-state → IGST, per-line rounding exactly as `docs/modules/09-gst-engine.md`.
 - Voucher numbers unique per company + FY + type (+ series), allocated under a row lock, never reused.
-- No hard delete of posted vouchers (cancel); no delete of masters used in transactions.
+- Voucher delete is Tally-style (Akash 17 Dec, T-069): only `VoucherService::delete` may delete; it removes postings/stock/bills, keeps an audit snapshot, and numbers are never reused. Cancel still exists. No delete of masters used in transactions.
+- Every grid and list shows a totals row; list APIs return `meta.totals` (docs/STANDARDS.md).
 - Every tenant query is scoped by `company_id`; cross-tenant access returns 404; never trust `company_id` from the request body.
 - Business logic in `app/Domain` and `app/Actions` only. Web (Filament/Livewire) and API call the same Actions.
 - Must run on Hostinger shared hosting: pure PHP packages, database queue + cron, no Node/Redis/supervisor at runtime.

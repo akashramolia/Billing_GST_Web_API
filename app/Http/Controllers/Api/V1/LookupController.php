@@ -7,9 +7,9 @@ namespace App\Http\Controllers\Api\V1;
 use App\Domain\Gst\GstinValidator;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ApiResponse;
-use App\Models\InvoiceTemplate;
 use App\Models\State;
 use App\Models\Unit;
+use App\Pdf\InvoiceDesigns;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -36,7 +36,7 @@ final class LookupController extends Controller
 
     public function invoiceTemplates(): JsonResponse
     {
-        return ApiResponse::data(InvoiceTemplate::query()->where('is_active', true)->get(['code', 'name', 'paper'])->toArray());
+        return ApiResponse::data(array_map(fn (string $code, array $d) => ['code' => $code, 'name' => $d[0], 'paper' => $d[3]], InvoiceDesigns::codes(), InvoiceDesigns::ALL));
     }
 
     public function validateGstin(Request $request): JsonResponse

@@ -43,6 +43,7 @@ class LedgerResource extends JsonResource
             'maintain_bill_by_bill' => $this->maintain_bill_by_bill,
             'is_active' => $this->is_active,
             'balance' => $this->when(isset($this->resource->balance), fn () => Money::str($this->resource->balance)),
+            'balance_type' => $this->when(isset($this->resource->balance), fn () => Money::of($this->resource->balance)->isNegative() ? 'Cr' : 'Dr'),
         ];
     }
 }

@@ -21,6 +21,8 @@ Owner's control room for the SaaS: see who subscribed, manage plans (future), su
 
 8. **App versions / force update** (T-123): admin page *App versions* lists Android/iOS versions with an "Update required" toggle (plus bulk mark/allow), optional store link and message. A marked version gets 426 UPDATE_REQUIRED on every API call and the app shows only its Update page. Unlisted versions are never blocked; `/admin/*` is never blocked so an admin can unmark.
 
+9. **Group admins** (T-04A, Akash 17 Dec): `users.admin_role` = super | group, `accounts.admin_id` = owning group admin. Only the platform (super) admin creates group admins (*Group admins* page) and can assign a subscriber to one. A group admin logs in to the admin panel and the app's admin area, adds subscribers (always theirs, default plan), and views, suspends, reactivates and impersonates only those; anything else is 404. Dashboard numbers are scoped the same way. Plans, App versions and Group admins pages are super only. Inactive group admins can't log in.
+
 ## Screens
 Filament resources: `AccountResource`, `PlanResource`, `AuditResource`; widgets: stats overview, sign-ups chart.
 

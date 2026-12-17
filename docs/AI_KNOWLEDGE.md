@@ -71,7 +71,7 @@
 4. Never use float for money/qty/rates; BigDecimal + DECIMAL columns; money as strings in JSON.
 5. Intra-state → CGST+SGST (half each, rounded per line); inter-state → IGST. Follow `09-gst-engine.md` exactly.
 6. Voucher numbers unique per company + FY + type (+ series), allocated under row lock, never reused.
-7. No hard delete of posted vouchers; cancel instead. No delete of used masters.
+7. Vouchers can be cancelled or deleted Tally-style (T-069: postings removed, audit snapshot kept, number never reused). No delete of used masters.
 8. Every tenant query scoped by company; never accept `company_id` from the request body.
 9. Web and API share the same Actions/FormRequests — no business logic in controllers/Filament/Livewire.
 10. Update `TASKS.md` and the relevant module doc in the same PR; never mark Done without passing tests.

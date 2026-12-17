@@ -18,7 +18,7 @@ class Company extends Model
 
     protected $fillable = [
         'name', 'address', 'city', 'state_id', 'pincode', 'gstin', 'pan', 'mobile', 'email',
-        'logo_path', 'signature_path', 'gst_registration_type', 'books_begin_date', 'settings', 'is_active',
+        'logo_path', 'signature_path', 'invoice_qr_path', 'gst_registration_type', 'books_begin_date', 'settings', 'is_active',
     ];
 
     protected function casts(): array

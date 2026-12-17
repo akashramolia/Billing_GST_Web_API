@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1\Admin;
 
+use App\Domain\Saas\AdminStats;
 use App\Domain\Saas\SubscriberAdmin;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Controller;
@@ -16,7 +17,6 @@ use App\Models\Voucher;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password as PasswordRule;
 
@@ -25,21 +25,9 @@ final class AdminController extends Controller
 {
     public function __construct(private readonly SubscriberAdmin $service) {}
 
-    public function stats(): JsonResponse
+    public function stats(Request $request): JsonResponse
     {
-        $tiles = [
-            ['key' => 'subscribers', 'label' => 'Subscribers', 'value' => Account::query()->count()],
-            ['key' => 'new_7_days', 'label' => 'New in 7 days', 'value' => Account::query()->where('created_at', '>=', now()->subDays(7))->count()],
-            ['key' => 'suspended', 'label' => 'Suspended', 'value' => Account::query()->where('status', Account::STATUS_SUSPENDED)->count()],
-            ['key' => 'deletion_requested', 'label' => 'Deletion requested', 'value' => Account::query()->whereNotNull('deletion_requested_at')->count()],
-            ['key' => 'users', 'label' => 'Users', 'value' => User::query()->whereNotNull('account_id')->count()],
-            ['key' => 'companies', 'label' => 'Companies', 'value' => Company::query()->withoutGlobalScopes()->count()],
-            ['key' => 'vouchers_today', 'label' => 'Vouchers today', 'value' => Voucher::query()->withoutGlobalScopes()->whereDate('created_at', today())->count()],
-            ['key' => 'vouchers_total', 'label' => 'Vouchers total', 'value' => Voucher::query()->withoutGlobalScopes()->count()],
-            ['key' => 'failed_jobs', 'label' => 'Failed jobs', 'value' => DB::table('failed_jobs')->count()],
-        ];
-
-        return ApiResponse::data(['tiles' => array_map(fn (array $t) => [...$t, 'value' => (string) $t['value']], $tiles)]);
+        return ApiResponse::data(['tiles' => app(AdminStats::class)->tiles($this->admin($request))]);
     }
 
     public function accounts(Request $request): JsonResponse
@@ -50,25 +38,32 @@ final class AdminController extends Controller
             'deletion_requested' => ['nullable', 'boolean'],
         ]);
 
-        $page = Account::query()->with('plan')->withCount(['companies', 'users'])
+        $q = Account::query()->managedBy($this->admin($request))->with(['plan', 'admin'])->withCount(['companies', 'users'])
             ->when($request->filled('search'), function (Builder $q) use ($request): void {
                 $term = '%'.$request->string('search')->toString().'%';
                 $q->where(fn (Builder $w) => $w->where('name', 'like', $term)->orWhere('email', 'like', $term)->orWhere('mobile', 'like', $term));
             })
             ->when($request->filled('status'), fn (Builder $q) => $q->where('status', $request->string('status')->toString()))
             ->when($request->has('deletion_requested'), fn (Builder $q) => $request->boolean('deletion_requested') ? $q->whereNotNull('deletion_requested_at') : $q->whereNull('deletion_requested_at'))
-            ->latest()
-            ->paginate(ApiResponse::perPage());
+            ->when($request->filled('admin_id') && $this->admin($request)->isSuperAdmin(), fn (Builder $q) => $q->where('admin_id', $request->integer('admin_id')))
+            ->latest();
+        $ids = (clone $q)->reorder()->pluck('id');
+        $page = $q->paginate(ApiResponse::perPage());
 
         return response()->json([
             'data' => collect($page->items())->map(fn (Account $a) => self::account($a))->all(),
-            'meta' => ['current_page' => $page->currentPage(), 'per_page' => $page->perPage(), 'total' => $page->total(), 'last_page' => $page->lastPage()],
+            'meta' => ['current_page' => $page->currentPage(), 'per_page' => $page->perPage(), 'total' => $page->total(), 'last_page' => $page->lastPage(),
+                'totals' => [
+                    'count' => $ids->count(),
+                    'companies' => Company::query()->withoutGlobalScopes()->whereIn('account_id', $ids)->count(),
+                    'users' => User::query()->whereIn('account_id', $ids)->count(),
+                ]],
         ]);
     }
 
-    public function showAccount(int $id): JsonResponse
+    public function showAccount(Request $request, int $id): JsonResponse
     {
-        return ApiResponse::data(self::accountDetail($this->findAccount($id)));
+        return ApiResponse::data(self::accountDetail($this->findAccount($id, $request)));
     }
 
     public function storeAccount(Request $request): JsonResponse
@@ -80,32 +75,33 @@ final class AdminController extends Controller
             'mobile' => ['nullable', 'regex:/^[6-9]\d{9}$/'],
             'password' => ['nullable', 'string', PasswordRule::min(8)],
             'plan_id' => ['nullable', 'integer', 'exists:plans,id'],
+            'admin_id' => ['nullable', 'integer'],
         ]);
         $account = $this->service->create($this->admin($request), $data);
 
-        return ApiResponse::data(self::accountDetail($this->findAccount($account->id)), status: 201,
+        return ApiResponse::data(self::accountDetail($this->findAccount($account->id, $request)), status: 201,
             message: empty($data['password']) ? 'Subscriber added. A set-password email was sent to the owner.' : 'Subscriber added.');
     }
 
     public function suspend(Request $request, int $id): JsonResponse
     {
         $data = $request->validate(['reason' => ['nullable', 'string', 'max:500']]);
-        $account = $this->findAccount($id);
+        $account = $this->findAccount($id, $request);
         $this->service->suspend($this->admin($request), $account, $data['reason'] ?? null);
 
-        return ApiResponse::data(self::accountDetail($this->findAccount($id)), message: 'Subscriber suspended.');
+        return ApiResponse::data(self::accountDetail($this->findAccount($id, $request)), message: 'Subscriber suspended.');
     }
 
     public function reactivate(Request $request, int $id): JsonResponse
     {
-        $this->service->reactivate($this->admin($request), $this->findAccount($id));
+        $this->service->reactivate($this->admin($request), $this->findAccount($id, $request));
 
-        return ApiResponse::data(self::accountDetail($this->findAccount($id)), message: 'Subscriber reactivated.');
+        return ApiResponse::data(self::accountDetail($this->findAccount($id, $request)), message: 'Subscriber reactivated.');
     }
 
     public function impersonate(Request $request, int $id): JsonResponse
     {
-        $result = $this->service->issueImpersonationToken($this->admin($request), $this->findAccount($id));
+        $result = $this->service->issueImpersonationToken($this->admin($request), $this->findAccount($id, $request));
 
         return ApiResponse::data([
             'token' => $result['token'],
@@ -155,9 +151,79 @@ final class AdminController extends Controller
         ];
     }
 
-    private function findAccount(int $id): Account
+    /** Super: assign a subscriber to a group admin (or none). */
+    public function assignAdmin(Request $request, int $id): JsonResponse
     {
-        return Account::query()->with('plan')->withCount(['companies', 'users'])->findOrFail($id);
+        $data = $request->validate(['admin_id' => ['present', 'nullable', 'integer']]);
+        $this->service->assignAdmin($this->admin($request), $this->findAccount($id, $request), $data['admin_id'] !== null ? (int) $data['admin_id'] : null);
+
+        return ApiResponse::data(self::accountDetail($this->findAccount($id, $request)));
+    }
+
+    public function admins(Request $request): JsonResponse
+    {
+        $q = User::query()->where('admin_role', User::ROLE_GROUP)->withCount('managedAccounts')
+            ->when($request->filled('search'), function (Builder $q) use ($request): void {
+                $term = '%'.$request->string('search')->toString().'%';
+                $q->where(fn (Builder $w) => $w->where('name', 'like', $term)->orWhere('email', 'like', $term)->orWhere('mobile', 'like', $term));
+            })
+            ->orderBy('name');
+        $total = (clone $q)->count();
+        $page = $q->paginate(ApiResponse::perPage());
+
+        return response()->json([
+            'data' => collect($page->items())->map(fn (User $u) => self::groupAdmin($u))->all(),
+            'meta' => ['current_page' => $page->currentPage(), 'per_page' => $page->perPage(), 'total' => $page->total(), 'last_page' => $page->lastPage(),
+                'totals' => ['count' => $total, 'accounts' => Account::query()->whereNotNull('admin_id')->count()]],
+        ]);
+    }
+
+    public function storeAdmin(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'email' => ['required', 'email:rfc', 'max:150', 'unique:users,email'],
+            'mobile' => ['nullable', 'regex:/^[6-9]\d{9}$/'],
+            'password' => ['nullable', 'string', PasswordRule::min(8)],
+        ]);
+        $user = $this->service->createGroupAdmin($this->admin($request), $data);
+
+        return ApiResponse::data(self::groupAdmin($user->loadCount('managedAccounts')), status: 201,
+            message: empty($data['password']) ? 'Group admin added. A set-password email was sent.' : 'Group admin added.');
+    }
+
+    public function updateAdmin(Request $request, int $id): JsonResponse
+    {
+        $groupAdmin = User::query()->where('admin_role', User::ROLE_GROUP)->findOrFail($id);
+        $data = $request->validate([
+            'name' => ['sometimes', 'required', 'string', 'max:100'],
+            'mobile' => ['sometimes', 'nullable', 'regex:/^[6-9]\d{9}$/'],
+            'is_active' => ['sometimes', 'boolean'],
+        ]);
+        $user = $this->service->updateGroupAdmin($this->admin($request), $groupAdmin, $data);
+
+        return ApiResponse::data(self::groupAdmin($user->loadCount('managedAccounts')));
+    }
+
+    /** Scoped lookup: a subscriber outside a group admin's list is a 404. */
+    private function findAccount(int $id, Request $request): Account
+    {
+        return Account::query()->managedBy($this->admin($request))->with(['plan', 'admin'])->withCount(['companies', 'users'])->findOrFail($id);
+    }
+
+    /** @return array<string, mixed> */
+    private static function groupAdmin(User $u): array
+    {
+        return [
+            'id' => $u->id,
+            'name' => $u->name,
+            'email' => $u->email,
+            'mobile' => $u->mobile,
+            'is_active' => $u->is_active !== false,
+            'accounts_count' => (int) $u->getAttribute('managed_accounts_count'),
+            'last_login_at' => $u->last_login_at?->toIso8601String(),
+            'created_at' => $u->created_at?->toIso8601String(),
+        ];
     }
 
     private function admin(Request $request): User
@@ -177,6 +243,7 @@ final class AdminController extends Controller
             'email' => $a->email,
             'mobile' => $a->mobile,
             'plan' => $a->plan ? ['id' => $a->plan->id, 'name' => $a->plan->name] : null,
+            'admin' => ($g = $a->getRelationValue('admin')) instanceof User ? ['id' => $g->id, 'name' => $g->name] : null,
             'status' => $a->status,
             'companies_count' => (int) $a->getAttribute('companies_count'),
             'users_count' => (int) $a->getAttribute('users_count'),

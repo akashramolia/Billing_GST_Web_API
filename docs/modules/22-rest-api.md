@@ -45,6 +45,14 @@ Every app request should send `X-App-Platform: android|ios` and `X-App-Version: 
 | GET | `/admin/app-versions` | admin → `[{id, platform, version, update_required, is_latest, store_url, message, created_at}]` |
 | POST | `/admin/app-versions` · PUT/DELETE `/admin/app-versions/{id}` | platform, version, update_required?, store_url? (https), message? |
 
+### Changes 17 Dec (T-059, T-069, T-075, T-076, T-106, T-04A)
+- `GET /companies/{c}/ledgers/{id}/balance?as_of=YYYY-MM-DD` (or `date=`) → `{balance (signed, + = Dr), amount, balance_type: "Dr"|"Cr", dr_cr}`. Ledger/client/supplier list rows also have `balance` + `balance_type` (closing).
+- `DELETE /companies/{c}/{type-path}/{id}` and `DELETE /companies/{c}/vouchers/{id}` → 204. 422 with `FY_LOCKED`, `VOUCHER_HAS_NOTES` or `BILL_HAS_ADJUSTMENTS` when refused.
+- `POST /companies/{c}/invoice-qr` (multipart `qr`), `DELETE` same path, `GET` serves the image. Settings and company objects have `invoice_qr_url`. Sales invoice PDFs print it ("Scan to pay").
+- PDF without `format` uses the invoice's own design if one was picked, else the company `invoice_template`. New vouchers store `template: null` unless a design is sent.
+- `meta.totals` on lists: vouchers `{count, amount, taxable, tax}` (posted only), ledgers/clients/suppliers `{count, debit, credit}` (closing balances), products `{count, stock_value}`, admin accounts `{count, companies, users}`, admin admins `{count, accounts}`.
+- Group admins: user object `admin_role: "super"|"group"|null` (`is_platform_admin` true for both). A group admin's `/admin/accounts*` and `/admin/stats` only cover their own subscribers (others 404). Super only: `/admin/plans*`, `/admin/app-versions*`, `GET/POST /admin/admins`, `PUT /admin/admins/{id}` {name, mobile, is_active}, `PUT /admin/accounts/{id}/admin` {admin_id|null}. Subscriber rows have `admin: {id,name}|null`; super may pass `admin_id` on `POST /admin/accounts`.
+
 ### Admin (platform admins only; 403 `FORBIDDEN` for anyone else and for impersonation tokens) — T-049
 | Method | Path | Notes |
 |---|---|---|

@@ -80,11 +80,19 @@ final class LedgerController extends Controller
             ->when($request->has('active'), fn ($q) => $q->where('is_active', $request->boolean('active')))
             ->orderBy('name');
 
+        $allIds = (clone $q)->reorder()->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $balances = $this->balances->closing(null, $allIds);
         $page = $q->paginate(ApiResponse::perPage());
-        $balances = $this->balances->closing(null, $page->getCollection()->pluck('id')->all());
         $page->getCollection()->each(fn (Ledger $l) => $l->balance = $balances[$l->id] ?? Money::zero());
 
-        return ApiResponse::paginated($page, LedgerResource::class);
+        // Closing balances of the whole filtered list (T-106).
+        $dr = Money::zero();
+        $cr = Money::zero();
+        foreach ($balances as $b) {
+            $b->isNegative() ? $cr = $cr->plus($b->abs()) : $dr = $dr->plus($b);
+        }
+
+        return ApiResponse::paginated($page, LedgerResource::class, ['count' => count($allIds), 'debit' => Money::str($dr), 'credit' => Money::str($cr)]);
     }
 
     public function show(Request $request, Company $company, Ledger $ledger): JsonResponse
@@ -131,10 +139,14 @@ final class LedgerController extends Controller
 
     public function balance(Request $request, Company $company, Ledger $ledger): JsonResponse
     {
-        $date = $request->validate(['date' => ['nullable', 'date']])['date'] ?? null;
+        $v = $request->validate(['date' => ['nullable', 'date'], 'as_of' => ['nullable', 'date']]);
+        $date = $v['as_of'] ?? $v['date'] ?? null;
         $b = $this->balances->balance($ledger, $date);
 
-        return ApiResponse::data(['ledger_id' => $ledger->id, 'date' => $date, 'balance' => (string) $b, 'amount' => (string) $b->abs(), 'dr_cr' => $b->isNegative() ? 'cr' : 'dr']);
+        return ApiResponse::data([
+            'ledger_id' => $ledger->id, 'date' => $date, 'balance' => Money::str($b), 'amount' => Money::str($b->abs()),
+            'dr_cr' => $b->isNegative() ? 'cr' : 'dr', 'balance_type' => $b->isNegative() ? 'Cr' : 'Dr',
+        ]);
     }
 
     public function outstandingBills(Request $request, Company $company, Ledger $ledger, PostingEngine $posting): JsonResponse

@@ -59,7 +59,7 @@ final class AuthController extends Controller
             throw ValidationException::withMessages(['email' => ['These credentials do not match our records.']]);
         }
         $blocked = $user->account === null
-            ? ! $user->is_platform_admin
+            ? ! $user->isAdmin()
             : ($user->account->isSuspended() || $user->account->deletion_requested_at !== null);
         if ($blocked) {
             return response()->json(['message' => 'Account suspended or scheduled for deletion. Contact support.', 'code' => 'ACCOUNT_SUSPENDED'], 403);
@@ -209,6 +209,7 @@ final class AuthController extends Controller
             'email_verified' => $user->email_verified_at !== null,
             'theme' => Themes::keyFor($user),
             'is_platform_admin' => (bool) $user->is_platform_admin,
+            'admin_role' => $user->adminRole(),
             'impersonator' => $impersonator ? ['id' => $impersonator->id, 'name' => $impersonator->name] : null,
             'plan' => ($plan = $user->account?->plan) ? ['code' => $plan->code, 'name' => $plan->name, 'limits' => $plan->limits ?? []] : null,
             'account' => $user->account ? [

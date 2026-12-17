@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\App\Support;
 
+use App\Domain\Accounting\LedgerBalances;
 use App\Domain\Accounting\PostingEngine;
 use App\Domain\Accounting\VoucherInput;
 use App\Domain\Accounting\VoucherService;
@@ -60,6 +61,7 @@ final class VoucherForm
                 DatePicker::make('date')->required()->native(false)->displayFormat('d-m-Y')->default(now()->toDateString())->live(onBlur: true),
                 QuickCreate::party(Select::make('party_ledger_id')->label($type->isSalesSide() ? 'Customer' : 'Supplier'), $partyType)
                     ->options(fn () => self::parties($partyType))->searchable()->live()
+                    ->hint(fn ($state) => self::balanceHint($state))->hintColor('info')
                     ->required($type !== VoucherType::Sales)
                     ->helperText($type === VoucherType::Sales ? 'Leave empty for a cash sale.' : null)
                     ->afterStateUpdated(function (Set $set, $state) {
@@ -76,7 +78,8 @@ final class VoucherForm
                 TextInput::make('credit_days')->numeric()->minValue(0)->visible(! $isNote),
                 Select::make('template')->label('Invoice design')->visible($type === VoucherType::Sales)
                     ->options(InvoiceDesigns::options())
-                    ->default(fn () => app(CurrentCompany::class)->get()?->setting('invoice_template') ?? 'classic'),
+                    ->placeholder(fn () => 'Company default ('.(InvoiceDesigns::options()[app(CurrentCompany::class)->get()?->setting('invoice_template') ?? 'classic'] ?? 'Classic').')')
+                    ->helperText('Leave on company default to follow Settings → Default invoice design.'),
                 Toggle::make('reverse_charge')->inline(false)->visible($type === VoucherType::Purchase),
                 Select::make('original_voucher_id')->label($type === VoucherType::CreditNote ? 'Against invoice' : 'Against purchase bill')
                     ->visible($isNote)->searchable()
@@ -130,7 +133,7 @@ final class VoucherForm
             Section::make()->columnSpanFull()->columns(4)->schema([
                 DatePicker::make('date')->required()->native(false)->displayFormat('d-m-Y')->default(now()->toDateString()),
                 Select::make('cash_bank_ledger_id')->label($type === VoucherType::Receipt ? 'Received in (cash / bank)' : 'Paid from (cash / bank)')
-                    ->options(fn () => self::cashBankLedgers())->required()->searchable()->columnSpan(2),
+                    ->options(fn () => self::cashBankLedgers())->required()->searchable()->live()->hint(fn ($state) => self::balanceHint($state))->hintColor('info')->columnSpan(2),
                 Select::make('payment_mode')->options(collect(PaymentMode::cases())->mapWithKeys(fn ($m) => [$m->value => $m->label()]))->default('cash')->required()->live(),
                 TextInput::make('reference_no')->label('UTR / transaction no.')->maxLength(50),
                 TextInput::make('cheque_no')->visible(fn (Get $get) => $get('payment_mode') === 'cheque')->maxLength(20),
@@ -139,7 +142,7 @@ final class VoucherForm
             Repeater::make('items')->columnSpanFull()->label($type === VoucherType::Receipt ? 'Received from' : 'Paid to')->required()->minItems(1)->defaultItems(1)
                 ->reorderable(false)->columns(6)->live(debounce: 500)
                 ->schema([
-                    QuickCreate::ledger(Select::make('ledger_id')->label('Party / ledger'))->options(fn () => self::allLedgersExceptCashBank())->searchable()->required()->live()->columnSpan(4),
+                    QuickCreate::ledger(Select::make('ledger_id')->label('Party / ledger'))->options(fn () => self::allLedgersExceptCashBank())->searchable()->required()->live()->hint(fn ($state) => self::balanceHint($state))->hintColor('info')->columnSpan(4),
                     TextInput::make('amount')->numeric()->minValue(0.01)->required()->columnSpan(2),
                     Repeater::make('allocations')->label('Bill-wise adjustment')->columnSpanFull()->columns(6)->defaultItems(0)
                         ->addActionLabel('Adjust against a bill')
@@ -173,7 +176,7 @@ final class VoucherForm
             Repeater::make('items')->columnSpanFull()->label('Lines')->required()->minItems(2)->defaultItems(2)->reorderable(false)->columns(12)->live(debounce: 500)
                 ->schema([
                     Select::make('dr_cr')->label('Dr / Cr')->options(['dr' => 'Dr', 'cr' => 'Cr'])->required()->default('dr')->columnSpan(2),
-                    QuickCreate::ledger(Select::make('ledger_id')->label('Ledger'))->options(fn () => Ledger::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id'))->searchable()->required()->columnSpan(5),
+                    QuickCreate::ledger(Select::make('ledger_id')->label('Ledger'))->options(fn () => Ledger::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id'))->searchable()->required()->live()->hint(fn ($state) => self::balanceHint($state))->hintColor('info')->columnSpan(5),
                     TextInput::make('amount')->numeric()->minValue(0.01)->required()->columnSpan(2),
                     TextInput::make('narration')->label('Line note')->maxLength(255)->columnSpan(3),
                 ]),
@@ -290,6 +293,21 @@ final class VoucherForm
         $html .= '<tr style="font-weight:700;font-size:16px"><td>Grand total</td><td style="text-align:right">₹ '.Money::format($t['grand_total']).'</td></tr></table>';
 
         return new HtmlString($html);
+    }
+
+    /** "Balance: ₹ 1,234.00 Dr" for the picked ledger (T-059). */
+    public static function balanceHint(mixed $ledgerId): ?string
+    {
+        if (blank($ledgerId) || ! is_numeric($ledgerId)) {
+            return null;
+        }
+        $ledger = Ledger::query()->find((int) $ledgerId);
+        if ($ledger === null) {
+            return null;
+        }
+        $b = app(LedgerBalances::class)->balance($ledger);
+
+        return 'Balance: ₹ '.Money::format($b->abs()).' '.($b->isNegative() ? 'Cr' : 'Dr');
     }
 
     /** @return array<int, string> */

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\Resources\AppVersions;
 
+use App\Filament\Support\Totals;
 use App\Models\AppVersion;
+use App\Models\User;
 use BackedEnum;
 use Filament\Actions\BulkAction;
 use Filament\Actions\DeleteAction;
@@ -56,7 +58,7 @@ class AppVersionResource extends Resource
         return $table->defaultSort('created_at', 'desc')
             ->columns([
                 TextColumn::make('platform')->formatStateUsing(fn (string $state) => AppVersion::PLATFORMS[$state] ?? $state)->badge(),
-                TextColumn::make('version')->searchable()->weight('bold'),
+                TextColumn::make('version')->searchable()->weight('bold')->summarize(Totals::count('Versions')),
                 ToggleColumn::make('update_required')->label('Update required'),
                 TextColumn::make('message')->limit(50)->placeholder('Default message')->toggleable(),
                 TextColumn::make('created_at')->label('Added')->date('d-m-Y')->sortable(),
@@ -70,6 +72,14 @@ class AppVersionResource extends Resource
                 BulkAction::make('allow')->label('Allow (no update needed)')->icon('heroicon-o-check')
                     ->action(fn (Collection $records) => AppVersion::query()->whereKey($records->modelKeys())->update(['update_required' => false])),
             ]);
+    }
+
+    /** Platform (super) admin only; group admins don't see it (T-04A). */
+    public static function canViewAny(): bool
+    {
+        $u = auth()->user();
+
+        return $u instanceof User && $u->isSuperAdmin();
     }
 
     public static function getPages(): array

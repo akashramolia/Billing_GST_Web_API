@@ -98,9 +98,24 @@ final class CompanyActions
         return $this->storeImage($company, $contents, $field);
     }
 
+    /** Remove an uploaded company image (T-075: invoice QR). */
+    public function removeImage(Company $company, string $field): Company
+    {
+        if (! in_array($field, ['logo_path', 'signature_path', 'invoice_qr_path'], true)) {
+            throw new \InvalidArgumentException('Unknown image field.');
+        }
+        if ($company->{$field}) {
+            Storage::disk('local')->delete($company->{$field});
+        }
+        $company->{$field} = null;
+        $company->save();
+
+        return $company;
+    }
+
     private function storeImage(Company $company, string $contents, string $field): Company
     {
-        if (! in_array($field, ['logo_path', 'signature_path'], true)) {
+        if (! in_array($field, ['logo_path', 'signature_path', 'invoice_qr_path'], true)) {
             throw new \InvalidArgumentException('Unknown image field.');
         }
         // Re-encode through GD to strip any payload (SECURITY §4).
@@ -114,7 +129,7 @@ final class CompanyActions
         $png = (string) ob_get_clean();
         imagedestroy($image);
 
-        $path = 'companies/'.$company->id.'/'.($field === 'signature_path' ? 'signature' : 'logo').'-'.bin2hex(random_bytes(6)).'.png';
+        $path = 'companies/'.$company->id.'/'.(['signature_path' => 'signature', 'invoice_qr_path' => 'qr'][$field] ?? 'logo').'-'.bin2hex(random_bytes(6)).'.png';
         Storage::disk('local')->put($path, $png);
         if ($company->{$field}) {
             Storage::disk('local')->delete($company->{$field});

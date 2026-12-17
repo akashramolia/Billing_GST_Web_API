@@ -7,13 +7,16 @@ namespace App\Filament\Admin\Resources\Accounts;
 use App\Domain\Exceptions\DomainException;
 use App\Domain\Saas\SubscriberAdmin;
 use App\Filament\Support\Records;
+use App\Filament\Support\Totals;
 use App\Http\Controllers\Web\ImpersonationController;
 use App\Models\Account;
+use App\Models\Company;
 use App\Models\User;
 use App\Models\Voucher;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
@@ -43,7 +46,23 @@ class AccountResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->with('plan')->withCount(['companies', 'users']);
+        // Group admins see only their own subscribers (T-04A); other ids 404.
+        $q = parent::getEloquentQuery()->with(['plan', 'admin'])->withCount(['companies', 'users']);
+        $me = self::me();
+        if ($me === null || ! $me->isAdmin()) {
+            $q->whereRaw('1 = 0');
+        } elseif ($me->isGroupAdmin()) {
+            $q->where('admin_id', $me->id);
+        }
+
+        return $q;
+    }
+
+    public static function me(): ?User
+    {
+        $u = auth()->user();
+
+        return $u instanceof User ? $u : null;
     }
 
     public static function infolist(Schema $schema): Schema
@@ -78,16 +97,21 @@ class AccountResource extends Resource
         return $table->defaultSort('created_at', 'desc')
             ->columns([
                 TextColumn::make('name')->searchable()->sortable(),
-                TextColumn::make('email')->searchable(),
+                TextColumn::make('email')->searchable()->summarize(Totals::count('Subscribers')),
                 TextColumn::make('mobile')->searchable()->toggleable(),
                 TextColumn::make('plan.name')->label('Plan'),
-                TextColumn::make('companies_count')->label('Companies')->sortable(),
-                TextColumn::make('users_count')->label('Users'),
+                TextColumn::make('admin.name')->label('Group admin')->placeholder('—')->visible(fn () => (bool) self::me()?->isSuperAdmin())->toggleable(),
+                TextColumn::make('companies_count')->label('Companies')->sortable()
+                    ->summarize(Totals::using(fn ($query) => (string) Company::query()->whereIn('account_id', $query->pluck('id'))->count(), 'Total')),
+                TextColumn::make('users_count')->label('Users')
+                    ->summarize(Totals::using(fn ($query) => (string) User::query()->whereIn('account_id', $query->pluck('id'))->count(), 'Total')),
                 TextColumn::make('status')->badge()->color(fn ($state) => $state === Account::STATUS_SUSPENDED ? 'danger' : 'success'),
                 TextColumn::make('deletion_requested_at')->label('Deletion')->date('d-m-Y')->placeholder('—')->toggleable(),
                 TextColumn::make('created_at')->label('Signed up')->date('d-m-Y')->sortable(),
             ])
             ->filters([
+                SelectFilter::make('admin_id')->label('Group admin')->visible(fn () => (bool) self::me()?->isSuperAdmin())
+                    ->options(fn () => User::query()->where('admin_role', User::ROLE_GROUP)->orderBy('name')->pluck('name', 'id')->all()),
                 SelectFilter::make('status')->options([Account::STATUS_ACTIVE => 'Active', Account::STATUS_SUSPENDED => 'Suspended']),
                 TernaryFilter::make('deletion_requested_at')->label('Deletion requested')->nullable(),
             ])
@@ -116,6 +140,12 @@ class AccountResource extends Resource
 
                     return redirect()->to(url('app'));
                 }),
+            Action::make('assignAdmin')->label('Assign group admin')->icon('heroicon-o-user-group')
+                ->visible(fn () => (bool) self::me()?->isSuperAdmin())
+                ->fillForm(fn (Account $record) => ['admin_id' => $record->admin_id])
+                ->schema([Select::make('admin_id')->label('Group admin')->placeholder('None (platform admin only)')
+                    ->options(fn () => User::query()->where('admin_role', User::ROLE_GROUP)->orderBy('name')->pluck('name', 'id')->all())])
+                ->action(fn (Account $record, array $data) => app(SubscriberAdmin::class)->assignAdmin(Records::as(auth()->user(), User::class), $record, isset($data['admin_id']) ? (int) $data['admin_id'] : null)),
             Action::make('suspend')->color('danger')->icon('heroicon-o-no-symbol')->requiresConfirmation()
                 ->modalDescription('Users of this subscriber are signed out and cannot use the web panel or the app until reactivated.')
                 ->schema([Textarea::make('reason')->maxLength(500)])

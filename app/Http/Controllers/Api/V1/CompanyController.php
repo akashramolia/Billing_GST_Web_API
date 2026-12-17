@@ -90,7 +90,38 @@ final class CompanyController extends Controller
 
     public function settings(Company $company): JsonResponse
     {
-        return ApiResponse::data(array_merge(config('billing.default_settings'), $company->settings ?? [], ['gst_registration_type' => $company->gst_registration_type]));
+        return ApiResponse::data(array_merge(config('billing.default_settings'), $company->settings ?? [], [
+            'gst_registration_type' => $company->gst_registration_type,
+            'invoice_qr_url' => self::qrUrl($company),
+        ]));
+    }
+
+    /** Payment QR image for invoices (T-075). Multipart field `qr`. */
+    public function storeQr(Request $request, Company $company): JsonResponse
+    {
+        $request->validate(['qr' => ['required', 'file', 'mimes:png,jpg,jpeg,webp', 'max:'.config('billing.logo_max_kb')]]);
+        $company = $this->actions->storeLogo($company, $request->file('qr'), 'invoice_qr_path');
+
+        return ApiResponse::data(['invoice_qr_url' => self::qrUrl($company)], message: 'QR code saved.');
+    }
+
+    public function destroyQr(Company $company): JsonResponse
+    {
+        $this->actions->removeImage($company, 'invoice_qr_path');
+
+        return ApiResponse::data(['invoice_qr_url' => null], message: 'QR code removed.');
+    }
+
+    public function showQr(Company $company): Response
+    {
+        abort_if(empty($company->invoice_qr_path) || ! Storage::disk('local')->exists($company->invoice_qr_path), 404);
+
+        return Storage::disk('local')->response($company->invoice_qr_path, null, ['Cache-Control' => 'private, max-age=86400']);
+    }
+
+    public static function qrUrl(Company $company): ?string
+    {
+        return $company->invoice_qr_path ? route('api.company.qr', ['company' => $company->id, 'v' => md5((string) $company->invoice_qr_path)]) : null;
     }
 
     public function updateSettings(Request $request, Company $company): JsonResponse

@@ -28,6 +28,7 @@
     </tr>
     <tr>
         <td>
+            @if(!empty($qr) && $v->voucher_type->value === 'sales')<div style="float:right; text-align:center; font-size:7px; margin-left:4px"><img src="{{ $qr }}" style="width:68px; height:68px"><br>Scan to pay</div>@endif
             @if($company->setting('bank_details'))<b>Bank Details:</b> {!! nl2br(e($company->setting('bank_details'))) !!}<br>@endif
             @if($company->setting('upi_id'))<b>UPI:</b> {{ $company->setting('upi_id') }}<br>@endif
             @if($v->voucher_type->value === 'sales' && $company->setting('invoice_terms'))<b>Terms &amp; Conditions:</b><br>{!! nl2br(e($company->setting('invoice_terms'))) !!}@endif

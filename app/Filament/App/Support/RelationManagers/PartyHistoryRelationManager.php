@@ -6,6 +6,7 @@ namespace App\Filament\App\Support\RelationManagers;
 
 use App\Enums\VoucherType;
 use App\Filament\App\Support\VoucherLinks;
+use App\Filament\Support\Totals;
 use App\Models\Voucher;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\TextColumn;
@@ -31,8 +32,8 @@ class PartyHistoryRelationManager extends RelationManager
             ->columns([
                 TextColumn::make('date')->date('d-m-Y')->sortable(),
                 TextColumn::make('voucher_type')->label('Type')->formatStateUsing(fn (VoucherType $state) => $state->label()),
-                TextColumn::make('voucher_number')->label('Number')->searchable(),
-                TextColumn::make('grand_total')->label('Amount')->money('INR')->alignEnd(),
+                TextColumn::make('voucher_number')->label('Number')->searchable()->summarize(Totals::count('Vouchers')),
+                TextColumn::make('grand_total')->label('Amount')->money('INR')->alignEnd()->summarize(Totals::money('Total (posted)')->query(fn ($query) => $query->where('status', 'posted'))),
                 TextColumn::make('status')->badge()->color(fn (Voucher $record) => $record->isCancelled() ? 'danger' : 'success')
                     ->state(fn (Voucher $record) => $record->isCancelled() ? 'Cancelled' : 'Posted'),
             ])

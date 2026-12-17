@@ -12,6 +12,7 @@ use App\Enums\DrCr;
 use App\Enums\PaymentMode;
 use App\Enums\VoucherStatus;
 use App\Enums\VoucherType;
+use App\Models\BillReference;
 use App\Models\Company;
 use App\Models\FinancialYear;
 use App\Models\Ledger;
@@ -142,6 +143,33 @@ final class VoucherService
         });
     }
 
+    /**
+     * Delete a voucher Tally-style (T-069, Akash 17 Dec): postings, stock and bills are removed and the
+     * voucher row is deleted. Its number is never reused (series counter only moves forward) and a full
+     * snapshot stays in the audit log.
+     */
+    public function delete(Voucher $voucher, ?User $user): void
+    {
+        $fy = $voucher->financialYear()->firstOrFail();
+        if ($fy->is_locked) {
+            throw DomainException::fyLocked($fy->label);
+        }
+        $notes = Voucher::query()->where('original_voucher_id', $voucher->id)->pluck('voucher_number');
+        if ($notes->isNotEmpty()) {
+            throw new DomainException('Credit/debit notes are linked to this voucher ('.$notes->implode(', ').'). Delete those first.', 'VOUCHER_HAS_NOTES');
+        }
+
+        DB::transaction(function () use ($voucher, $user): void {
+            $before = Audit::snapshot($voucher);
+            if (! $voucher->isCancelled()) {
+                $this->posting->unpost($voucher);
+            }
+            BillReference::query()->where('voucher_id', $voucher->id)->delete();
+            Audit::log($voucher, 'deleted', $before, $user);
+            $voucher->delete();
+        });
+    }
+
     /** Prefilled, unsaved payload copied from a voucher (module 10). @return array<string, mixed> */
     public function duplicatePayload(Voucher $voucher): array
     {
@@ -237,7 +265,8 @@ final class VoucherService
         $voucher->billing_address = $in->billingAddress ?? $party?->address;
         $voucher->billing_gstin = $party?->gstin;
         $voucher->billing_mobile = $in->billingMobile ?? $party?->mobile;
-        $voucher->template = $in->template ?? ($type->hasItems() ? $company->setting('invoice_template') : null);
+        // Null = use the company's default design at print time (T-076); a value is an explicit per-invoice choice.
+        $voucher->template = $type->hasItems() ? $in->template : null;
         $voucher->taxable_total = (string) $totals['taxable'];
         $voucher->cgst_total = (string) $totals['cgst'];
         $voucher->sgst_total = (string) $totals['sgst'];

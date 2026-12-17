@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -16,7 +17,7 @@ class Account extends Model
 
     public const STATUS_SUSPENDED = 'suspended';
 
-    protected $fillable = ['name', 'email', 'mobile', 'status', 'plan_id', 'deletion_requested_at'];
+    protected $fillable = ['name', 'email', 'mobile', 'status', 'plan_id', 'admin_id', 'deletion_requested_at'];
 
     protected function casts(): array
     {
@@ -45,6 +46,31 @@ class Account extends Model
     public function subscription(): HasOne
     {
         return $this->hasOne(Subscription::class)->latestOfMany();
+    }
+
+    /** Group admin that manages this subscriber (T-04A). @return BelongsTo<User, $this> */
+    public function admin(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'admin_id');
+    }
+
+    /**
+     * Subscribers the admin may see and manage: all for a super admin, own for a group admin, none otherwise.
+     *
+     * @param  Builder<Account>  $query
+     */
+    public function scopeManagedBy(Builder $query, ?User $admin): void
+    {
+        if ($admin === null || ! $admin->isAdmin()) {
+            $query->whereRaw('1 = 0');
+        } elseif ($admin->isGroupAdmin()) {
+            $query->where('admin_id', $admin->id);
+        }
+    }
+
+    public function isManagedBy(?User $admin): bool
+    {
+        return $admin !== null && ($admin->isSuperAdmin() || ($admin->isGroupAdmin() && $this->admin_id === $admin->id));
     }
 
     public function isSuspended(): bool

@@ -8,6 +8,7 @@ use App\Actions\Masters\VoucherSeriesActions;
 use App\Domain\Exceptions\DomainException;
 use App\Enums\VoucherType;
 use App\Filament\App\Support\WorkingYear;
+use App\Filament\Support\Totals;
 use App\Models\FinancialYear;
 use App\Models\VoucherSeries;
 use BackedEnum;
@@ -79,7 +80,7 @@ class VoucherSeriesResource extends Resource
             ->description('Numbers are unique per company, financial year and series, and are given when a voucher is saved. A new financial year starts again from 1.')
             ->columns([
                 TextColumn::make('voucher_type')->label('Voucher type')->formatStateUsing(fn (VoucherType $state) => $state->label())->sortable(),
-                TextColumn::make('name')->label('Series')->searchable(),
+                TextColumn::make('name')->label('Series')->searchable()->summarize(Totals::count()),
                 TextColumn::make('financialYear.label')->label('Year'),
                 TextColumn::make('preview')->label('Next number')->state(fn (VoucherSeries $record) => $record->preview())->fontFamily('mono'),
                 TextColumn::make('vouchers_count')->counts('vouchers')->label('Used'),

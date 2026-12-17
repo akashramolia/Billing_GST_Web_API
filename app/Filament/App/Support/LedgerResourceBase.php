@@ -6,6 +6,7 @@ namespace App\Filament\App\Support;
 
 use App\Domain\Accounting\LedgerBalances;
 use App\Enums\PartyType;
+use App\Filament\Support\Totals;
 use App\Models\Ledger;
 use App\Support\Money;
 use Filament\Actions\EditAction;
@@ -52,13 +53,13 @@ abstract class LedgerResourceBase extends Resource
                 TextColumn::make('group.name')->label('Group')->visible(! $party)->sortable(),
                 TextColumn::make('gstin')->label('GSTIN')->searchable()->visible($party),
                 TextColumn::make('mobile')->searchable()->visible($party),
-                TextColumn::make('city')->searchable()->toggleable(),
+                TextColumn::make('city')->searchable()->toggleable()->summarize(Totals::count('Ledgers')),
                 TextColumn::make('balance')->label('Balance')->alignEnd()
                     ->state(function (Ledger $record): string {
                         $b = app(LedgerBalances::class)->balance($record);
 
                         return Money::format($b->abs()).' '.($b->isNegative() ? 'Cr' : 'Dr');
-                    }),
+                    })->summarize(Totals::ledgerBalances()),
                 IconColumn::make('is_active')->label('Active')->boolean()->toggleable(),
             ])
             ->filters([

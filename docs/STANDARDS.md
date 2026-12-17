@@ -65,6 +65,7 @@ $taxable = BigDecimal::of($qty)->multipliedBy($rate)->toScale(2, RoundingMode::H
 - Pagination: `?page`, `?per_page` (max 100), `?search`, `?sort=-date`.
 - Writes that create vouchers accept `client_uuid` for idempotency.
 - Document every endpoint in `docs/modules/22-rest-api.md` in the same PR.
+- **Totals rule (Akash 17 Dec, T-106):** every list endpoint returns `meta.totals` computed over the whole filtered result (not only the page): money/qty sums as strings plus `count`.
 
 ## 7. UI (Filament panels)
 
@@ -72,6 +73,7 @@ $taxable = BigDecimal::of($qty)->multipliedBy($rate)->toScale(2, RoundingMode::H
 - Show live totals (taxable, CGST/SGST/IGST, round off, grand total) while typing; the server recalculates on save and is authoritative.
 - Dates shown `DD-MM-YYYY`; amounts right-aligned with Indian grouping.
 - Every list: search, filters (date range, FY), export PDF/XLSX where the module doc requires.
+- **Totals rule (Akash 17 Dec, T-106): every grid and list shows a totals row.** Money/qty columns are summed over the whole filtered result (vouchers: posted only), and every table shows a record count. Use `App\Filament\Support\Totals` (`money`, `moneyOf`, `count`, `ledgerBalances`, `stockValue`). Don't put a summarizer on the first column (Filament uses that cell for the "Summary" label). The app follows the same rule using `meta.totals`.
 - Destructive actions (cancel voucher, delete master) require a confirm modal with the reason.
 - Mobile-responsive (subscribers may use the web panel on phones).
 

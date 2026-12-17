@@ -9,6 +9,7 @@ use App\Domain\Exceptions\DomainException;
 use App\Enums\VoucherStatus;
 use App\Enums\VoucherType;
 use App\Filament\Support\Records;
+use App\Filament\Support\Totals;
 use App\Models\SharedLink;
 use App\Models\Voucher;
 use App\Pdf\InvoiceDesigns;
@@ -21,6 +22,7 @@ use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
+use Filament\Resources\Pages\EditRecord;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
@@ -57,14 +59,17 @@ abstract class VoucherResourceBase extends Resource
             ->defaultSort('date', 'desc')
             ->columns([
                 TextColumn::make('date')->date('d-m-Y')->sortable(),
-                TextColumn::make('voucher_number')->label('No.')->searchable()->sortable(),
+                TextColumn::make('voucher_number')->label('No.')->searchable()->sortable()->summarize(Totals::count('Vouchers')),
                 TextColumn::make('party_display')->label($type->hasItems() ? ($type->isSalesSide() ? 'Customer' : 'Supplier') : 'Account')
                     ->state(fn (Voucher $r) => $r->party->name ?? $r->billing_name ?? $r->cashBankLedger->name ?? '—'),
                 TextColumn::make('reference_no')->label('Ref.')->toggleable(isToggledHiddenByDefault: $type !== VoucherType::Purchase),
-                TextColumn::make('taxable_total')->label('Taxable')->alignEnd()->visible($type->hasItems())->formatStateUsing(fn ($state) => Money::format($state)),
+                TextColumn::make('taxable_total')->label('Taxable')->alignEnd()->visible($type->hasItems())->formatStateUsing(fn ($state) => Money::format($state))
+                    ->summarize(Totals::money('Total (posted)')->query(fn ($query) => $query->where('status', 'posted'))),
                 TextColumn::make('gst')->label('GST')->alignEnd()->visible($type->hasItems())
-                    ->state(fn (Voucher $r) => Money::format(Money::sum([$r->cgst_total, $r->sgst_total, $r->igst_total]))),
-                TextColumn::make('grand_total')->label('Amount')->alignEnd()->weight('bold')->formatStateUsing(fn ($state) => Money::format($state)),
+                    ->state(fn (Voucher $r) => Money::format(Money::sum([$r->cgst_total, $r->sgst_total, $r->igst_total])))
+                    ->summarize(Totals::moneyOf(['cgst_total', 'sgst_total', 'igst_total'], 'Total (posted)')->query(fn ($query) => $query->where('status', 'posted'))),
+                TextColumn::make('grand_total')->label('Amount')->alignEnd()->weight('bold')->formatStateUsing(fn ($state) => Money::format($state))
+                    ->summarize(Totals::money('Total (posted)')->query(fn ($query) => $query->where('status', 'posted'))),
                 TextColumn::make('status')->badge()->formatStateUsing(fn ($state) => ucfirst($state->value))
                     ->color(fn ($state) => $state === VoucherStatus::Cancelled ? 'danger' : 'success'),
             ])
@@ -120,6 +125,20 @@ abstract class VoucherResourceBase extends Resource
                 ->modalSubmitAction(false)->modalCancelActionLabel('Close'),
             Action::make('duplicate')->label('Duplicate')->icon('heroicon-o-document-duplicate')
                 ->url(fn (Voucher $record) => static::getUrl('create', ['from' => $record->id])),
+            Action::make('delete')->label('Delete voucher')->icon('heroicon-o-trash')->color('danger')
+                ->requiresConfirmation()->modalHeading(fn (Voucher $record) => 'Delete '.$record->voucher_number.'?')
+                ->modalDescription('The voucher and its accounting and stock entries are removed from books and reports. Its number is not reused. A copy stays in the audit log. This cannot be undone.')
+                ->action(function (Voucher $record, $livewire): void {
+                    try {
+                        app(VoucherService::class)->delete($record, auth()->user());
+                        Notification::make()->success()->title('Voucher '.$record->voucher_number.' deleted')->send();
+                        if ($livewire instanceof EditRecord) {
+                            $livewire->redirect(static::getUrl('index'));
+                        }
+                    } catch (DomainException $e) {
+                        Notification::make()->danger()->title($e->getMessage())->persistent()->send();
+                    }
+                }),
             Action::make('cancel')->label('Cancel voucher')->icon('heroicon-o-x-circle')->color('danger')
                 ->visible(fn (Voucher $record) => ! $record->isCancelled())
                 ->requiresConfirmation()->modalDescription('The voucher keeps its number but its accounting and stock effect is removed. This cannot be undone.')
