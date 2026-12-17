@@ -20,7 +20,7 @@ final class PanelReportExportController extends Controller
         $company = Filament::getTenant();
         abort_unless($company instanceof Company, 404);
         $filters = $request->validate([
-            'from' => ['nullable', 'date'], 'to' => ['nullable', 'date'], 'group_by' => ['nullable', 'in:none,day,month,year,party'],
+            'from' => ['nullable', 'date'], 'to' => ['nullable', 'date'], 'group_by' => ['nullable', 'in:none,date,day,month,year,party'],
             'party_id' => ['nullable', 'integer'], 'product_id' => ['nullable', 'integer'], 'category_id' => ['nullable', 'integer'],
             'ledger_id' => ['nullable', 'integer'], 'group_id' => ['nullable', 'integer'], 'financial_year_id' => ['nullable', 'integer'],
             'inline' => ['nullable', 'boolean'],

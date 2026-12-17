@@ -79,6 +79,14 @@ it('allocates a receipt against a bill and keeps the trial balance equal', funct
         'items' => [['ledger_id' => $this->client->id, 'amount' => '500', 'allocations' => [['type' => 'against', 'bill_reference_id' => $bill['id'], 'amount' => '500']]]],
     ])->assertCreated()->assertJsonPath('data.voucher_number', 'RCT/26-27/0001');
 
+    // The receipt view gets names, not just ids (party line, account, bill number, postings).
+    $rct = $this->getJson($this->base.'/receipts')->json('data.0.id');
+    $show = $this->getJson($this->base.'/receipts/'.$rct)->assertOk();
+    expect($show->json('data.items.0.ledger_name'))->toBe($this->client->name)
+        ->and($show->json('data.cash_bank_ledger.name'))->not->toBeEmpty()
+        ->and($show->json('data.items.0.allocations.0.bill_no'))->toBe($inv->json('data.voucher_number'))
+        ->and(array_column($show->json('data.entries'), 'ledger_name'))->toContain($this->client->name);
+
     $this->getJson($this->base.'/clients/'.$this->client->id.'/outstanding')->assertJsonPath('meta.total_pending', '680.00');
 
     $tb = $this->getJson($this->base.'/reports/trial-balance?fy=2026-27')->assertOk()->json('meta.totals');

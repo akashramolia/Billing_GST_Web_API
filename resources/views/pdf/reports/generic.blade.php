@@ -13,11 +13,6 @@
         default => is_array($v) ? (string) ($v['name'] ?? '') : (string) $v,
     };
 })
-@php($tileValue = fn ($s) => match ($s['type']) {
-    'money' => '₹ '.\App\Support\Money::format($s['value']),
-    'qty' => rtrim(rtrim(\App\Support\Money::format($s['value'], 3), '0'), '.'),
-    default => $s['value'],
-})
 @php($summary = $meta['summary'] ?? [])
 @php($cols = $meta['columns'])
 @php($from = ! empty($meta['filters']['from']) ? \Carbon\Carbon::parse($meta['filters']['from'])->format('d-m-Y') : null)
@@ -34,14 +29,6 @@
     .rt { text-align: right; }
     .rn { font-size: 13px; font-weight: bold; color: #1B27C1; text-transform: uppercase; }
     .pd { font-size: 8.5px; color: #334155; margin-top: 2px; }
-    .kp { width: 100%; border-collapse: separate; border-spacing: 5px 0; margin: 10px -5px 10px; }
-    .kp td { border: 0.75px solid #dfe3ee; padding: 6px 9px; background: #F8F9FD; vertical-align: top; }
-    .kp .l { font-size: 7px; color: #64748b; text-transform: uppercase; letter-spacing: .3px; }
-    .kp .v { font-size: 12px; font-weight: bold; color: #0B1460; margin-top: 2px; }
-    .kp .s { font-size: 7px; color: #64748b; margin-top: 1px; }
-    .kp td.hl { background: #1B27C1; border-color: #1B27C1; }
-    .kp td.hl .l, .kp td.hl .s { color: #c7ccff; }
-    .kp td.hl .v { color: #ffffff; }
     table.d { width: 100%; border-collapse: collapse; }
     table.d thead { display: table-header-group; }
     table.d th { background: #0B1460; color: #ffffff; font-size: 7.3px; font-weight: bold; text-transform: uppercase; padding: 5px 5px; text-align: left; }
@@ -60,6 +47,9 @@
     .sig { text-align: right; color: #334155; font-size: 8px; }
     .extra { margin-top: 8px; font-size: 8px; }
     .extra span { color: #64748b; }
+    .fl { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    .fl td { background: #F5F6FB; border-left: 2.5px solid #1B27C1; padding: 5px 9px; font-size: 9px; color: #0B1460; }
+    .fl span { color: #64748b; }
 </style>
 </head>
 <body>
@@ -83,19 +73,14 @@
         </td>
     </tr></table>
 
-    @if ($summary !== [])
-        <table class="kp"><tr>
-            @foreach ($summary as $i => $s)
-                <td class="{{ $i === 0 ? 'hl' : '' }}" style="width: {{ floor(100 / count($summary)) }}%">
-                    <div class="l">{{ $s['label'] }}</div>
-                    <div class="v">{{ $tileValue($s) }}</div>
-                    @if (! empty($s['sub']))<div class="s">{{ $s['sub'] }}</div>@endif
-                </td>
+    @if (! empty($meta['filter_labels']))
+        <table class="fl"><tr><td>
+            @foreach ($meta['filter_labels'] as $fl)
+                <span>{{ $fl['label'] }}:</span> <b>{{ $fl['value'] }}</b>@if (! $loop->last) &nbsp;·&nbsp; @endif
             @endforeach
-        </tr></table>
-    @else
-        <div style="height:10px"></div>
+        </td></tr></table>
     @endif
+    <div style="height:10px"></div>
 
     <table class="d">
         <thead><tr>

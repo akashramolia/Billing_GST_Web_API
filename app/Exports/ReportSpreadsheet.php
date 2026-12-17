@@ -6,7 +6,6 @@ namespace App\Exports;
 
 use App\Domain\Reports\ReportSummary;
 use App\Models\Company;
-use App\Support\Money;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
@@ -71,13 +70,13 @@ final class ReportSpreadsheet
         $ws->getStyle('A3')->getFont()->setBold(true)->setSize(12)->getColor()->setRGB(self::BLUE);
         $ws->getStyle("A3:{$last}3")->getBorders()->getBottom()->setBorderStyle(Border::BORDER_MEDIUM)->getColor()->setRGB(self::BLUE);
 
-        // Summary line (same headline figures as the screen).
+        // Filter line: whose report this is (party / ledger / product …), when filtered.
         $r = 4;
-        if (! empty($meta['summary'])) {
-            $parts = array_map(fn ($s) => $s['label'].': '.($s['type'] === 'money' ? '₹ '.Money::format($s['value']) : $s['value']), $meta['summary']);
+        if (! empty($meta['filter_labels'])) {
+            $parts = array_map(fn ($fl) => $fl['label'].': '.$fl['value'], $meta['filter_labels']);
             $ws->mergeCells("A4:{$last}4");
             $ws->setCellValueExplicit('A4', self::safe(implode('   |   ', $parts)), DataType::TYPE_STRING);
-            $ws->getStyle('A4')->getFont()->setSize(9)->setBold(true)->getColor()->setRGB('334155');
+            $ws->getStyle('A4')->getFont()->setSize(10)->setBold(true)->getColor()->setRGB(self::NAVY);
             $r = 5;
         }
 

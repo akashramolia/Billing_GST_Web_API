@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace App\Domain\Reports;
 
+use App\Models\AccountGroup;
 use App\Models\FinancialYear;
+use App\Models\Ledger;
+use App\Models\Product;
+use App\Models\ProductCategory;
 use App\Support\Money;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
@@ -40,7 +44,38 @@ abstract class Report
             'summary' => ReportSummary::build($columns, $totals),
             'row_count' => count($rows),
             'filters' => $f,
+            'filter_labels' => self::filterLabels($f),
         ]];
+    }
+
+    /**
+     * Names of the party / ledger / product / category / group the report is filtered by, so
+     * the screen, PDF, print and Excel can say whose report it is. Lookups are company-scoped.
+     *
+     * @param  array<string, mixed>  $f
+     * @return list<array{label: string, value: string}>
+     */
+    public static function filterLabels(array $f): array
+    {
+        $map = [
+            'party_id' => ['Party', Ledger::class],
+            'ledger_id' => ['Ledger', Ledger::class],
+            'product_id' => ['Product', Product::class],
+            'category_id' => ['Category', ProductCategory::class],
+            'group_id' => ['Group', AccountGroup::class],
+        ];
+        $out = [];
+        foreach ($map as $key => [$label, $model]) {
+            if (empty($f[$key])) {
+                continue;
+            }
+            $name = $model::query()->whereKey((int) $f[$key])->value('name');
+            if (is_string($name) && $name !== '') {
+                $out[] = ['label' => $label, 'value' => $name];
+            }
+        }
+
+        return $out;
     }
 
     /**
@@ -65,6 +100,10 @@ abstract class Report
         $filters['from'] = ! empty($filters['from']) ? CarbonImmutable::parse($filters['from'])->toDateString() : $fy?->start_date->toDateString();
         $filters['to'] = ! empty($filters['to']) ? CarbonImmutable::parse($filters['to'])->toDateString() : $fy?->end_date->toDateString();
         $filters['fy'] = $fy?->label;
+        // "date" (Date-wise) is the app's name for the plain voucher-wise list.
+        if (($filters['group_by'] ?? null) === 'date' || ($filters['group_by'] ?? null) === '') {
+            $filters['group_by'] = 'none';
+        }
 
         return $filters;
     }

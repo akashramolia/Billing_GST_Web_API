@@ -26,7 +26,7 @@ final class ReportController extends Controller
         $filters = $request->validate([
             'from' => ['nullable', 'date'], 'to' => ['nullable', 'date'], 'as_of' => ['nullable', 'date'],
             'fy' => ['nullable', 'string', 'max:9'], 'financial_year_id' => ['nullable', 'integer'],
-            'group_by' => ['nullable', 'in:none,day,month,year,party'], 'view' => ['nullable', 'in:ledger,group'],
+            'group_by' => ['nullable', 'in:none,date,day,month,year,party'], 'view' => ['nullable', 'in:ledger,group'],
             'party_id' => ['nullable', 'integer'], 'product_id' => ['nullable', 'integer'], 'category_id' => ['nullable', 'integer'],
             'ledger_id' => ['nullable', 'integer'], 'group_id' => ['nullable', 'integer'], 'voucher_type' => ['nullable', 'string'],
             'side' => ['nullable', 'in:output,input'], 'net_of_notes' => ['nullable', 'boolean'], 'low_stock' => ['nullable', 'boolean'],

@@ -107,6 +107,7 @@ Per-type endpoints (preferred by the app):
 
 Each base path: `GET` (list; filters `from`, `to`, `fy`, `party_id`, `status`, `search`), `POST` (create), `GET /{id}`, `PUT /{id}` (edit). **No DELETE.**
 Generic: `GET /vouchers?type=&from=&to=` (Day-Book style list), `GET /vouchers/{id}/history` (audit).
+`GET /{id}` (and create/edit/cancel responses) also return names for display: `party {id, name, gstin, mobile, state_code}`, `cash_bank_ledger {id, name}`, `main_ledger {id, name}`, `place_of_supply {id, name, code}`, `original_voucher {id, voucher_number, date}`; each item has `product_name`, `ledger_name`, `unit_code`, and each allocation `bill_no`; `entries: [{ledger_id, ledger_name, debit, credit}]` are the posted Dr/Cr lines (T-137).
 `POST /{id}/duplicate` returns a pre-filled unsaved payload. `POST /{id}/cancel` body `{reason}`.
 `GET /{id}/pdf?format=classic|modern|compact|tally|miracle&copy=original|duplicate|triplicate` → `application/pdf`.
 
@@ -142,7 +143,7 @@ Response `data` includes computed `voucher_number`, line taxes, `taxable_total`,
 
 ### Reports
 `GET /companies/{company}/reports/{key}` with `from, to, fy, group_by, party_id, product_id, category_id, ledger_id, group_id, monthly, export=pdf|xlsx`. Keys: see modules 16 and 17 (e.g. `sales-register`, `gst-rate-wise`, `trial-balance`, `profit-loss`, `balance-sheet`, `day-book`, `ledger`).
-JSON: `{ data: rows[], meta: { title, columns: [{key, label, type}], totals: {...}, summary: [{key, label, value, type, sub?}], row_count, filters: {...} } }`. `summary` = up to 4 headline figures from the totals (first = main figure; `type` money|qty|int|text, `value` a decimal string, or display text such as `"1,400.00 Cr"` for `text`). Customer-wise sales rows carry `ledger_id` (null for cash). With `export` → binary file (branded PDF / formatted XLSX, module 16).
+JSON: `{ data: rows[], meta: { title, columns: [{key, label, type}], totals: {...}, summary: [{key, label, value, type, sub?}], row_count, filters: {...}, filter_labels: [{label, value}] } }`. `filter_labels` names the party / ledger / product / category / group the report is filtered by (empty when unfiltered); PDF and XLSX print it in the header and no longer print the summary. `group_by=date` is the same as `none` (voucher-wise). `summary` = up to 4 headline figures from the totals (first = main figure; `type` money|qty|int|text, `value` a decimal string, or display text such as `"1,400.00 Cr"` for `text`). Customer-wise sales rows carry `ledger_id` (null for cash). With `export` → binary file (branded PDF / formatted XLSX, module 16).
 
 ### Import / export
 `GET /import-templates/{type}` (type = `clients|suppliers|products|ledgers`, xlsx with headings + one example row, which is ignored on import).

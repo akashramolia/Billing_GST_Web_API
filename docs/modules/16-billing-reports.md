@@ -6,7 +6,7 @@ Sales, purchase, GST and quantity reports from the client spec §7. All read fro
 ## Common features (every report)
 Filters: date range (from/to), quick presets (Today, This month, Last month, This FY, Custom), month-wise, financial year selector; party / product / category filter where relevant. Totals row. **Export PDF and XLSX** (same columns as screen). Cancelled vouchers excluded (Sales register can optionally show them as cancelled with zero). Drill-down to the voucher.
 
-**Look (T-097..T-099, same in web, app and exports):** up to 4 headline tiles (`meta.summary`, built by `ReportSummary` from the report's totals; the first is the main figure: total amount, outstanding, net profit, closing balance, total debit…), then the table with a header that stays visible, striped rows, "–" for nil amounts, negatives in red, the main amount column in bold and a navy totals row. Web adds period chips (Today, This month, Last month, This quarter, This FY), search (totals then follow the search) and click-to-sort on flat lists (not on grouped reports or running-balance books). A row opens its voucher, else its ledger statement.
+**Look (T-097..T-099, T-135, T-136):** the app shows up to 4 headline figures in its summary card (`meta.summary`, built by `ReportSummary` from the report's totals). The web page, PDF/print and Excel do **not** show summary boxes (Akash 18 Dec); when the report is filtered by party, ledger, product, category or group, their header names it (`meta.filter_labels`, e.g. "Party: Abc Ltd"). Then the table with a header that stays visible, striped rows, "–" for nil amounts, negatives in red, the main amount column in bold and a navy totals row. Web adds period chips (Today, This month, Last month, This quarter, This FY), search (totals then follow the search) and click-to-sort on flat lists (not on grouped reports or running-balance books). A row opens its voucher, else its ledger statement.
 **PDF:** A4 (landscape above 6 columns), company logo/name/address/GSTIN/state, report title and period, summary boxes, numbered rows, header repeated on every page, totals row, "For <company> / Authorised signatory", footer "Generated … · Page x of y". The web Print button opens the same PDF inline.
 **Excel:** company/title/period block, summary line, navy header row, frozen panes (header + first column), auto-filter, Indian number format (`12,34,567.89`; columns that contain negatives use `-1,234.00`), real dates, totals row with `SUBTOTAL(9, …)` so it follows the filter, landscape/portrait A4 fitted to width with the header repeated.
 
@@ -34,7 +34,7 @@ Filters: date range (from/to), quick presets (Today, This month, Last month, Thi
 GSTR-1 (B2B, B2CL, B2CS, CDNR, HSN, docs issued) with JSON export, GSTR-3B summary, GSTR-2B reconciliation, sales by salesperson.
 
 ## API
-`GET /companies/{c}/reports/{key}?from=&to=&fy=&group_by=&party_id=&product_id=&category_id=&export=pdf|xlsx`. Without `export` returns JSON `{data: rows, meta: {totals, filters}}`.
+`GET /companies/{c}/reports/{key}?from=&to=&fy=&group_by=(none|date|day|month|year|party; date = none)&party_id=&product_id=&category_id=&export=pdf|xlsx`. Without `export` returns JSON `{data: rows, meta: {totals, filters}}`.
 
 ## Acceptance criteria
 - Monthly summary totals = Sales register totals for the same period.
