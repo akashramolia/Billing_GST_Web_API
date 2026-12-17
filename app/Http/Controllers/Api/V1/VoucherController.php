@@ -160,7 +160,7 @@ final class VoucherController extends Controller
     {
         $this->assertType($request, $voucher);
 
-        return ApiResponse::data(new VoucherResource($voucher->load(['items', 'party'])));
+        return ApiResponse::data(new VoucherResource($voucher->load(VoucherResource::DETAIL_RELATIONS)));
     }
 
     public function calculate(Request $request, Company $company): JsonResponse
@@ -175,7 +175,7 @@ final class VoucherController extends Controller
         $type = $this->type($request) ?? abort(404);
         $voucher = $this->service->create($company, $this->input($request, $type), $request->user());
 
-        return ApiResponse::data(new VoucherResource($voucher->load(['items', 'party'])), status: $voucher->wasRecentlyCreated ? 201 : 200);
+        return ApiResponse::data(new VoucherResource($voucher->load(VoucherResource::DETAIL_RELATIONS)), status: $voucher->wasRecentlyCreated ? 201 : 200);
     }
 
     public function update(Request $request, Company $company, Voucher $voucher): JsonResponse
@@ -183,7 +183,7 @@ final class VoucherController extends Controller
         $this->assertType($request, $voucher);
         $voucher = $this->service->update($company, $voucher, $this->input($request, $voucher->voucher_type), $request->user());
 
-        return ApiResponse::data(new VoucherResource($voucher->load(['items', 'party'])));
+        return ApiResponse::data(new VoucherResource($voucher->load(VoucherResource::DETAIL_RELATIONS)));
     }
 
     public function cancel(Request $request, Company $company, Voucher $voucher): JsonResponse
@@ -191,7 +191,7 @@ final class VoucherController extends Controller
         $this->assertType($request, $voucher);
         $reason = $request->validate(['reason' => ['required', 'string', 'max:255']])['reason'];
 
-        return ApiResponse::data(new VoucherResource($this->service->cancel($voucher, $reason, $request->user())->load(['items', 'party'])));
+        return ApiResponse::data(new VoucherResource($this->service->cancel($voucher, $reason, $request->user())->load(VoucherResource::DETAIL_RELATIONS)));
     }
 
     /** Tally-style delete (T-069): 204, or 422 with a code when refused (locked FY, linked notes, adjusted bills). */

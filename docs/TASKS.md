@@ -163,6 +163,9 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | T-097 | Reports page redesign (Akash 17 Dec, sample approved): summary tiles, period chips, search, sort, sticky header, totals row, click a row to open its voucher or ledger | 16, 17 | P0 | Review | 100% | `ReportSummary` builds `meta.summary` from totals; same tiles in web, app and PDF |
 | T-098 | Branded report PDF: company header with logo/address/GSTIN, summary boxes, repeating navy header, totals row, signatory, "Page x of y"; Print opens it in the browser | 16, 17 | P0 | Review | 100% | `pdf/reports/generic.blade.php`, `ReportExporter::pdf` |
 | T-099 | Formatted report Excel: title block, summary line, navy header, frozen panes, filter, Indian number format, SUBTOTAL totals row, A4 print setup | 16, 17 | P0 | Review | 100% | `ReportSpreadsheet` (PhpSpreadsheet); columns with negatives use a plain signed format |
+| T-135 | Report fixes (Akash 18 Dec): app Sales Register "Date-wise" (`group_by=date`) failed with "The selected group by is invalid", now accepted as voucher-wise; summary boxes removed from the web report page, PDF/print and Excel | 16, 17 | P0 | Review | 100% | `Report::normalize` maps `date` → `none`; `meta.summary` stays in the API for the app's summary card |
+| T-136 | Report header names the filter: when a report is filtered by party, ledger, product, category or group, the web page, PDF/print and Excel show it ("Party: Abc Ltd") | 16, 17 | P0 | Review | 100% | `meta.filter_labels` from `Report::filterLabels` (company-scoped lookups) |
+| T-137 | Voucher view data: `GET /{type}/{id}` returns ledger/product names on lines, bill numbers on allocations, party / cash-bank / main ledger objects and the posted Dr/Cr `entries`, so the app's receipt view no longer shows "-" for the ledger | 22 | P0 | Review | 100% | Receipt and theme redesign wait for Akash's OK on samples |
 
 ## 7. Dashboard & settings
 
@@ -248,6 +251,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 
 | Date | Change |
 |---|---|
+| 2026-12-18 | T-135..T-137: app Sales Register "Date-wise" error fixed (`group_by=date` accepted); summary boxes removed from the web report page, PDF/print and Excel; reports filtered by party/ledger/product/category/group name it in the header (`meta.filter_labels`); voucher detail API returns names (lines, allocations' bill numbers, party, cash/bank, entries). |
 | 2026-12-17 | T-097..T-099 reports redesign (Akash approved the sample): new web report page, branded PDF and formatted Excel for all reports. API adds `meta.summary` (headline tiles) and `meta.row_count`; customer-wise sales rows carry `ledger_id` for drill-down. |
 | 2026-12-16 | Two more sales invoice designs: **Tally format** and **Miracle format** (A4), matching sample prints Akash sent. Pick them as the company default, per invoice, or under "PDF in another design"; the app lists them from `GET /invoice-templates`. Design list now lives in `App\Pdf\InvoiceDesigns`. The samples' Buyer's Order No., Other References and Terms of Delivery boxes print empty (no such invoice fields yet). |
 | 2026-12-16 | T-105 Export sales invoices to Tally (XML): web Sales invoices → Export to Tally (XML) (From, To, Tally voucher type) and `GET /companies/{c}/exports/tally-sales`. Posted sales invoices in the range become Tally Item Invoice vouchers built from their ledger entries, with the units, groups, ledgers and stock items they use; UTF-16 file like Tally's own export. Sample in `docs/samples/tally-sales-sample.xml`. |

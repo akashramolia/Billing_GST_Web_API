@@ -12,7 +12,7 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
-/** PDF / XLSX download for any report (web panel and API). Same rows, totals and summary as the screen. */
+/** PDF / XLSX download for any report (web panel and API). Same rows and totals as the screen; the header names any party/ledger filter. */
 final class ReportExporter
 {
     /**

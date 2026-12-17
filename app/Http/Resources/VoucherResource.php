@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Resources;
 
+use App\Models\BillReference;
 use App\Models\Voucher;
 use App\Support\Money;
 use Illuminate\Http\Request;
@@ -12,6 +13,12 @@ use Illuminate\Http\Resources\Json\JsonResource;
 /** @mixin Voucher */
 class VoucherResource extends JsonResource
 {
+    /** Relations the detail endpoints load so the app can show names, not just ids. */
+    public const DETAIL_RELATIONS = [
+        'items.product', 'items.ledger', 'items.unit', 'party.state', 'cashBankLedger', 'mainLedger',
+        'placeOfSupply', 'originalVoucher', 'entries.ledger',
+    ];
+
     public function toArray(Request $request): array
     {
         return [
@@ -25,6 +32,17 @@ class VoucherResource extends JsonResource
             'financial_year_id' => $this->financial_year_id,
             'party_ledger_id' => $this->party_ledger_id,
             'party_name' => $this->whenLoaded('party', fn () => $this->party?->name),
+            'party' => $this->whenLoaded('party', fn () => $this->party === null ? null : [
+                'id' => $this->party->id,
+                'name' => $this->party->name,
+                'gstin' => $this->party->gstin,
+                'mobile' => $this->party->mobile,
+                'state_code' => $this->party->relationLoaded('state') ? $this->party->state?->gst_code : null,
+            ]),
+            'cash_bank_ledger' => $this->whenLoaded('cashBankLedger', fn () => $this->cashBankLedger === null ? null : ['id' => $this->cashBankLedger->id, 'name' => $this->cashBankLedger->name]),
+            'main_ledger' => $this->whenLoaded('mainLedger', fn () => $this->mainLedger === null ? null : ['id' => $this->mainLedger->id, 'name' => $this->mainLedger->name]),
+            'place_of_supply' => $this->whenLoaded('placeOfSupply', fn () => $this->placeOfSupply === null ? null : ['id' => $this->placeOfSupply->id, 'name' => $this->placeOfSupply->name, 'code' => $this->placeOfSupply->gst_code]),
+            'original_voucher' => $this->whenLoaded('originalVoucher', fn () => $this->originalVoucher === null ? null : ['id' => $this->originalVoucher->id, 'voucher_number' => $this->originalVoucher->voucher_number, 'date' => $this->originalVoucher->date->toDateString()]),
             'billing_name' => $this->billing_name,
             'billing_address' => $this->billing_address,
             'billing_gstin' => $this->billing_gstin,
@@ -62,7 +80,10 @@ class VoucherResource extends JsonResource
                 'id' => $i->id,
                 'line_no' => $i->line_no,
                 'product_id' => $i->product_id,
+                'product_name' => $i->relationLoaded('product') ? $i->product?->name : null,
                 'ledger_id' => $i->ledger_id,
+                'ledger_name' => $i->relationLoaded('ledger') ? $i->ledger?->name : null,
+                'unit_code' => $i->relationLoaded('unit') ? $i->unit?->code : null,
                 'description' => $i->description,
                 'hsn_sac' => $i->hsn_sac,
                 'qty' => $i->qty,
@@ -79,8 +100,40 @@ class VoucherResource extends JsonResource
                 'amount' => $i->line_total,
                 'dr_cr' => $i->dr_cr,
                 'narration' => $i->narration,
-                'allocations' => $i->allocations ?? [],
+                'allocations' => $this->allocationsWithBillNo($i->allocations ?? []),
+            ])->all()),
+            // Posted Dr/Cr lines (what PostingEngine wrote), for the "Ledger postings" view.
+            'entries' => $this->whenLoaded('entries', fn () => $this->entries->sortBy('line_no')->values()->map(fn ($e) => [
+                'ledger_id' => $e->ledger_id,
+                'ledger_name' => $e->relationLoaded('ledger') ? $e->ledger?->name : null,
+                'debit' => $e->debit,
+                'credit' => $e->credit,
             ])->all()),
         ];
+    }
+
+    /**
+     * Adds the bill number to each "against" allocation so the receipt/payment view can say
+     * "Against INV/26-27/0001" instead of an id.
+     *
+     * @param  array<int, array<string, mixed>>  $allocations
+     * @return array<int, array<string, mixed>>
+     */
+    private function allocationsWithBillNo(array $allocations): array
+    {
+        $ids = array_values(array_filter(array_map(fn ($a) => $a['bill_reference_id'] ?? null, $allocations)));
+        if ($ids === []) {
+            return $allocations;
+        }
+        $bills = BillReference::query()->whereIn('id', $ids)->pluck('bill_no', 'id');
+
+        return array_map(function ($a) use ($bills) {
+            $id = $a['bill_reference_id'] ?? null;
+            if ($id !== null && ! isset($a['bill_no'])) {
+                $a['bill_no'] = $bills[$id] ?? null;
+            }
+
+            return $a;
+        }, $allocations);
     }
 }

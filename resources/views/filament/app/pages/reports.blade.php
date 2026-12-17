@@ -18,13 +18,6 @@
             default => is_array($v) ? (string) ($v['name'] ?? '') : (string) $v,
         };
     })
-    @php($tile = function ($s) use ($fmt) {
-        return match ($s['type']) {
-            'money' => '₹ '.\App\Support\Money::format($s['value']),
-            'qty' => rtrim(rtrim(\App\Support\Money::format($s['value'], 3), '0'), '.'),
-            default => $s['value'],
-        };
-    })
     @php($active = $this->activePreset())
 
     <style>
@@ -36,6 +29,8 @@
         .rpt-crumb b { color: var(--p); font-weight: 500; }
         .rpt-title { font-size: 22px; font-weight: 700; letter-spacing: -.01em; margin-top: 2px; }
         .rpt-period { font-size: 13px; color: var(--mut); margin-top: 2px; }
+        .rpt-fl { font-size: 13px; margin-top: 4px; color: var(--txt); }
+        .rpt-fl span { color: var(--mut); }
         .rpt-btns { display: flex; gap: 8px; }
         .rpt-btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 7px 13px; font-weight: 600; font-size: 13px; }
         .rpt-btn:hover { border-color: var(--p); color: var(--p); }
@@ -46,13 +41,6 @@
         .rpt-chip { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line); font-size: 12px; color: var(--mut); background: var(--card); cursor: pointer; }
         .rpt-chip:hover { border-color: var(--p); color: var(--p); }
         .rpt-chip.on { background: var(--p); border-color: var(--p); color: #fff; }
-        .rpt-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
-        .rpt-kpi { padding: 14px 16px; }
-        .rpt-kpi .l { color: var(--mut); font-size: 12px; font-weight: 500; }
-        .rpt-kpi .v { font-size: 21px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
-        .rpt-kpi .s { font-size: 11.5px; color: var(--mut); margin-top: 3px; }
-        .rpt-kpi.hl { background: linear-gradient(135deg, var(--p), var(--navy)); border: 0; color: #fff; }
-        .rpt-kpi.hl .l, .rpt-kpi.hl .s { color: rgba(255,255,255,.75); }
         .rpt-tbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
         .rpt-tbar .c { color: var(--mut); font-size: 13px; }
         .rpt-search { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; width: 240px; font-size: 13px; background: transparent; }
@@ -89,6 +77,13 @@
                         @if (\Filament\Facades\Filament::getTenant()?->gstin) · GSTIN {{ \Filament\Facades\Filament::getTenant()->gstin }} @endif
                     </div>
                 @endif
+                @if (! $r['error'] && ! empty($meta['filter_labels']))
+                    <div class="rpt-fl">
+                        @foreach ($meta['filter_labels'] as $fl)
+                            <span>{{ $fl['label'] }}:</span> <b>{{ $fl['value'] }}</b>@if (! $loop->last) · @endif
+                        @endforeach
+                    </div>
+                @endif
             </div>
             <div class="rpt-btns">
                 <a class="rpt-btn" href="{{ $this->exportUrl('pdf', true) }}" target="_blank"><x-filament::icon icon="heroicon-o-printer" class="h-4 w-4" /> Print</a>
@@ -106,17 +101,6 @@
             </div>
         </div>
 
-        @if (! $r['error'] && ! empty($meta['summary']))
-            <div class="rpt-kpis">
-                @foreach ($meta['summary'] as $i => $s)
-                    <div class="rpt-card rpt-kpi {{ $i === 0 ? 'hl' : '' }}">
-                        <div class="l">{{ $s['label'] }}</div>
-                        <div class="v">{{ $tile($s) }}</div>
-                        @if (! empty($s['sub']))<div class="s">{{ $s['sub'] }}</div>@endif
-                    </div>
-                @endforeach
-            </div>
-        @endif
 
         <div class="rpt-card" style="overflow:hidden">
             @if ($r['error'])
