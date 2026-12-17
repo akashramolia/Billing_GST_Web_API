@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Pdf;
 
+use App\Models\BillReference;
 use App\Models\Company;
 use App\Models\Voucher;
 use App\Support\Money;
@@ -51,6 +52,8 @@ final class VoucherPdf
             'hsn' => array_values($hsn),
             'words' => Money::inWords($voucher->grand_total),
             'm' => fn ($v) => Money::format($v),
+            'address' => \App\Exports\ReportExporter::address($company),
+            'billNos' => $this->billNos($voucher),
             'showDiscount' => (bool) $company->setting('show_discount_column') && $voucher->items->contains(fn ($i) => Money::of($i->discount_pct)->isPositive()),
         ];
     }
@@ -82,6 +85,14 @@ final class VoucherPdf
     public function filename(Voucher $voucher): string
     {
         return Str::slug($voucher->voucher_type->label().' '.$voucher->voucher_number).'.pdf';
+    }
+
+    /** bill_reference_id => bill number, for "Against INV/…" lines on receipts and payments. @return array<int, string> */
+    private function billNos(Voucher $voucher): array
+    {
+        $ids = $voucher->items->flatMap(fn ($i) => array_column($i->allocations ?? [], 'bill_reference_id'))->filter()->unique()->values()->all();
+
+        return $ids === [] ? [] : BillReference::query()->whereIn('id', $ids)->pluck('bill_no', 'id')->map(fn ($n) => (string) $n)->all();
     }
 
     private function dataUri(?string $path): ?string

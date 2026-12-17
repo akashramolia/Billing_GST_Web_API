@@ -13,4 +13,23 @@
     @else
         .fi-body { background-color: {{ $t['surface'] }}; }
     @endif
+
+    /* Report-page look on every screen (Akash 18 Dec): white cards with thin borders, soft header rows,
+       colour on icons, text and thin accents only. No box filled with colour. */
+    html:not(.dark) .fi-section, html:not(.dark) .fi-ta-ctn, html:not(.dark) .fi-wi-stats-overview-stat, html:not(.dark) .fi-wi-chart .fi-section {
+        background: #fff; border-radius: 12px; box-shadow: 0 1px 2px rgba(15,23,42,.04) !important; --tw-ring-color: #e5e7eb;
+    }
+    .fi-section-header-heading { font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .fi-section-header-heading::before { content: ''; width: 8px; height: 8px; border-radius: 999px; background: {{ $t['primary'] }}; flex: none; }
+    html:not(.dark) .fi-ta-header-cell { background: #F1F3FA; }
+    .fi-ta-header-cell, .fi-ta-header-cell .fi-ta-header-cell-label { font-size: 11px !important; font-weight: 600 !important; text-transform: uppercase; letter-spacing: .04em; color: #64748b; }
+    html:not(.dark) .fi-ta-row:nth-child(even), html:not(.dark) .fi-ta-row:nth-child(even) > td { background-color: #F8F9FD !important; }
+    html:not(.dark) .fi-ta-row:hover, html:not(.dark) .fi-ta-row:hover > td { background-color: #EEF0FF !important; }
+    html:not(.dark) .fi-ta-summary-row, html:not(.dark) .fi-ta-summary-row > td { background-color: #F5F6FF !important; font-weight: 700; color: #0B1460; box-shadow: inset 0 1.5px 0 {{ $t['primary'] }}; }
+    .fi-wi-stats-overview-stat { border-left: 3px solid {{ $t['primary'] }}; }
+    .fi-wi-stats-overview-stat-label { font-size: 12px; color: #64748b; }
+    .fi-wi-stats-overview-stat-value { font-size: 1.45rem !important; color: {{ $t['dark'] ? '#fff' : '#0B1460' }}; }
+    html:not(.dark) .fi-badge { background: transparent !important; box-shadow: inset 0 0 0 1px currentColor; }
+    html:not(.dark) .fi-input-wrp { border-radius: 8px; }
+    .fi-header-heading { font-weight: 700; letter-spacing: -.01em; }
 </style>
