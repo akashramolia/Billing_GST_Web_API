@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\App\Resources\FinancialYears;
 
+use App\Filament\Support\Totals;
 use App\Models\FinancialYear;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -40,7 +41,7 @@ class FinancialYearResource extends Resource
         return $table->defaultSort('start_date', 'desc')
             ->columns([
                 TextColumn::make('label')->label('Year'),
-                TextColumn::make('start_date')->label('From')->date('d-m-Y'),
+                TextColumn::make('start_date')->label('From')->date('d-m-Y')->summarize(Totals::count('Years')),
                 TextColumn::make('end_date')->label('To')->date('d-m-Y'),
                 TextColumn::make('vouchers_count')->counts('vouchers')->label('Vouchers'),
                 IconColumn::make('is_locked')->label('Locked')->boolean(),

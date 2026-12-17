@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\Masters\ProductActions;
 use App\Domain\Exceptions\DomainException;
+use App\Domain\Inventory\FifoStockService;
 use App\Domain\Reports\CurrentStock;
 use App\Domain\Reports\StockRegister;
 use App\Http\Controllers\Controller;
@@ -79,13 +80,22 @@ final class ProductController extends Controller
             $current = max(1, $request->integer('page', 1));
             $page = new LengthAwarePaginator($filtered->forPage($current, $per)->values(), $filtered->count(), $per, $current);
 
-            return ApiResponse::paginated($page, ProductResource::class);
+            return ApiResponse::paginated($page, ProductResource::class, self::totals($filtered->pluck('id')->map(fn ($id) => (int) $id)->all()));
         }
 
+        $totals = self::totals((clone $q)->reorder()->pluck('id')->map(fn ($id) => (int) $id)->all());
         $page = $q->paginate(ApiResponse::perPage());
         self::withStock($page->getCollection());
 
-        return ApiResponse::paginated($page, ProductResource::class);
+        return ApiResponse::paginated($page, ProductResource::class, $totals);
+    }
+
+    /** FIFO stock value of the filtered products as of today (T-106). @param list<int> $ids @return array<string, mixed> */
+    private static function totals(array $ids): array
+    {
+        $pos = $ids === [] ? [] : app(FifoStockService::class)->positionAsOf(now()->toDateString(), $ids);
+
+        return ['count' => count($ids), 'stock_value' => Money::str(Money::sum(array_map(fn ($p) => $p['value'], $pos)))];
     }
 
     public function show(Company $company, Product $product): JsonResponse

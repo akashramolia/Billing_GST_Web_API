@@ -34,7 +34,40 @@ class User extends Authenticatable implements FilamentUser, HasTenants, MustVeri
             'last_login_at' => 'datetime',
             'password' => 'hashed',
             'is_platform_admin' => 'boolean',
+            'is_active' => 'boolean',
         ];
+    }
+
+    public const ROLE_SUPER = 'super';
+
+    public const ROLE_GROUP = 'group';
+
+    /** Any active platform admin (super or group, T-04A). */
+    public function isAdmin(): bool
+    {
+        return $this->is_platform_admin && $this->is_active !== false;
+    }
+
+    public function isSuperAdmin(): bool
+    {
+        return $this->isAdmin() && $this->admin_role !== self::ROLE_GROUP;
+    }
+
+    public function isGroupAdmin(): bool
+    {
+        return $this->isAdmin() && $this->admin_role === self::ROLE_GROUP;
+    }
+
+    /** 'super' | 'group' | null for the API user object. */
+    public function adminRole(): ?string
+    {
+        return $this->is_platform_admin ? ($this->admin_role === self::ROLE_GROUP ? self::ROLE_GROUP : self::ROLE_SUPER) : null;
+    }
+
+    /** Subscribers created by / assigned to this group admin. @return HasMany<Account, $this> */
+    public function managedAccounts(): HasMany
+    {
+        return $this->hasMany(Account::class, 'admin_id');
     }
 
     /** @return BelongsTo<Account, $this> */
@@ -46,7 +79,7 @@ class User extends Authenticatable implements FilamentUser, HasTenants, MustVeri
     public function canAccessPanel(Panel $panel): bool
     {
         if ($panel->getId() === 'admin') {
-            return $this->is_platform_admin;
+            return $this->isAdmin();
         }
 
         return $this->account_id !== null && $this->account !== null && ! $this->account->isSuspended() && $this->account->deletion_requested_at === null;

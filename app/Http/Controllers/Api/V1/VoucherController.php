@@ -143,7 +143,17 @@ final class VoucherController extends Controller
         $col = in_array(ltrim($sort, '-'), ['date', 'voucher_number', 'grand_total'], true) ? ltrim($sort, '-') : 'date';
         $q->orderBy($col, $dir)->orderBy('id', $dir);
 
-        return ApiResponse::paginated($q->paginate(ApiResponse::perPage()), VoucherResource::class);
+        // Totals of posted vouchers over the whole filtered result (T-106).
+        $t = (clone $q)->reorder()->where('status', 'posted')
+            ->selectRaw('count(*) as cnt, coalesce(sum(grand_total), 0) as amount, coalesce(sum(taxable_total), 0) as taxable, coalesce(sum(cgst_total + sgst_total + igst_total), 0) as tax')
+            ->toBase()->first();
+
+        return ApiResponse::paginated($q->paginate(ApiResponse::perPage()), VoucherResource::class, [
+            'count' => (int) ($t->cnt ?? 0),
+            'amount' => Money::str((string) ($t->amount ?? '0')),
+            'taxable' => Money::str((string) ($t->taxable ?? '0')),
+            'tax' => Money::str((string) ($t->tax ?? '0')),
+        ]);
     }
 
     public function show(Request $request, Company $company, Voucher $voucher): JsonResponse
@@ -182,6 +192,15 @@ final class VoucherController extends Controller
         $reason = $request->validate(['reason' => ['required', 'string', 'max:255']])['reason'];
 
         return ApiResponse::data(new VoucherResource($this->service->cancel($voucher, $reason, $request->user())->load(['items', 'party'])));
+    }
+
+    /** Tally-style delete (T-069): 204, or 422 with a code when refused (locked FY, linked notes, adjusted bills). */
+    public function destroy(Request $request, Company $company, Voucher $voucher): JsonResponse
+    {
+        $this->assertType($request, $voucher);
+        $this->service->delete($voucher, $request->user());
+
+        return response()->json(null, 204);
     }
 
     public function duplicate(Request $request, Company $company, Voucher $voucher): JsonResponse

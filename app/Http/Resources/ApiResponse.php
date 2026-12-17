@@ -11,8 +11,11 @@ use Illuminate\Http\Resources\Json\JsonResource;
 /** Envelope helpers: {data, meta} (modules/22-rest-api.md §2). */
 final class ApiResponse
 {
-    /** @param class-string<JsonResource> $resource */
-    public static function paginated(LengthAwarePaginator $page, string $resource): JsonResponse
+    /**
+     * @param  class-string<JsonResource>  $resource
+     * @param  array<string, mixed>|null  $totals  totals over the whole filtered result (T-106), sent as meta.totals
+     */
+    public static function paginated(LengthAwarePaginator $page, string $resource, ?array $totals = null): JsonResponse
     {
         return response()->json([
             'data' => $resource::collection(collect($page->items()))->resolve(),
@@ -21,7 +24,7 @@ final class ApiResponse
                 'per_page' => $page->perPage(),
                 'total' => $page->total(),
                 'last_page' => $page->lastPage(),
-            ],
+            ] + ($totals !== null ? ['totals' => $totals] : []),
         ]);
     }
 

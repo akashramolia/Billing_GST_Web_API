@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\Resources\Plans;
 
+use App\Filament\Support\Totals;
 use App\Models\Plan;
+use App\Models\User;
 use BackedEnum;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\KeyValue;
@@ -42,11 +44,19 @@ class PlanResource extends Resource
     {
         return $table->defaultSort('sort')
             ->columns([
-                TextColumn::make('code'), TextColumn::make('name'), TextColumn::make('price')->money('INR'),
+                TextColumn::make('code'), TextColumn::make('name')->summarize(Totals::count('Plans')), TextColumn::make('price')->money('INR'),
                 TextColumn::make('accounts_count')->counts('accounts')->label('Subscribers'),
                 IconColumn::make('is_active')->boolean(),
             ])
             ->recordActions([EditAction::make()]);
+    }
+
+    /** Platform (super) admin only; group admins don't see it (T-04A). */
+    public static function canViewAny(): bool
+    {
+        $u = auth()->user();
+
+        return $u instanceof User && $u->isSuperAdmin();
     }
 
     public static function getPages(): array

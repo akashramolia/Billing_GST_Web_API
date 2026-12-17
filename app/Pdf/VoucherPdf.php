@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Pdf;
 
 use App\Models\Company;
-use App\Models\InvoiceTemplate;
 use App\Models\Voucher;
 use App\Support\Money;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -48,6 +47,7 @@ final class VoucherPdf
             'copy' => ['original' => 'Original for Recipient', 'duplicate' => 'Duplicate for Transporter', 'triplicate' => 'Triplicate for Supplier'][$copy] ?? '',
             'logo' => $this->dataUri($company->logo_path),
             'signature' => $this->dataUri($company->signature_path),
+            'qr' => $this->dataUri($company->invoice_qr_path),
             'hsn' => array_values($hsn),
             'words' => Money::inWords($voucher->grand_total),
             'm' => fn ($v) => Money::format($v),
@@ -61,10 +61,12 @@ final class VoucherPdf
         if (! $voucher->voucher_type->hasItems()) {
             return Pdf::loadView('pdf.vouchers.ledger_voucher', $data)->setPaper('a5', 'landscape');
         }
+        // Explicit format → the invoice's own choice → company default (T-076). Designs come from the code
+        // list, not the invoice_templates table, which may not have every design seeded on a server.
         $code = $format ?? $voucher->template ?? (string) $company->setting('invoice_template');
-        $template = InvoiceTemplate::query()->where('code', $code)->first() ?? InvoiceTemplate::query()->where('code', 'classic')->firstOrFail();
+        [, , $view, $paper] = InvoiceDesigns::ALL[$code] ?? InvoiceDesigns::ALL['classic'];
 
-        return Pdf::loadView($template->view, $data)->setPaper($template->paper, 'portrait');
+        return Pdf::loadView($view, $data)->setPaper($paper, 'portrait');
     }
 
     public function download(Company $company, Voucher $voucher, ?string $format = null, string $copy = 'original'): Response

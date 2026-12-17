@@ -8,6 +8,7 @@ use App\Pdf\InvoiceDesigns;
 use App\Support\Tenancy\CurrentCompany;
 use Illuminate\Http\UploadedFile;
 use Laravel\Sanctum\Sanctum;
+use Spatie\Activitylog\Models\Activity;
 
 /** End-to-end API flow (T-110..T-120): the same path the Flutter app takes. */
 beforeEach(function () {
@@ -194,4 +195,55 @@ it('treats null optional numbers as defaults and stores product description', fu
         ->assertJsonPath('data.purchase_rate', '0.0000')
         ->assertJsonPath('data.opening_qty', '0.000')
         ->assertJsonPath('data.description', 'Soft toy');
+});
+
+it('deletes a voucher Tally-style: postings gone, number not reused, audit copy kept (T-069)', function () {
+    $id = $this->postJson($this->base.'/sales-invoices', [
+        'date' => '2026-12-12', 'party_ledger_id' => $this->client->id,
+        'items' => [['product_id' => $this->bolt->id, 'qty' => '10', 'rate' => '100']],
+    ])->assertCreated()->json('data.id');
+
+    $this->deleteJson($this->base.'/purchases/'.$id)->assertNotFound();
+    $this->deleteJson($this->base.'/sales-invoices/'.$id)->assertNoContent();
+    $this->getJson($this->base.'/sales-invoices/'.$id)->assertNotFound();
+    $this->getJson($this->base.'/ledgers/'.$this->client->id.'/balance')->assertJsonPath('data.balance', '0.00');
+    expect(Activity::query()->where('subject_id', $id)->where('event', 'deleted')->exists())->toBeTrue();
+
+    $this->postJson($this->base.'/sales-invoices', [
+        'date' => '2026-12-12', 'party_ledger_id' => $this->client->id,
+        'items' => [['product_id' => $this->bolt->id, 'qty' => '1', 'rate' => '100']],
+    ])->assertCreated()->assertJsonPath('data.voucher_number', 'INV/26-27/0002');
+});
+
+it('returns ledger balance type and list totals for vouchers, ledgers and products (T-059, T-106)', function () {
+    $this->postJson($this->base.'/sales-invoices', [
+        'date' => '2026-12-12', 'party_ledger_id' => $this->client->id,
+        'items' => [['product_id' => $this->bolt->id, 'qty' => '10', 'rate' => '100']],
+    ])->assertCreated();
+
+    $this->getJson($this->base.'/ledgers/'.$this->client->id.'/balance?as_of=2026-12-31')
+        ->assertOk()->assertJsonPath('data.balance_type', 'Dr')->assertJsonPath('data.amount', '1180.00');
+    $this->getJson($this->base.'/sales-invoices')->assertOk()
+        ->assertJsonPath('meta.totals.amount', '1180.00')->assertJsonPath('meta.totals.count', 1);
+    $this->getJson($this->base.'/clients')->assertOk()
+        ->assertJsonPath('meta.totals.debit', '1180.00')->assertJsonPath('data.0.balance_type', 'Dr');
+    $this->getJson($this->base.'/products')->assertOk()->assertJsonStructure(['meta' => ['totals' => ['stock_value', 'count']]]);
+});
+
+it('uploads and removes the invoice QR and follows the company default design (T-075, T-076)', function () {
+    $id = $this->postJson($this->base.'/sales-invoices', [
+        'date' => '2026-12-12', 'party_ledger_id' => $this->client->id,
+        'items' => [['product_id' => $this->bolt->id, 'qty' => '1', 'rate' => '100']],
+    ])->assertCreated()->assertJsonPath('data.template', null)->json('data.id');
+
+    $this->post($this->base.'/invoice-qr', ['qr' => UploadedFile::fake()->image('qr.png', 120, 120)], ['Accept' => 'application/json'])->assertOk();
+    expect($this->getJson($this->base.'/settings')->json('data.invoice_qr_url'))->not->toBeNull();
+
+    foreach (['tally', 'miracle'] as $design) {
+        $this->putJson($this->base.'/settings', ['invoice_template' => $design])->assertOk();
+        $this->get($this->base.'/sales-invoices/'.$id.'/pdf')->assertOk();
+    }
+
+    $this->deleteJson($this->base.'/invoice-qr')->assertOk();
+    expect($this->getJson($this->base.'/settings')->json('data.invoice_qr_url'))->toBeNull();
 });

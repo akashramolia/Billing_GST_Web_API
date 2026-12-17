@@ -6,6 +6,7 @@ namespace App\Filament\App\Resources\Products;
 
 use App\Domain\Inventory\FifoStockService;
 use App\Filament\App\Support\QuickCreate;
+use App\Filament\Support\Totals;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\Unit;
@@ -72,6 +73,11 @@ class ProductResource extends Resource
         ]);
     }
 
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->with(['unit', 'category']);
+    }
+
     public static function table(Table $table): Table
     {
         return $table->defaultSort('name')
@@ -79,13 +85,14 @@ class ProductResource extends Resource
                 TextColumn::make('name')->searchable()->sortable(),
                 TextColumn::make('code')->searchable()->toggleable(),
                 TextColumn::make('category.name')->label('Category')->toggleable(),
-                TextColumn::make('hsn_sac')->label('HSN/SAC'),
+                TextColumn::make('hsn_sac')->label('HSN/SAC')->summarize(Totals::count('Products')),
                 TextColumn::make('gst_rate')->label('GST %')->suffix('%'),
                 TextColumn::make('sales_rate')->label('Sales rate')->money('INR')->alignEnd(),
                 TextColumn::make('stock')->label('Stock')->alignEnd()
                     ->state(fn (Product $record) => $record->isGoods()
                         ? (string) app(FifoStockService::class)->qtyOnHand($record)->strippedOfTrailingZeros().' '.$record->unit?->code
-                        : '—'),
+                        : '—')
+                    ->summarize(Totals::stockValue()),
                 IconColumn::make('is_active')->label('Active')->boolean()->toggleable(),
             ])
             ->filters([

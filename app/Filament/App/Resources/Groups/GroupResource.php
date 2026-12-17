@@ -7,6 +7,7 @@ namespace App\Filament\App\Resources\Groups;
 use App\Enums\GroupNature;
 use App\Filament\App\Pages\Reports;
 use App\Filament\App\Resources\Ledgers\LedgerResource;
+use App\Filament\Support\Totals;
 use App\Models\AccountGroup;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -63,7 +64,7 @@ class GroupResource extends Resource
         return $table->defaultSort('name')
             ->columns([
                 TextColumn::make('name')->searchable()->sortable(),
-                TextColumn::make('parent.name')->label('Under'),
+                TextColumn::make('parent.name')->label('Under')->summarize(Totals::count('Groups')),
                 TextColumn::make('nature')->badge(),
                 IconColumn::make('is_system')->label('Default')->boolean(),
             ])

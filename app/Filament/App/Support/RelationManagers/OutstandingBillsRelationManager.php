@@ -7,6 +7,7 @@ namespace App\Filament\App\Support\RelationManagers;
 use App\Domain\Accounting\PostingEngine;
 use App\Enums\BillRefType;
 use App\Filament\App\Support\VoucherLinks;
+use App\Filament\Support\Totals;
 use App\Models\BillReference;
 use App\Support\Money;
 use Filament\Resources\RelationManagers\RelationManager;
@@ -38,11 +39,12 @@ class OutstandingBillsRelationManager extends RelationManager
             ->emptyStateHeading('No pending bills')
             ->columns([
                 TextColumn::make('bill_no')->label('Bill no.')->searchable(),
-                TextColumn::make('bill_date')->label('Date')->date('d-m-Y')->sortable(),
+                TextColumn::make('bill_date')->label('Date')->date('d-m-Y')->sortable()->summarize(Totals::count('Bills')),
                 TextColumn::make('due_date')->label('Due')->date('d-m-Y')->placeholder('—')->sortable(),
-                TextColumn::make('amount')->label('Bill amount')->money('INR')->alignEnd(),
+                TextColumn::make('amount')->label('Bill amount')->money('INR')->alignEnd()->summarize(Totals::money()),
                 TextColumn::make('pending')->label('Pending')->alignEnd()->weight('bold')
-                    ->state(fn (BillReference $record) => Money::format($posting->outstanding($record), symbol: true)),
+                    ->state(fn (BillReference $record) => Money::format($posting->outstanding($record), symbol: true))
+                    ->summarize(Totals::using(fn ($query) => '₹ '.Money::format(Money::sum(BillReference::query()->whereIn('id', $query->pluck('id'))->get()->map(fn (BillReference $b) => $posting->outstanding($b)))), 'Total pending')),
                 TextColumn::make('overdue')->label('Overdue')->placeholder('—')
                     ->state(fn (BillReference $record) => $record->due_date !== null && $record->due_date->isPast()
                         ? (int) $record->due_date->diffInDays(now()).' days' : null),

@@ -1,8 +1,10 @@
 @php
-    $impersonating = session()->has(\App\Http\Controllers\Web\ImpersonationController::SESSION_KEY);
+    $impersonatorId = session(\App\Http\Controllers\Web\ImpersonationController::SESSION_KEY);
+    $impersonator = $impersonatorId ? \App\Models\User::query()->find($impersonatorId) : null;
+    $impersonating = $impersonator !== null;
     $current = auth()->user()?->account;
     $accounts = $impersonating
-        ? \App\Models\Account::query()->where('status', \App\Models\Account::STATUS_ACTIVE)->whereNull('deletion_requested_at')->orderBy('name')->limit(1000)->get(['id', 'name', 'email'])
+        ? \App\Models\Account::query()->managedBy($impersonator)->where('status', \App\Models\Account::STATUS_ACTIVE)->whereNull('deletion_requested_at')->orderBy('name')->limit(1000)->get(['id', 'name', 'email'])
         : collect();
 @endphp
 @if ($impersonating)

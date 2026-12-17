@@ -37,7 +37,10 @@ class ListAccounts extends ListRecords
                         Select::make('plan_id')->label('Plan')
                             ->options(fn () => Plan::query()->where('is_active', true)->orderBy('sort')->pluck('name', 'id')->all())
                             ->default(fn () => Plan::query()->where('code', 'free')->value('id'))
-                            ->required(),
+                            ->required()->visible(fn () => (bool) AccountResource::me()?->isSuperAdmin()),
+                        Select::make('admin_id')->label('Group admin')->placeholder('None')
+                            ->options(fn () => User::query()->where('admin_role', User::ROLE_GROUP)->where('is_active', true)->orderBy('name')->pluck('name', 'id')->all())
+                            ->visible(fn () => (bool) AccountResource::me()?->isSuperAdmin()),
                         TextInput::make('password')->password()->revealable()->minLength(8)
                             ->helperText('Leave empty to email the owner a link to set their own password.'),
                     ]),

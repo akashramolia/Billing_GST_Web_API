@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\App\Resources\Categories;
 
+use App\Filament\Support\Totals;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Support\Tenancy\CurrentCompany;
@@ -49,7 +50,7 @@ class CategoryResource extends Resource
         return $table->defaultSort('name')
             ->columns([
                 TextColumn::make('name')->searchable()->sortable(),
-                TextColumn::make('parent.name')->label('Parent'),
+                TextColumn::make('parent.name')->label('Parent')->summarize(Totals::count('Categories')),
                 TextColumn::make('products_count')->counts('products')->label('Products'),
             ])
             ->recordActions([

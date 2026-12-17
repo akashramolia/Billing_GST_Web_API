@@ -54,13 +54,20 @@ Route::name('api.')->group(function () {
         Route::post('accounts/{id}/suspend', [AdminController::class, 'suspend'])->whereNumber('id')->name('accounts.suspend');
         Route::post('accounts/{id}/reactivate', [AdminController::class, 'reactivate'])->whereNumber('id')->name('accounts.reactivate');
         Route::post('accounts/{id}/impersonate', [AdminController::class, 'impersonate'])->whereNumber('id')->name('accounts.impersonate');
-        Route::get('plans', [AdminController::class, 'plans'])->name('plans');
-        Route::post('plans', [AdminController::class, 'storePlan'])->name('plans.store');
-        Route::put('plans/{id}', [AdminController::class, 'updatePlan'])->whereNumber('id')->name('plans.update');
-        Route::get('app-versions', [AppVersionController::class, 'index'])->name('app-versions');
-        Route::post('app-versions', [AppVersionController::class, 'store'])->name('app-versions.store');
-        Route::put('app-versions/{id}', [AppVersionController::class, 'update'])->whereNumber('id')->name('app-versions.update');
-        Route::delete('app-versions/{id}', [AppVersionController::class, 'destroy'])->whereNumber('id')->name('app-versions.destroy');
+        // Platform (super) admin only (T-04A).
+        Route::middleware('super.admin')->group(function () {
+            Route::get('plans', [AdminController::class, 'plans'])->name('plans');
+            Route::post('plans', [AdminController::class, 'storePlan'])->name('plans.store');
+            Route::put('plans/{id}', [AdminController::class, 'updatePlan'])->whereNumber('id')->name('plans.update');
+            Route::get('app-versions', [AppVersionController::class, 'index'])->name('app-versions');
+            Route::post('app-versions', [AppVersionController::class, 'store'])->name('app-versions.store');
+            Route::put('app-versions/{id}', [AppVersionController::class, 'update'])->whereNumber('id')->name('app-versions.update');
+            Route::delete('app-versions/{id}', [AppVersionController::class, 'destroy'])->whereNumber('id')->name('app-versions.destroy');
+            Route::get('admins', [AdminController::class, 'admins'])->name('admins');
+            Route::post('admins', [AdminController::class, 'storeAdmin'])->name('admins.store');
+            Route::put('admins/{id}', [AdminController::class, 'updateAdmin'])->whereNumber('id')->name('admins.update');
+            Route::put('accounts/{id}/admin', [AdminController::class, 'assignAdmin'])->whereNumber('id')->name('accounts.admin');
+        });
     });
 
     Route::middleware(['auth:sanctum', 'account.active', 'throttle:api'])->group(function () {
@@ -89,6 +96,9 @@ Route::name('api.')->group(function () {
             Route::delete('/', [CompanyController::class, 'destroy']);
             Route::post('logo', [CompanyController::class, 'logo']);
             Route::get('logo', [CompanyController::class, 'showLogo'])->name('company.logo');
+            Route::post('invoice-qr', [CompanyController::class, 'storeQr']);
+            Route::delete('invoice-qr', [CompanyController::class, 'destroyQr']);
+            Route::get('invoice-qr', [CompanyController::class, 'showQr'])->name('company.qr');
             Route::get('settings', [CompanyController::class, 'settings']);
             Route::post('backup-export', [BackupExportController::class, 'store'])->middleware('throttle:exports');
             Route::get('exports/tally-sales', [TallyExportController::class, 'sales'])->middleware('throttle:exports');
@@ -143,6 +153,7 @@ Route::name('api.')->group(function () {
                 Route::post("{$path}/calculate", [VoucherController::class, 'calculate'])->defaults('type', $type);
                 Route::get("{$path}/{voucher}", [VoucherController::class, 'show'])->defaults('type', $type);
                 Route::put("{$path}/{voucher}", [VoucherController::class, 'update'])->defaults('type', $type);
+                Route::delete("{$path}/{voucher}", [VoucherController::class, 'destroy'])->defaults('type', $type);
                 Route::post("{$path}/{voucher}/cancel", [VoucherController::class, 'cancel'])->defaults('type', $type);
                 Route::post("{$path}/{voucher}/duplicate", [VoucherController::class, 'duplicate'])->defaults('type', $type);
                 Route::get("{$path}/{voucher}/pdf", [VoucherController::class, 'pdf'])->defaults('type', $type)->middleware('throttle:exports');
@@ -150,6 +161,7 @@ Route::name('api.')->group(function () {
             }
             Route::get('vouchers', [VoucherController::class, 'index']);
             Route::get('vouchers/{voucher}', [VoucherController::class, 'show']);
+            Route::delete('vouchers/{voucher}', [VoucherController::class, 'destroy']);
             Route::get('vouchers/{voucher}/history', [VoucherController::class, 'history']);
             Route::get('vouchers/{voucher}/pdf', [VoucherController::class, 'pdf'])->middleware('throttle:exports');
             Route::delete('share-links/{sharedLink}', [VoucherController::class, 'revokeShareLink']);

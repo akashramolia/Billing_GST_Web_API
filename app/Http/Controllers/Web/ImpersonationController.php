@@ -24,7 +24,7 @@ final class ImpersonationController extends Controller
     /** Start (called from the admin panel action). */
     public static function start(User $admin, Account $account, SubscriberAdmin $service): void
     {
-        $owner = $service->impersonationTarget($account);
+        $owner = $service->impersonationTarget($account, $admin);
         $service->logImpersonation($admin, $account, 'impersonation started', 'web');
         Auth::guard('web')->login($owner);
         session()->put(self::SESSION_KEY, $admin->id);
@@ -54,7 +54,7 @@ final class ImpersonationController extends Controller
         $account = Account::query()->findOrFail((int) $data['account_id']);
 
         try {
-            $owner = $service->impersonationTarget($account);
+            $owner = $service->impersonationTarget($account, $admin);
         } catch (DomainException $e) {
             return back()->with('impersonation_error', $e->getMessage());
         }
@@ -78,6 +78,6 @@ final class ImpersonationController extends Controller
         }
         $admin = User::query()->find((int) $id);
 
-        return $admin !== null && $admin->is_platform_admin ? $admin : null;
+        return $admin !== null && $admin->isAdmin() ? $admin : null;
     }
 }

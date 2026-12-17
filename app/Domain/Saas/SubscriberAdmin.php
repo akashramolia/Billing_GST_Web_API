@@ -8,6 +8,7 @@ use App\Domain\Exceptions\DomainException;
 use App\Models\Account;
 use App\Models\Plan;
 use App\Models\User;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
@@ -27,11 +28,26 @@ final class SubscriberAdmin
      * Create a subscriber (account + owner user) on behalf of the platform admin.
      * Owner email is marked verified. Without a password the owner gets a set-password email.
      *
-     * @param  array{name: string, business_name: string, email: string, mobile?: string|null, password?: string|null, plan_id?: int|string|null}  $data
+     * A group admin's subscriber is always theirs and on the default plan; a super admin may pick
+     * the plan and a group admin (admin_id).
+     *
+     * @param  array{name: string, business_name: string, email: string, mobile?: string|null, password?: string|null, plan_id?: int|string|null, admin_id?: int|string|null}  $data
      */
     public function create(User $admin, array $data): Account
     {
+        if (! $admin->isAdmin()) {
+            throw new DomainException('Admins only.', 'FORBIDDEN');
+        }
         $sendInvite = empty($data['password']);
+        if ($admin->isGroupAdmin()) {
+            $data['plan_id'] = null;
+            $data['admin_id'] = $admin->id;
+        } elseif (! empty($data['admin_id'])) {
+            $groupAdmin = User::query()->whereKey((int) $data['admin_id'])->where('admin_role', User::ROLE_GROUP)->first();
+            if ($groupAdmin === null) {
+                throw new DomainException('Pick a valid group admin.', 'VALIDATION_FAILED', ['admin_id' => ['Pick a valid group admin.']]);
+            }
+        }
 
         $user = DB::transaction(function () use ($data): User {
             $user = $this->provisioner->register([
@@ -43,6 +59,9 @@ final class SubscriberAdmin
             ]);
             $user->forceFill(['email_verified_at' => now()])->save();
 
+            if (! empty($data['admin_id'])) {
+                $user->account?->update(['admin_id' => (int) $data['admin_id']]);
+            }
             if (! empty($data['plan_id'])) {
                 $plan = Plan::query()->findOrFail((int) $data['plan_id']);
                 $account = $user->account;
@@ -69,6 +88,7 @@ final class SubscriberAdmin
 
     public function suspend(User $admin, Account $account, ?string $reason = null): void
     {
+        $this->assertManages($admin, $account);
         $account->update(['status' => Account::STATUS_SUSPENDED]);
         $account->users()->each(fn (User $u) => $u->tokens()->delete());
         activity('admin')->performedOn($account)->causedBy($admin)->withProperties(['reason' => $reason])->log('suspended');
@@ -76,13 +96,83 @@ final class SubscriberAdmin
 
     public function reactivate(User $admin, Account $account): void
     {
+        $this->assertManages($admin, $account);
         $account->update(['status' => Account::STATUS_ACTIVE]);
         activity('admin')->performedOn($account)->causedBy($admin)->log('reactivated');
     }
 
-    /** The user an admin logs in as: the account's first (owner) user. */
-    public function impersonationTarget(Account $account): User
+    /** Super admin: move a subscriber to a group admin, or back to none (T-04A). */
+    public function assignAdmin(User $super, Account $account, ?int $groupAdminId): void
     {
+        if (! $super->isSuperAdmin()) {
+            throw new DomainException('Only the platform admin can assign group admins.', 'FORBIDDEN');
+        }
+        if ($groupAdminId !== null && ! User::query()->whereKey($groupAdminId)->where('admin_role', User::ROLE_GROUP)->exists()) {
+            throw new DomainException('Pick a valid group admin.', 'VALIDATION_FAILED');
+        }
+        $account->update(['admin_id' => $groupAdminId]);
+        activity('admin')->performedOn($account)->causedBy($super)->withProperties(['admin_id' => $groupAdminId])->log('group admin assigned');
+    }
+
+    /**
+     * Create a group admin (super only). Without a password they get a set-password email.
+     *
+     * @param  array{name: string, email: string, mobile?: string|null, password?: string|null}  $data
+     */
+    public function createGroupAdmin(User $super, array $data): User
+    {
+        if (! $super->isSuperAdmin()) {
+            throw new DomainException('Only the platform admin can create group admins.', 'FORBIDDEN');
+        }
+        $sendInvite = empty($data['password']);
+        $user = User::query()->create([
+            'name' => $data['name'],
+            'email' => $data['email'],
+            'mobile' => $data['mobile'] ?? null,
+            'password' => $sendInvite ? Str::password(32) : (string) $data['password'],
+        ]);
+        $user->forceFill(['is_platform_admin' => true, 'admin_role' => User::ROLE_GROUP, 'is_active' => true, 'email_verified_at' => now()])->save();
+        if ($sendInvite) {
+            Password::sendResetLink(['email' => $user->email]);
+        }
+        activity('admin')->performedOn($user)->causedBy($super)->withProperties(['invite_sent' => $sendInvite])->log('group admin created');
+
+        return $user;
+    }
+
+    /** @param array{name?: string, mobile?: string|null, is_active?: bool} $data */
+    public function updateGroupAdmin(User $super, User $groupAdmin, array $data): User
+    {
+        if (! $super->isSuperAdmin() || $groupAdmin->admin_role !== User::ROLE_GROUP) {
+            throw new DomainException('Only the platform admin can change group admins.', 'FORBIDDEN');
+        }
+        $groupAdmin->fill(array_intersect_key($data, array_flip(['name', 'mobile'])));
+        if (array_key_exists('is_active', $data)) {
+            $groupAdmin->forceFill(['is_active' => (bool) $data['is_active']]);
+            if (! $data['is_active']) {
+                $groupAdmin->tokens()->delete();
+            }
+        }
+        $groupAdmin->save();
+        activity('admin')->performedOn($groupAdmin)->causedBy($super)->withProperties($data)->log('group admin updated');
+
+        return $groupAdmin;
+    }
+
+    /** Group admins may act only on their own subscribers; others look like they don't exist. */
+    public function assertManages(User $admin, Account $account): void
+    {
+        if (! $account->isManagedBy($admin)) {
+            throw (new ModelNotFoundException)->setModel(Account::class, [$account->id]);
+        }
+    }
+
+    /** The user an admin logs in as: the account's first (owner) user. */
+    public function impersonationTarget(Account $account, ?User $admin = null): User
+    {
+        if ($admin !== null) {
+            $this->assertManages($admin, $account);
+        }
         if ($account->isSuspended() || $account->deletion_requested_at !== null) {
             throw new DomainException('This subscriber is suspended or scheduled for deletion. Reactivate it first.');
         }
@@ -109,7 +199,7 @@ final class SubscriberAdmin
      */
     public function issueImpersonationToken(User $admin, Account $account): array
     {
-        $owner = $this->impersonationTarget($account);
+        $owner = $this->impersonationTarget($account, $admin);
         $token = $owner->createToken(self::IMPERSONATION_TOKEN_PREFIX.$admin->id, ['*'], now()->addHours(2));
         $this->logImpersonation($admin, $account, 'impersonation started', 'api');
 
@@ -132,6 +222,6 @@ final class SubscriberAdmin
         }
         $admin = User::query()->find((int) substr($name, strlen(self::IMPERSONATION_TOKEN_PREFIX)));
 
-        return $admin !== null && $admin->is_platform_admin ? $admin : null;
+        return $admin !== null && $admin->isAdmin() ? $admin : null;
     }
 }

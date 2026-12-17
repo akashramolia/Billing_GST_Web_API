@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\App\Pages;
 
 use App\Actions\Backup\BackupExportActions;
+use App\Filament\Support\Totals;
 use App\Models\Company;
 use App\Models\Export;
 use App\Models\User;
@@ -68,7 +69,7 @@ class BackupExport extends Page implements HasTable
             ->emptyStateDescription('Use "Download company data (ZIP)" to get an Excel copy of all your records.')
             ->columns([
                 TextColumn::make('created_at')->label('Requested')->dateTime('d-m-Y h:i A'),
-                TextColumn::make('status')->badge()
+                TextColumn::make('status')->badge()->summarize(Totals::count('Exports'))
                     ->state(fn (Export $record): string => $actions->toArray($record)['status'])
                     ->formatStateUsing(fn (string $state): string => match ($state) {
                         Export::STATUS_PENDING, Export::STATUS_PROCESSING => 'Preparing',
