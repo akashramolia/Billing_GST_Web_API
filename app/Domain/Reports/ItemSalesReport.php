@@ -96,7 +96,7 @@ class ItemSalesReport extends Report
             ->when(! empty($f['party_id']), fn ($q) => $q->where('vouchers.party_ledger_id', (int) $f['party_id']))
             ->groupByRaw(implode(', ', $group))
             ->orderByRaw($group[0])
-            ->selectRaw("{$select},
+            ->selectRaw("{$select}, MIN(vouchers.party_ledger_id) as lid,
                 SUM(CASE WHEN vouchers.voucher_type='sales' THEN voucher_items.qty ELSE 0 END) as qs,
                 SUM(CASE WHEN vouchers.voucher_type='credit_note' THEN voucher_items.qty ELSE 0 END) as qr,
                 SUM(CASE WHEN vouchers.voucher_type='sales' THEN taxable_amount ELSE -taxable_amount END) as t,
@@ -113,6 +113,8 @@ class ItemSalesReport extends Report
 
                 return [
                     'name' => $name,
+                    // Customer rows open that customer's ledger (web and app drill-down).
+                    'ledger_id' => $this->mode === 'customer' && $r->lid !== null ? (int) $r->lid : null,
                     'hsn_sac' => $this->mode === 'product' || $this->mode === 'product_qty' ? (string) ($r->g1 ?? '') : ($this->mode === 'hsn' ? (string) $r->g0 : null),
                     'uqc' => $this->mode === 'hsn' ? (string) $r->g1 : null,
                     'qty_sold' => Money::str((string) $r->qs, 3),

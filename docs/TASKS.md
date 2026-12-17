@@ -160,6 +160,9 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | T-094 | GST input / output tax reports | 17 | P1 | Review | 100% | Reports page in web with PDF/XLSX export |
 | T-095 | Cash flow statement (direct method) | 17 | P2 | Todo | 0% | |
 | T-096 | P&L summary report (billing menu shortcut) | 16 | P1 | Review | 100% | Reports page in web with PDF/XLSX export |
+| T-097 | Reports page redesign (Akash 17 Dec, sample approved): summary tiles, period chips, search, sort, sticky header, totals row, click a row to open its voucher or ledger | 16, 17 | P0 | Review | 100% | `ReportSummary` builds `meta.summary` from totals; same tiles in web, app and PDF |
+| T-098 | Branded report PDF: company header with logo/address/GSTIN, summary boxes, repeating navy header, totals row, signatory, "Page x of y"; Print opens it in the browser | 16, 17 | P0 | Review | 100% | `pdf/reports/generic.blade.php`, `ReportExporter::pdf` |
+| T-099 | Formatted report Excel: title block, summary line, navy header, frozen panes, filter, Indian number format, SUBTOTAL totals row, A4 print setup | 16, 17 | P0 | Review | 100% | `ReportSpreadsheet` (PhpSpreadsheet); columns with negatives use a plain signed format |
 
 ## 7. Dashboard & settings
 
@@ -245,6 +248,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 
 | Date | Change |
 |---|---|
+| 2026-12-17 | T-097..T-099 reports redesign (Akash approved the sample): new web report page, branded PDF and formatted Excel for all reports. API adds `meta.summary` (headline tiles) and `meta.row_count`; customer-wise sales rows carry `ledger_id` for drill-down. |
 | 2026-12-16 | Two more sales invoice designs: **Tally format** and **Miracle format** (A4), matching sample prints Akash sent. Pick them as the company default, per invoice, or under "PDF in another design"; the app lists them from `GET /invoice-templates`. Design list now lives in `App\Pdf\InvoiceDesigns`. The samples' Buyer's Order No., Other References and Terms of Delivery boxes print empty (no such invoice fields yet). |
 | 2026-12-16 | T-105 Export sales invoices to Tally (XML): web Sales invoices → Export to Tally (XML) (From, To, Tally voucher type) and `GET /companies/{c}/exports/tally-sales`. Posted sales invoices in the range become Tally Item Invoice vouchers built from their ledger entries, with the units, groups, ledgers and stock items they use; UTF-16 file like Tally's own export. Sample in `docs/samples/tally-sales-sample.xml`. |
 | 2026-12-16 | Web forms fill PAN from the GSTIN as it is typed or pasted (company create/edit, ledgers, clients, suppliers, quick add party in vouchers). Only a new valid GSTIN fills it; a hand typed PAN stays until the GSTIN changes (`GstinPan`). |

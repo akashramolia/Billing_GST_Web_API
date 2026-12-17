@@ -23,11 +23,13 @@ final class PanelReportExportController extends Controller
             'from' => ['nullable', 'date'], 'to' => ['nullable', 'date'], 'group_by' => ['nullable', 'in:none,day,month,year,party'],
             'party_id' => ['nullable', 'integer'], 'product_id' => ['nullable', 'integer'], 'category_id' => ['nullable', 'integer'],
             'ledger_id' => ['nullable', 'integer'], 'group_id' => ['nullable', 'integer'], 'financial_year_id' => ['nullable', 'integer'],
+            'inline' => ['nullable', 'boolean'],
         ]);
+        unset($filters['inline']);
         $format = $request->route('format');
         abort_unless(in_array($format, ['pdf', 'xlsx'], true), 404);
         [$rows, $meta] = ReportRegistry::make((string) $request->route('key'))->run($filters);
 
-        return $exporter->download($company, $rows, $meta, $format);
+        return $exporter->download($company, $rows, $meta, $format, $request->boolean('inline'));
     }
 }

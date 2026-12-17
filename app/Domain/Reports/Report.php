@@ -11,7 +11,8 @@ use Carbon\CarbonImmutable;
 
 /**
  * Base for all reports (modules 16, 17). One class feeds web table, API JSON, PDF and XLSX.
- * run() returns [rows, meta] where meta = {title, columns, totals, filters}.
+ * run() returns [rows, meta] where meta = {title, columns, totals, summary, row_count, filters}.
+ * summary = headline tiles built from totals (ReportSummary); the first tile is the main figure.
  */
 abstract class Report
 {
@@ -30,11 +31,14 @@ abstract class Report
     {
         $f = $this->normalize($filters);
         [$rows, $totals] = $this->rows($f);
+        $columns = $this->columns($f);
 
         return [$rows, [
             'title' => $this->title(),
-            'columns' => $this->columns($f),
+            'columns' => $columns,
             'totals' => $totals,
+            'summary' => ReportSummary::build($columns, $totals),
+            'row_count' => count($rows),
             'filters' => $f,
         ]];
     }

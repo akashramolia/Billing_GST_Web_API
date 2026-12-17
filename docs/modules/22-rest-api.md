@@ -142,7 +142,7 @@ Response `data` includes computed `voucher_number`, line taxes, `taxable_total`,
 
 ### Reports
 `GET /companies/{company}/reports/{key}` with `from, to, fy, group_by, party_id, product_id, category_id, ledger_id, group_id, monthly, export=pdf|xlsx`. Keys: see modules 16 and 17 (e.g. `sales-register`, `gst-rate-wise`, `trial-balance`, `profit-loss`, `balance-sheet`, `day-book`, `ledger`).
-JSON: `{ data: rows[], meta: { totals: {...}, filters: {...} } }`. With `export` → binary file.
+JSON: `{ data: rows[], meta: { title, columns: [{key, label, type}], totals: {...}, summary: [{key, label, value, type, sub?}], row_count, filters: {...} } }`. `summary` = up to 4 headline figures from the totals (first = main figure; `type` money|qty|int|text, `value` a decimal string, or display text such as `"1,400.00 Cr"` for `text`). Customer-wise sales rows carry `ledger_id` (null for cash). With `export` → binary file (branded PDF / formatted XLSX, module 16).
 
 ### Import / export
 `GET /import-templates/{type}` (type = `clients|suppliers|products|ledgers`, xlsx with headings + one example row, which is ignored on import).
