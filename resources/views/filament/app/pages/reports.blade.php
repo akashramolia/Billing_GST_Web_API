@@ -62,6 +62,12 @@
         .rpt-table tfoot td { position: sticky; bottom: 0; background: var(--navy); color: #fff; font-weight: 700; padding: 11px 14px; border: 0; white-space: nowrap; }
         .rpt-extra { display: flex; flex-wrap: wrap; gap: 24px; padding: 12px 16px; font-size: 13px; border-top: 1px solid var(--line); }
         .rpt-extra span { color: var(--mut); }
+        .rpt-pick { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+        .rpt-pick-row { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+        .rpt-pick-name { display: inline-flex; align-items: center; gap: 6px; min-width: 150px; font-size: 12px; font-weight: 700; color: var(--txt); }
+        .rpt-pick-name i { width: 7px; height: 7px; border-radius: 999px; background: var(--p); display: inline-block; }
+        .rpt-pick .rpt-chip { font-size: 12.5px; color: var(--txt); }
+        .rpt-pick .rpt-chip.on { color: #fff; }
         .rpt-empty { padding: 40px; text-align: center; color: var(--mut); }
     </style>
 
@@ -90,6 +96,20 @@
                 <a class="rpt-btn" href="{{ $this->exportUrl('pdf') }}"><x-filament::icon icon="heroicon-o-document-arrow-down" class="h-4 w-4" /> PDF</a>
                 <a class="rpt-btn xl" href="{{ $this->exportUrl('xlsx') }}"><x-filament::icon icon="heroicon-o-table-cells" class="h-4 w-4" /> Excel</a>
             </div>
+        </div>
+
+        @php($dots = [$t['primary'], '#0E9F6E', '#7C3AED', $t['accent'], '#0E7490'])
+        <div class="rpt-card rpt-pick">
+            @foreach ($this->pickerGroups() as $group => $reports)
+                <div class="rpt-pick-row">
+                    <span class="rpt-pick-name"><i style="background: {{ $dots[$loop->index % 5] }}"></i>{{ $group }}</span>
+                    <div class="rpt-chips">
+                        @foreach ($reports as $key => $title)
+                            <button type="button" wire:click="pickReport('{{ $key }}')" class="rpt-chip {{ $this->reportKey() === $key ? 'on' : '' }}">{{ $title }}</button>
+                        @endforeach
+                    </div>
+                </div>
+            @endforeach
         </div>
 
         <div class="rpt-card rpt-filters">

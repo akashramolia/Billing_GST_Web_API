@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions\Masters;
 
+use App\Domain\Accounting\Audit;
 use App\Domain\Accounting\VoucherService;
 use App\Domain\Exceptions\DomainException;
 use App\Domain\Inventory\FifoStockService;
@@ -22,6 +23,7 @@ final class ProductActions
     public function save(array $data, ?Product $product = null): Product
     {
         $product ??= new Product;
+        $before = $product->exists ? Audit::snapshot($product) : null;
         if (isset($data['gst_rate']) && ! VoucherService::isAllowedRate((string) $data['gst_rate'])) {
             throw new DomainException('GST rate is not allowed.', 'VALIDATION_FAILED', ['gst_rate' => ['Choose 0, 5, 12, 18 or 28.']]);
         }
@@ -42,7 +44,7 @@ final class ProductActions
             $data['min_stock_alert'] = null;
         }
 
-        return DB::transaction(function () use ($data, $product): Product {
+        return DB::transaction(function () use ($data, $product, $before): Product {
             $openingChanged = ! $product->exists
                 || (isset($data['opening_qty']) && (string) $data['opening_qty'] !== (string) $product->opening_qty)
                 || (isset($data['opening_rate']) && (string) $data['opening_rate'] !== (string) $product->opening_rate)
@@ -50,6 +52,7 @@ final class ProductActions
             unset($data['company_id']);
             $product->fill(array_intersect_key($data, array_flip($product->getFillable())));
             $product->save();
+            Audit::saved($product, $before);
             if ($openingChanged) {
                 $this->fifo->syncOpening($product->refresh(), $this->current->require()->books_begin_date->toDateString());
                 $this->fifo->rebuild($product, true);
@@ -65,6 +68,7 @@ final class ProductActions
             throw new DomainException('Product is used in vouchers; deactivate it instead.', 'PRODUCT_IN_USE');
         }
         DB::transaction(function () use ($product): void {
+            Audit::deleted($product);
             StockFifoLayer::query()->where('product_id', $product->id)->delete();
             StockMovement::query()->where('product_id', $product->id)->delete();
             $product->forceDelete();

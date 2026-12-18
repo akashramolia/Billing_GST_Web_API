@@ -119,10 +119,7 @@ abstract class VoucherResourceBase extends Resource
                     $mobile = strlen((string) $mobile) === 10 ? '91'.$mobile : $mobile;
                     $livewire->js('window.open('.json_encode('https://wa.me/'.$mobile.'?text='.rawurlencode($text)).', "_blank")');
                 }),
-            Action::make('history')->label('History')->icon('heroicon-o-clock')
-                ->modalHeading(fn (Voucher $record) => 'History of '.$record->voucher_number)
-                ->modalContent(fn (Voucher $record) => view('filament.app.voucher-history', ['entries' => $record->history()]))
-                ->modalSubmitAction(false)->modalCancelActionLabel('Close'),
+            HistoryAction::make(),
             Action::make('duplicate')->label('Duplicate')->icon('heroicon-o-document-duplicate')
                 ->url(fn (Voucher $record) => static::getUrl('create', ['from' => $record->id])),
             Action::make('delete')->label('Delete voucher')->icon('heroicon-o-trash')->color('danger')

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions\Masters;
 
+use App\Domain\Accounting\Audit;
 use App\Domain\Exceptions\DomainException;
 use App\Domain\Gst\GstinValidator;
 use App\Enums\PartyType;
@@ -19,6 +20,7 @@ final class LedgerActions
     public function save(array $data, ?Ledger $ledger = null, ?PartyType $partyType = null): Ledger
     {
         $ledger ??= new Ledger;
+        $before = $ledger->exists ? Audit::snapshot($ledger) : null;
 
         // Empty optional fields arrive as null from the app/web; these columns have defaults.
         if (array_key_exists('opening_balance', $data) && ($data['opening_balance'] === null || $data['opening_balance'] === '')) {
@@ -75,6 +77,7 @@ final class LedgerActions
         unset($data['is_system'], $data['system_key'], $data['company_id']);
         $ledger->fill(array_intersect_key($data, array_flip($ledger->getFillable())));
         $ledger->save();
+        Audit::saved($ledger, $before);
 
         return $ledger;
     }
@@ -87,6 +90,9 @@ final class LedgerActions
         if ($ledger->isUsed()) {
             throw new DomainException('Ledger has transactions; deactivate it instead.', 'LEDGER_IN_USE');
         }
-        DB::transaction(fn () => $ledger->forceDelete());
+        DB::transaction(function () use ($ledger): void {
+            Audit::deleted($ledger);
+            $ledger->forceDelete();
+        });
     }
 }
