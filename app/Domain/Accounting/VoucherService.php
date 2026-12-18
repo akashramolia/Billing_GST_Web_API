@@ -241,7 +241,8 @@ final class VoucherService
         $voucher->date = Carbon::parse($in->date);
         $voucher->party_ledger_id = $party?->id;
         $voucher->cash_bank_ledger_id = $in->cashBankLedgerId;
-        $voucher->main_ledger_id = $in->mainLedgerId ?? match ($type->value) {
+        // An edit that does not send the sales/purchase ledger (web form, older app) keeps the one it had.
+        $voucher->main_ledger_id = $in->mainLedgerId ?? $voucher->main_ledger_id ?? match ($type->value) {
             'sales' => $this->settingLedger($company, 'default_sales_ledger_id'),
             'purchase' => $this->settingLedger($company, 'default_purchase_ledger_id'),
             default => null,

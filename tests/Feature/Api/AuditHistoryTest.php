@@ -6,6 +6,7 @@ use App\Domain\Accounting\AuditTrail;
 use App\Domain\Accounting\VoucherInput;
 use App\Domain\Accounting\VoucherService;
 use App\Domain\Reports\ReportRegistry;
+use App\Enums\SystemLedger;
 use App\Enums\VoucherType;
 use App\Filament\App\Pages\BooksReports;
 use App\Filament\App\Pages\FinalAccountsReports;
@@ -13,6 +14,7 @@ use App\Filament\App\Pages\Reports;
 use App\Filament\App\Pages\SalesPurchaseReports;
 use App\Filament\App\Pages\StockReports;
 use App\Filament\App\Resources\Clients\Pages\EditClient;
+use App\Models\Ledger;
 use Filament\Facades\Filament;
 use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
@@ -118,4 +120,20 @@ it('shows the History menu modal with old and new values on the web', function (
 
     $html = view('filament.app.audit-history', ['entries' => AuditTrail::present($this->client->fresh())])->render();
     expect($html)->toContain('Akash Test')->toContain('9876543210')->toContain('Edited');
+});
+
+it('keeps the sales ledger when an edit does not send it', function () {
+    $sales = Ledger::system(SystemLedger::Sales)->id;
+    $sale = $this->voucher(VoucherType::Sales, [
+        'date' => '2026-12-16', 'party_ledger_id' => $this->client->id, 'main_ledger_id' => $sales,
+        'items' => [['product_id' => $this->widget->id, 'qty' => '1', 'rate' => '100']],
+    ], $this->user);
+    app(VoucherService::class)->update($this->company, $sale->fresh(), VoucherInput::fromArray(VoucherType::Sales, [
+        'date' => '2026-12-17', 'party_ledger_id' => $this->client->id, 'reference_no' => '123',
+        'items' => [['product_id' => $this->widget->id, 'qty' => '1', 'rate' => '100']],
+    ]), $this->user);
+
+    expect($sale->fresh()->main_ledger_id)->toBe($sales);
+    $labels = collect($this->getJson($this->base.'/vouchers/'.$sale->id.'/history')->json('data.0.changes'))->pluck('label');
+    expect($labels)->not->toContain('Ledger')->toContain('Reference no.');
 });
