@@ -435,7 +435,7 @@ final class FinalStatement
         if ($ledgers === []) {
             return [];
         }
-        $share = BigDecimal::of(100)->dividedBy(count($ledgers), 4, RoundingMode::HALF_UP);
+        $share = BigDecimal::of(100)->dividedBy(count($ledgers), 4, RoundingMode::HalfUp);
 
         return array_fill_keys($ledgers, $share);
     }
@@ -452,7 +452,7 @@ final class FinalStatement
         $left = $amount;
         $ids = array_keys($shares);
         foreach ($ids as $i => $id) {
-            $part = $i === count($ids) - 1 ? $left : $amount->multipliedBy($shares[$id])->dividedBy(100, 2, RoundingMode::HALF_UP);
+            $part = $i === count($ids) - 1 ? $left : $amount->multipliedBy($shares[$id])->dividedBy(100, 2, RoundingMode::HalfUp);
             $out[$id] = $part;
             $left = $left->minus($part);
         }
@@ -513,7 +513,7 @@ final class FinalStatement
     private function finish(array $blocks, BigDecimal $total): array
     {
         $pct = fn (?BigDecimal $v) => $this->o['percent'] && $v !== null && ! $total->isZero()
-            ? Money::str($v->multipliedBy(100)->dividedBy($total, 2, RoundingMode::HALF_UP)) : null;
+            ? Money::str($v->multipliedBy(100)->dividedBy($total, 2, RoundingMode::HalfUp)) : null;
         $out = [];
         foreach ($blocks as $b) {
             $lines = [];
@@ -537,7 +537,7 @@ final class FinalStatement
     {
         $div = self::SCALES[$this->o['scale']];
 
-        return Money::str($div === 1 ? $v : $v->dividedBy($div, 2, RoundingMode::HALF_UP));
+        return Money::str($div === 1 ? $v : $v->dividedBy($div, 2, RoundingMode::HalfUp));
     }
 
     /** @param list<array<string, mixed>> $sections @param array{0: string, 1: string} $titles @return array<string, mixed> */
