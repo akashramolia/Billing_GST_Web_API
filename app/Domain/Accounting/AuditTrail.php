@@ -260,6 +260,10 @@ final class AuditTrail
             }
         }
 
+        $last = str_contains($field, '.') ? substr($field, strrpos($field, '.') + 1) : $field;
+        if (is_numeric($value) && $last !== 'gst_rate' && preg_match('/(total|amount|rate|balance|limit|round_off)$/', $last)) {
+            return Money::format((string) $value);
+        }
         if (is_string($value) && preg_match('/^-?\d+\.\d{3,}$/', $value)) {
             // 100.0000 → 100.00, 1.2500 → 1.25, 0.125 stays.
             return (string) preg_replace('/(\.\d\d\d*?)0+$/', '$1', $value);

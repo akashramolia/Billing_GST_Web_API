@@ -50,7 +50,7 @@ it('lists voucher edits with the user and each changed field and line', function
         ->and($changes['Narration']['to'])->toBe('Second')
         ->and($changes['Line 1']['from'])->toStartWith('Cement 50kg: 2 × ')
         ->and($changes['Line 1']['to'])->toStartWith('Cement 50kg: 3 × ')
-        ->and($changes['Total']['to'])->toBe('1239.00')
+        ->and($changes['Total']['to'])->toBe('1,239.00')
         ->and($changes->has('Updated at'))->toBeFalse()
         ->and($res->json('data.1.event'))->toBe('created');
 });
