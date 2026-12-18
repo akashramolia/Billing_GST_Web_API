@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Domain\Accounting\AuditTrail;
 use App\Domain\Accounting\VoucherInput;
 use App\Domain\Accounting\VoucherService;
 use App\Enums\VoucherType;
@@ -210,16 +211,10 @@ final class VoucherController extends Controller
         return ApiResponse::data($this->service->duplicatePayload($voucher));
     }
 
+    /** Who created, edited, cancelled or deleted it, with each changed field (T-140). */
     public function history(Request $request, Company $company, Voucher $voucher): JsonResponse
     {
-        return ApiResponse::data($voucher->history()->map(fn ($a) => [
-            'event' => $a->event,
-            'user' => $a->causer?->getAttribute('name'),
-            'at' => $a->created_at?->toIso8601String(),
-            'ip' => $a->properties['ip'] ?? null,
-            'old' => $a->properties['old'] ?? null,
-            'new' => $a->properties['attributes'] ?? null,
-        ])->all());
+        return ApiResponse::data(AuditTrail::present($voucher));
     }
 
     public function pdf(Request $request, Company $company, Voucher $voucher, VoucherPdf $pdf): Response

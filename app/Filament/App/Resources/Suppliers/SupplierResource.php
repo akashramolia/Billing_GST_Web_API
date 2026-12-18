@@ -7,7 +7,6 @@ namespace App\Filament\App\Resources\Suppliers;
 use App\Enums\PartyType;
 use App\Filament\App\Support\LedgerResourceBase;
 use App\Filament\App\Support\RelationManagers\OutstandingBillsRelationManager;
-use App\Filament\App\Support\RelationManagers\PartyHistoryRelationManager;
 use BackedEnum;
 use Filament\Support\Icons\Heroicon;
 use UnitEnum;
@@ -31,7 +30,7 @@ class SupplierResource extends LedgerResourceBase
 
     public static function getRelations(): array
     {
-        return [PartyHistoryRelationManager::class, OutstandingBillsRelationManager::class];
+        return [OutstandingBillsRelationManager::class];
     }
 
     public static function getPages(): array

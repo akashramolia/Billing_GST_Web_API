@@ -5,13 +5,13 @@ declare(strict_types=1);
 use App\Actions\Account\ProfileActions;
 use App\Enums\SystemLedger;
 use App\Enums\VoucherType;
+use App\Filament\App\Pages\SalesPurchaseReports;
 use App\Filament\App\Pages\Tenancy\EditCompany;
 use App\Filament\App\Resources\Clients\Pages\EditClient;
 use App\Filament\App\Resources\Groups\GroupResource;
 use App\Filament\App\Resources\Groups\Pages\CreateGroup;
 use App\Filament\App\Resources\SalesInvoices\Pages\CreateSalesInvoice;
 use App\Filament\App\Support\RelationManagers\OutstandingBillsRelationManager;
-use App\Filament\App\Support\RelationManagers\PartyHistoryRelationManager;
 use App\Filament\App\Support\VoucherLinks;
 use App\Models\AccountGroup;
 use App\Models\BillReference;
@@ -80,9 +80,14 @@ it('shows a client\'s history and pending bills and opens a new invoice for them
         'items' => [['ledger_id' => $client->id, 'amount' => (string) $paid->grand_total,
             'allocations' => [['type' => 'against', 'bill_reference_id' => $settled->id, 'amount' => (string) $paid->grand_total]]]]]);
 
-    Livewire::test(PartyHistoryRelationManager::class, ['ownerRecord' => $client, 'pageClass' => EditClient::class])
+    // The History tab became a "Sales invoices" item in the ⋮ menu: the sales register filtered to the client (T-140).
+    Livewire::test(EditClient::class, ['record' => $client->id])
         ->assertOk()
-        ->assertCanSeeTableRecords([$invoice, $paid]);
+        ->assertActionExists('sales')
+        ->assertActionExists('history');
+    $register = Livewire::withQueryParams(['report' => 'sales-register', 'party_id' => $client->id, 'group_by' => 'none'])
+        ->test(SalesPurchaseReports::class)->instance()->result();
+    expect(collect($register['rows'])->pluck('id')->filter()->values()->all())->toContain($invoice->id, $paid->id);
 
     $pending = BillReference::query()->where('voucher_id', $invoice->id)->firstOrFail();
     Livewire::test(OutstandingBillsRelationManager::class, ['ownerRecord' => $client, 'pageClass' => EditClient::class])

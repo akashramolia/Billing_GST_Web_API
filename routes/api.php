@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Domain\Accounting\AuditTrail;
 use App\Exports\ReportExporter;
 use App\Http\Controllers\Api\V1\Admin\AdminController;
 use App\Http\Controllers\Api\V1\AppVersionController;
@@ -17,8 +18,10 @@ use App\Http\Controllers\Api\V1\ProductController;
 use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\TallyExportController;
 use App\Http\Controllers\Api\V1\VoucherController;
+use App\Http\Resources\ApiResponse;
 use App\Models\AccountGroup;
 use App\Models\Company;
+use App\Models\Product;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -114,12 +117,14 @@ Route::name('api.')->group(function () {
             Route::put('voucher-series/{series}', [FinancialYearController::class, 'seriesUpdate']);
 
             Route::apiResource('groups', GroupController::class);
+            Route::get('groups/{group}/audit', fn (Company $company, AccountGroup $group) => ApiResponse::data(AuditTrail::present($group)));
             Route::get('groups/{group}/summary', fn (Request $r, Company $company, AccountGroup $group) => app(ReportController::class)->show($r->merge(['group_id' => $group->id]), $company, 'group-summary', app(ReportExporter::class)));
 
             Route::apiResource('ledgers', LedgerController::class);
             Route::get('ledgers/{ledger}/statement', [LedgerController::class, 'statement']);
             Route::get('ledgers/{ledger}/balance', [LedgerController::class, 'balance']);
             Route::get('ledgers/{ledger}/outstanding-bills', [LedgerController::class, 'outstandingBills']);
+            Route::get('ledgers/{ledger}/audit', [LedgerController::class, 'audit']);
 
             foreach (['clients' => 'customer', 'suppliers' => 'supplier'] as $path => $party) {
                 Route::get($path, [LedgerController::class, 'index'])->defaults('party', $party);
@@ -128,6 +133,7 @@ Route::name('api.')->group(function () {
                 Route::put("{$path}/{ledger}", [LedgerController::class, 'update'])->defaults('party', $party);
                 Route::delete("{$path}/{ledger}", [LedgerController::class, 'destroy'])->defaults('party', $party);
                 Route::get("{$path}/{ledger}/history", [LedgerController::class, 'history'])->defaults('party', $party);
+                Route::get("{$path}/{ledger}/audit", [LedgerController::class, 'audit'])->defaults('party', $party);
                 Route::get("{$path}/{ledger}/outstanding", [LedgerController::class, 'outstandingBills'])->defaults('party', $party);
                 Route::get("{$path}/{ledger}/statement", [LedgerController::class, 'statement'])->defaults('party', $party);
             }
@@ -141,6 +147,7 @@ Route::name('api.')->group(function () {
             Route::delete('units/{unit}', [ProductController::class, 'destroyUnit']);
             Route::apiResource('products', ProductController::class);
             Route::get('products/{product}/stock-ledger', [ProductController::class, 'stockLedger']);
+            Route::get('products/{product}/audit', fn (Company $company, Product $product) => ApiResponse::data(AuditTrail::present($product)));
             Route::get('stock', [ProductController::class, 'stock']);
 
             $types = [

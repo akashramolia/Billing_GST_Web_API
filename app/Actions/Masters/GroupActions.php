@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions\Masters;
 
+use App\Domain\Accounting\Audit;
 use App\Domain\Exceptions\DomainException;
 use App\Enums\GroupNature;
 use App\Models\AccountGroup;
@@ -15,6 +16,7 @@ final class GroupActions
     public function save(array $data, ?AccountGroup $group = null): AccountGroup
     {
         $group ??= new AccountGroup;
+        $before = $group->exists ? Audit::snapshot($group) : null;
         $parentId = $data['parent_id'] ?? null;
 
         if ($group->is_system && $parentId !== $group->parent_id) {
@@ -46,6 +48,7 @@ final class GroupActions
         $group->parent_id = $parentId;
         $group->notes = $data['notes'] ?? null;
         $group->save();
+        Audit::saved($group, $before);
 
         return $group;
     }
@@ -58,6 +61,7 @@ final class GroupActions
         if ($group->children()->exists() || $group->ledgers()->withTrashed()->exists()) {
             throw new DomainException('Group has ledgers or sub-groups.', 'GROUP_IN_USE');
         }
+        Audit::deleted($group);
         $group->delete();
     }
 }

@@ -8,11 +8,13 @@ use App\Actions\Masters\LedgerActions;
 use App\Enums\VoucherType;
 use App\Filament\App\Pages\Reports;
 use App\Filament\App\Resources\Suppliers\SupplierResource;
+use App\Filament\App\Support\HistoryAction;
 use App\Filament\App\Support\VoucherLinks;
 use App\Filament\Concerns\RunsDomainActions;
 use App\Filament\Support\Records;
 use App\Models\Ledger;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
 
@@ -32,14 +34,19 @@ class EditSupplier extends EditRecord
         return [
             Action::make('newVoucher')->label('New purchase')->icon('heroicon-o-plus')
                 ->url(fn () => VoucherLinks::create(VoucherType::Purchase, Records::as($this->record, Ledger::class)->id)),
-            Action::make('statement')->label('Statement')->icon('heroicon-o-document-text')
-                ->url(fn () => Reports::getUrl(['report' => 'ledger', 'ledger_id' => Records::as($this->record, Ledger::class)->id])),
-            Action::make('delete')->label('Delete')->color('danger')->icon('heroicon-o-trash')->requiresConfirmation()
-                ->hidden(fn () => Records::as($this->record, Ledger::class)->is_system)
-                ->action(function () {
-                    $this->domain(fn () => app(LedgerActions::class)->delete(Records::as($this->record, Ledger::class)));
-                    $this->redirect(SupplierResource::getUrl());
-                }),
+            ActionGroup::make([
+                Action::make('purchases')->label('Purchases')->icon('heroicon-o-shopping-cart')
+                    ->url(fn () => Reports::link(['report' => 'purchase-register', 'party_id' => Records::as($this->record, Ledger::class)->id, 'group_by' => 'none'])),
+                Action::make('statement')->label('Statement')->icon('heroicon-o-document-text')
+                    ->url(fn () => Reports::link(['report' => 'ledger', 'ledger_id' => Records::as($this->record, Ledger::class)->id])),
+                HistoryAction::make(),
+                Action::make('delete')->label('Delete')->color('danger')->icon('heroicon-o-trash')->requiresConfirmation()
+                    ->hidden(fn () => Records::as($this->record, Ledger::class)->is_system)
+                    ->action(function () {
+                        $this->domain(fn () => app(LedgerActions::class)->delete(Records::as($this->record, Ledger::class)));
+                        $this->redirect(SupplierResource::getUrl());
+                    }),
+            ])->label('More')->icon('heroicon-m-ellipsis-vertical')->button()->color('gray'),
         ];
     }
 }

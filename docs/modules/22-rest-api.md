@@ -83,13 +83,13 @@ Every app request should send `X-App-Platform: android|ios` and `X-App-Version: 
 ### Masters (all under `/companies/{company}`)
 | Resource | Routes |
 |---|---|
-| Groups | `GET, POST /groups` · `GET, PUT, DELETE /groups/{id}` · `GET /groups/{id}/summary` (`?tree=1` on index) |
-| Ledgers | `GET, POST /ledgers` · `GET, PUT, DELETE /ledgers/{id}` · `GET /ledgers/{id}/statement` · `GET /ledgers/{id}/balance?date=` · `GET /ledgers/{id}/outstanding-bills` |
-| Clients | `GET, POST /clients` · `GET, PUT, DELETE /clients/{id}` · `GET /clients/{id}/history` · `GET /clients/{id}/outstanding` (id = ledger id) |
+| Groups | `GET, POST /groups` · `GET, PUT, DELETE /groups/{id}` · `GET /groups/{id}/summary` (`?tree=1` on index) · `GET /groups/{id}/audit` |
+| Ledgers | `GET, POST /ledgers` · `GET, PUT, DELETE /ledgers/{id}` · `GET /ledgers/{id}/statement` · `GET /ledgers/{id}/balance?date=` · `GET /ledgers/{id}/outstanding-bills` · `GET /ledgers/{id}/audit` |
+| Clients | `GET, POST /clients` · `GET, PUT, DELETE /clients/{id}` · `GET /clients/{id}/history` (their vouchers) · `GET /clients/{id}/audit` (change history) · `GET /clients/{id}/outstanding` (id = ledger id) |
 | Suppliers | same as clients under `/suppliers` |
 | Categories | `GET, POST /categories` · `PUT, DELETE /categories/{id}` |
 | Units (company) | `GET, POST /units` · `PUT, DELETE /units/{id}` |
-| Products | Fields include `description` (printed under the item name on invoices; empty optional numbers = 0). `GET, POST /products` (filters: search, category_id, gst_rate, active, low_stock=1 → stock ≤ min_stock_alert, same paginated envelope) · `GET, PUT, DELETE /products/{id}` · `GET /products/{id}/stock-ledger` |
+| Products | Fields include `description` (printed under the item name on invoices; empty optional numbers = 0). `GET, POST /products` (filters: search, category_id, gst_rate, active, low_stock=1 → stock ≤ min_stock_alert, same paginated envelope) · `GET, PUT, DELETE /products/{id}` · `GET /products/{id}/stock-ledger` · `GET /products/{id}/audit` |
 | Stock | `GET /stock?as_of=` |
 
 ### Vouchers (all under `/companies/{company}`)
@@ -107,6 +107,10 @@ Per-type endpoints (preferred by the app):
 
 Each base path: `GET` (list; filters `from`, `to`, `fy`, `party_id`, `status`, `search`), `POST` (create), `GET /{id}`, `PUT /{id}` (edit). **No DELETE.**
 Generic: `GET /vouchers?type=&from=&to=` (Day-Book style list), `GET /vouchers/{id}/history` (audit).
+
+**History / audit (T-140).** `GET /vouchers/{id}/history` and the masters' `GET …/{id}/audit` return, newest first:
+`[{id, event: created|updated|cancelled|deleted, event_label: "Created"|"Edited"|…, user, user_id, at (ISO 8601), ip, summary ("Rate, Narration changed"), changes: [{field, label, from, to}], old, new}]`.
+`changes` lists only fields that really changed, with display values (names instead of ids, dates `d-m-Y`, Yes/No); voucher lines are compared by position (`label` "Line 2", "Line 3 added", "Line 1 removed"; value like `Cement: 3 × ₹350.00 + GST 18% = ₹1,239.00`). `old`/`new` are the raw snapshots. Saves that change nothing are not logged. Masters (ledgers, clients, suppliers, products, groups, company and its settings) are logged from 18 Dec 2026; vouchers since launch.
 `GET /{id}` (and create/edit/cancel responses) also return names for display: `party {id, name, gstin, mobile, state_code}`, `cash_bank_ledger {id, name}`, `main_ledger {id, name}`, `place_of_supply {id, name, code}`, `original_voucher {id, voucher_number, date}`; each item has `product_name`, `ledger_name`, `unit_code`, and each allocation `bill_no`; `entries: [{ledger_id, ledger_name, debit, credit}]` are the posted Dr/Cr lines (T-137).
 `POST /{id}/duplicate` returns a pre-filled unsaved payload. `POST /{id}/cancel` body `{reason}`.
 `GET /{id}/pdf?format=classic|modern|compact|tally|miracle&copy=original|duplicate|triplicate` → `application/pdf`.

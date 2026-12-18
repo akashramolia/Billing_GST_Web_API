@@ -21,6 +21,38 @@ final class Audit
         return $data;
     }
 
+    /** The signed-in user (web session or API token), if any. */
+    public static function actor(): ?User
+    {
+        $user = auth()->user();
+
+        return $user instanceof User ? $user : null;
+    }
+
+    /**
+     * Logs a master save (T-140): "created" for a new record, "updated" only when a field really changed.
+     *
+     * @param  array<string, mixed>|null  $before  snapshot taken before the save, null for a new record
+     */
+    public static function saved(Model $model, ?array $before): void
+    {
+        if ($before === null) {
+            self::log($model, 'created', null, self::actor());
+
+            return;
+        }
+        if ((new AuditTrail)->changes($before, self::snapshot($model)) === []) {
+            return;
+        }
+        self::log($model, 'updated', $before, self::actor());
+    }
+
+    /** Logs a master delete; call it before the row is removed. */
+    public static function deleted(Model $model): void
+    {
+        self::log($model, 'deleted', self::snapshot($model), self::actor());
+    }
+
     /** @param array<string, mixed>|null $before */
     public static function log(Model $model, string $event, ?array $before, ?User $user): void
     {
