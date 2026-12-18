@@ -83,13 +83,13 @@ Every app request should send `X-App-Platform: android|ios` and `X-App-Version: 
 ### Masters (all under `/companies/{company}`)
 | Resource | Routes |
 |---|---|
-| Groups | `GET, POST /groups` · `GET, PUT, DELETE /groups/{id}` · `GET /groups/{id}/summary` (`?tree=1` on index) |
-| Ledgers | `GET, POST /ledgers` · `GET, PUT, DELETE /ledgers/{id}` · `GET /ledgers/{id}/statement` · `GET /ledgers/{id}/balance?date=` · `GET /ledgers/{id}/outstanding-bills` |
-| Clients | `GET, POST /clients` · `GET, PUT, DELETE /clients/{id}` · `GET /clients/{id}/history` · `GET /clients/{id}/outstanding` (id = ledger id) |
+| Groups | `GET, POST /groups` · `GET, PUT, DELETE /groups/{id}` · `GET /groups/{id}/summary` (`?tree=1` on index) · `GET /groups/{id}/audit` |
+| Ledgers | `GET, POST /ledgers` · `GET, PUT, DELETE /ledgers/{id}` · `GET /ledgers/{id}/statement` · `GET /ledgers/{id}/balance?date=` · `GET /ledgers/{id}/outstanding-bills` · `GET /ledgers/{id}/audit` |
+| Clients | `GET, POST /clients` · `GET, PUT, DELETE /clients/{id}` · `GET /clients/{id}/history` (their vouchers) · `GET /clients/{id}/audit` (change history) · `GET /clients/{id}/outstanding` (id = ledger id) |
 | Suppliers | same as clients under `/suppliers` |
 | Categories | `GET, POST /categories` · `PUT, DELETE /categories/{id}` |
 | Units (company) | `GET, POST /units` · `PUT, DELETE /units/{id}` |
-| Products | Fields include `description` (printed under the item name on invoices; empty optional numbers = 0). `GET, POST /products` (filters: search, category_id, gst_rate, active, low_stock=1 → stock ≤ min_stock_alert, same paginated envelope) · `GET, PUT, DELETE /products/{id}` · `GET /products/{id}/stock-ledger` |
+| Products | Fields include `description` (printed under the item name on invoices; empty optional numbers = 0). `GET, POST /products` (filters: search, category_id, gst_rate, active, low_stock=1 → stock ≤ min_stock_alert, same paginated envelope) · `GET, PUT, DELETE /products/{id}` · `GET /products/{id}/stock-ledger` · `GET /products/{id}/audit` |
 | Stock | `GET /stock?as_of=` |
 
 ### Vouchers (all under `/companies/{company}`)
@@ -107,6 +107,10 @@ Per-type endpoints (preferred by the app):
 
 Each base path: `GET` (list; filters `from`, `to`, `fy`, `party_id`, `status`, `search`), `POST` (create), `GET /{id}`, `PUT /{id}` (edit). **No DELETE.**
 Generic: `GET /vouchers?type=&from=&to=` (Day-Book style list), `GET /vouchers/{id}/history` (audit).
+
+**History / audit (T-142).** `GET /vouchers/{id}/history` and the masters' `GET …/{id}/audit` return, newest first:
+`[{id, event: created|updated|cancelled|deleted, event_label: "Created"|"Edited"|…, user, user_id, at (ISO 8601), ip, summary ("Rate, Narration changed"), changes: [{field, label, from, to}], old, new}]`.
+`changes` lists only fields that really changed, with display values (names instead of ids, dates `d-m-Y`, Yes/No); voucher lines are compared by position (`label` "Line 2", "Line 3 added", "Line 1 removed"; value like `Cement: 3 × 350.00 + GST 18% = 1,239.00`; money fields use Indian grouping). `old`/`new` are the raw snapshots. Saves that change nothing are not logged. Masters (ledgers, clients, suppliers, products, groups, company and its settings) are logged from 18 Dec 2026; vouchers since launch.
 `GET /{id}` (and create/edit/cancel responses) also return names for display: `party {id, name, gstin, mobile, state_code}`, `cash_bank_ledger {id, name}`, `main_ledger {id, name}`, `place_of_supply {id, name, code}`, `original_voucher {id, voucher_number, date}`; each item has `product_name`, `ledger_name`, `unit_code`, and each allocation `bill_no`; `entries: [{ledger_id, ledger_name, debit, credit}]` are the posted Dr/Cr lines (T-137).
 `POST /{id}/duplicate` returns a pre-filled unsaved payload. `POST /{id}/cancel` body `{reason}`.
 `GET /{id}/pdf?format=classic|modern|compact|tally|miracle&copy=original|duplicate|triplicate` → `application/pdf`.
@@ -145,7 +149,7 @@ Response `data` includes computed `voucher_number`, line taxes, `taxable_total`,
 `GET /companies/{company}/reports/{key}` with `from, to, fy, group_by, party_id, product_id, category_id, ledger_id, group_id, monthly, export=pdf|xlsx`. Keys: see modules 16 and 17 (e.g. `sales-register`, `gst-rate-wise`, `trial-balance`, `profit-loss`, `balance-sheet`, `day-book`, `ledger`).
 JSON: `{ data: rows[], meta: { title, columns: [{key, label, type}], totals: {...}, summary: [{key, label, value, type, sub?}], row_count, filters: {...}, filter_labels: [{label, value}] } }`. `filter_labels` names the party / ledger / product / category / group the report is filtered by (empty when unfiltered); PDF and XLSX print it in the header and no longer print the summary. `group_by=date` is the same as `none` (voucher-wise). `summary` = up to 4 headline figures from the totals (first = main figure; `type` money|qty|int|text, `value` a decimal string, or display text such as `"1,400.00 Cr"` for `text`). Customer-wise sales rows carry `ledger_id` (null for cash). With `export` → binary file (branded PDF / formatted XLSX, module 16).
 
-**P&L and Balance Sheet formats (T-140).** `profit-loss`, `pl-summary`, `balance-sheet` accept `style=tally|miracle` (default tally), `detail=detailed|condensed`, `layout=horizontal|vertical`, `expand`, `percent`, `show_zero`, `gross_profit`, `profit_to_capital` (booleans 0/1) and `scale=none|thousands|lakhs|crores`; PDF/XLSX follow them. `meta.statement` = `{kind: pl|bs, format, options, left_title, right_title, amount_label, scale_label, sections: [{title, left: block[], right: block[], left_total, right_total}]}`; `block` = `{name, kind: group|stock|carry|result|difference, amount, percent?, group_id?, total_label?, lines: [{name, amount, percent?, level, ledger_id?, group_id?, is_group?}]}`. Amounts are decimal strings (null = nil, negative = against the side, print as `(-)`). Tally prints a block's amount in the outer column and line amounts in the inner column; Miracle prints amount before the name and the block total (with `total_label`) under the lines. `data` rows = the same figures flat: `{side, section, name, amount, kind, level, ledger_id?}`.
+**P&L and Balance Sheet formats (T-142).** `profit-loss`, `pl-summary`, `balance-sheet` accept `style=tally|miracle` (default tally), `detail=detailed|condensed`, `layout=horizontal|vertical`, `expand`, `percent`, `show_zero`, `gross_profit`, `profit_to_capital` (booleans 0/1) and `scale=none|thousands|lakhs|crores`; PDF/XLSX follow them. `meta.statement` = `{kind: pl|bs, format, options, left_title, right_title, amount_label, scale_label, sections: [{title, left: block[], right: block[], left_total, right_total}]}`; `block` = `{name, kind: group|stock|carry|result|difference, amount, percent?, group_id?, total_label?, lines: [{name, amount, percent?, level, ledger_id?, group_id?, is_group?}]}`. Amounts are decimal strings (null = nil, negative = against the side, print as `(-)`). Tally prints a block's amount in the outer column and line amounts in the inner column; Miracle prints amount before the name and the block total (with `total_label`) under the lines. `data` rows = the same figures flat: `{side, section, name, amount, kind, level, ledger_id?}`.
 
 ### Import / export
 `GET /import-templates/{type}` (type = `clients|suppliers|products|ledgers`, xlsx with headings + one example row, which is ignored on import).

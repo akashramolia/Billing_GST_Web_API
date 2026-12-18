@@ -1,5 +1,5 @@
 {{--
-    Tally / Miracle T-format P&L and Balance Sheet (T-140). Shared by the web page and the PDF.
+    Tally / Miracle T-format P&L and Balance Sheet (T-142). Shared by the web page and the PDF.
     Params: $st (meta.statement), $links (ledger id => url, optional).
 --}}
 @php($L = \App\Domain\Reports\StatementLayout::class)

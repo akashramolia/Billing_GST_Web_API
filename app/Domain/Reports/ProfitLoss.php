@@ -6,7 +6,7 @@ namespace App\Domain\Reports;
 
 /**
  * Profit & Loss A/c with trading section and FIFO closing stock (module 17 #7).
- * Tally or Miracle T-format (T-140): meta.statement holds the two-sided layout; rows are the same
+ * Tally or Miracle T-format (T-142): meta.statement holds the two-sided layout; rows are the same
  * figures as a flat list (side, particulars, amount).
  */
 class ProfitLoss extends Report

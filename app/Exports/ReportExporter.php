@@ -48,7 +48,7 @@ final class ReportExporter
     {
         $landscape = count($meta['columns']) > 6;
         if (! empty($meta['statement'])) {
-            // Tally / Miracle T statement (T-140); the vertical layout is a single column.
+            // Tally / Miracle T statement (T-142); the vertical layout is a single column.
             $landscape = false;
         }
         $pdf = Pdf::loadView(! empty($meta['statement']) ? 'pdf.reports.statement' : 'pdf.reports.generic', [

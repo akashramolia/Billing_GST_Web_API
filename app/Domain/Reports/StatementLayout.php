@@ -7,7 +7,7 @@ namespace App\Domain\Reports;
 use App\Support\Money;
 
 /**
- * Turns a FinalStatement into printable lines for the web page, PDF and Excel (T-140).
+ * Turns a FinalStatement into printable lines for the web page, PDF and Excel (T-142).
  *
  * Each side becomes a list of lines {text, inner, outer, pct, style, indent, ledger_id}:
  *  - Tally:   [Particulars | inner amount | outer amount] — group name with its total in the outer

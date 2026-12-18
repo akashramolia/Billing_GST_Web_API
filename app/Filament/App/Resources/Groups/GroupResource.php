@@ -74,7 +74,7 @@ class GroupResource extends Resource
                     Action::make('ledgers')->label('Ledgers in this group')->icon(Heroicon::OutlinedBookOpen)
                         ->url(fn (AccountGroup $record) => static::ledgersUrl($record)),
                     Action::make('summary')->label('Group summary report')->icon(Heroicon::OutlinedChartBar)
-                        ->url(fn (AccountGroup $record) => Reports::getUrl(['report' => 'group-summary', 'group_id' => $record->id])),
+                        ->url(fn (AccountGroup $record) => Reports::link(['report' => 'group-summary', 'group_id' => $record->id])),
                     Action::make('subGroup')->label('Add sub-group')->icon(Heroicon::OutlinedPlus)
                         ->url(fn (AccountGroup $record) => static::getUrl('create', ['parent' => $record->id])),
                 ]),

@@ -22,7 +22,7 @@ final class ReportRegistry
         return $out;
     }
 
-    /** Validation for the P&L / Balance Sheet format options (T-140). @return array<string, list<string>> */
+    /** Validation for the P&L / Balance Sheet format options (T-142). @return array<string, list<string>> */
     public static function statementRules(): array
     {
         return [

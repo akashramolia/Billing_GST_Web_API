@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Reports;
 
 /**
- * Balance Sheet as of a date (module 17 #8), Tally or Miracle T-format (T-140). meta.statement holds
+ * Balance Sheet as of a date (module 17 #8), Tally or Miracle T-format (T-142). meta.statement holds
  * the two-sided layout; rows are the same figures as a flat list.
  */
 class BalanceSheet extends Report

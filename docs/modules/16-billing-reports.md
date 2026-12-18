@@ -39,3 +39,6 @@ GSTR-1 (B2B, B2CL, B2CS, CDNR, HSN, docs issued) with JSON export, GSTR-3B summa
 ## Acceptance criteria
 - Monthly summary totals = Sales register totals for the same period.
 - GST rate-wise total tax = Σ Output tax ledger credits for the period (tie-out test).
+
+## Web menu (T-141)
+The web panel's Reports menu has four sub-menus: **Sales & purchase** (sales, purchase, GST, outstanding), **Stock**, **Books & registers** and **Final accounts**. Each page lists its reports as chips grouped under small headings; there is no report dropdown. The grouping lives in `App\Filament\App\Pages\Reports::SECTIONS`.

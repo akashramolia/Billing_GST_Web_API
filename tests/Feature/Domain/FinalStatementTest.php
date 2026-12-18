@@ -11,7 +11,7 @@ use Laravel\Sanctum\Sanctum;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
 /**
- * T-140 known answers: Tally and Miracle P&L / Balance Sheet.
+ * T-142 known answers: Tally and Miracle P&L / Balance Sheet.
  * Books: capital 1,00,000 Cr, cash 1,00,000 Dr; job-work income 10,000 (direct), rent 3,000
  * (indirect), TDS receivable 500 put under Duties & Taxes (a liability group with a debit balance).
  * Gross profit 10,000; net profit 7,000.

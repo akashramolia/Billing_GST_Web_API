@@ -56,3 +56,6 @@ Notation: T = taxable total, C/S/I = CGST/SGST/IGST totals, R = round off (+ mea
 - Edit doesn't create duplicate entries (entry count for voucher stable).
 - Cancel removes effect from TB, stock, outstanding; number remains used.
 - Concurrent creates produce unique sequential numbers.
+
+## History (T-140)
+Every voucher and master has a **History** item in its ⋮ / More menu (no History tab). It lists who created, edited, cancelled or deleted the record, when, and for an edit each changed field with its old and new value. See `docs/modules/22-rest-api.md` § History / audit.

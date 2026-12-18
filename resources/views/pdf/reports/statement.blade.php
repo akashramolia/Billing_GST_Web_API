@@ -2,7 +2,7 @@
 <html>
 <head>
 <meta charset="utf-8">
-{{-- Tally / Miracle P&L and Balance Sheet PDF (T-140): centred header like both packages print. --}}
+{{-- Tally / Miracle P&L and Balance Sheet PDF (T-142): centred header like both packages print. --}}
 @php($st = $meta['statement'])
 @php($miracle = $st['format'] === 'miracle')
 <style>

@@ -15,7 +15,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
 /**
- * Two-sided ("T") Profit & Loss and Balance Sheet in Tally or Miracle style (module 17, T-140).
+ * Two-sided ("T") Profit & Loss and Balance Sheet in Tally or Miracle style (module 17, T-142).
  *
  * Tally:   P&L = Trading part (Opening Stock, Purchase, Direct exp | Sales, Direct inc, Closing Stock,
  *          Gross Profit c/o) then P&L part (Indirect exp, Nett Profit | Gross Profit b/f, Indirect inc).

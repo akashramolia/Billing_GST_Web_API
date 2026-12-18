@@ -16,7 +16,7 @@ use PhpOffice\PhpSpreadsheet\Worksheet\PageSetup;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 /**
- * XLSX of a Tally / Miracle P&L or Balance Sheet (T-140): same two sides and lines as the PDF.
+ * XLSX of a Tally / Miracle P&L or Balance Sheet (T-142): same two sides and lines as the PDF.
  * Tally side = Particulars | inner | outer (| %); Miracle side = Amount (| %) | Particulars.
  */
 final class StatementSpreadsheet
