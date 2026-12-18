@@ -21,15 +21,15 @@
     .st th { font-size: 8px; font-weight: bold; padding: 5px 4px; border-top: 0.8px solid #111827; border-bottom: 0.8px solid #111827; }
     .st td { padding: 1.6px 4px; vertical-align: top; }
     .st .st-t { text-align: left; }
-    .st .st-n { text-align: right; white-space: nowrap; width: 62px; }
-    .st .st-mid, .st .st-gap { border-left: 0.8px solid #111827; }
-    .st .st-gap { width: 0; padding: 0; }
+    .st .st-n { text-align: right; white-space: nowrap; }
+    .st .st-t { word-wrap: break-word; }
+    .st .st-mid { border-left: 0.8px solid #111827; }
     .st .st-head, .st .st-head-a, .st .st-result, .st .st-result-a, .st .st-side, .st .st-subtotal, .st .st-subtotal-a { font-weight: bold; }
     .st .st-side { padding-top: 8px; text-transform: uppercase; }
     .st .st-sub, .st .st-sub-a { font-style: italic; }
     .st-miracle .st-total-a { font-weight: bold; border-top: 0.6px solid #111827; }
     .st .st-total { font-style: italic; }
-    .st .st-p { color: #4b5563; width: 34px; }
+    .st .st-p { color: #4b5563; }
     .st .st-sec td { font-weight: bold; padding: 6px 4px 3px; text-decoration: underline; }
     .st .st-tot td { font-weight: bold; border-top: 0.8px solid #111827; border-bottom: 0.8px solid #111827; padding: 4px; }
     .st a { color: #111827; text-decoration: none; }
@@ -40,7 +40,7 @@
 </head>
 <body>
     <div class="hd">
-        @if ($logo)<img src="{{ $logo }}" style="max-height:34px;max-width:100px"><br>@endif
+        @if ($logo)<img src="{{ $logo }}" style="max-height:60px;max-width:240px;margin-bottom:4px"><br>@endif
         <div class="co">{{ $company->name }}</div>
         <div class="ad">
             @if ($address !== ''){{ $address }}<br>@endif

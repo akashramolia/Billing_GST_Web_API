@@ -8,9 +8,11 @@
 @php($vertical = ($st['options']['layout'] ?? 'horizontal') === 'vertical')
 @php($links = $links ?? [])
 @php($span = ($miracle ? 2 : 3) + ($pct ? 1 : 0))
-@php($cells = function (?array $c) use ($miracle, $pct, $L, $links) {
+@php($cells = function (?array $c, bool $mid = false) use ($miracle, $pct, $L, $links) {
+    // $mid: right-hand side; its first cell draws the middle line.
+    $m = $mid ? ' st-mid' : '';
     if ($c === null) {
-        return str_repeat('<td class="st-e"></td>', ($miracle ? 2 : 3) + ($pct ? 1 : 0));
+        return '<td class="st-e'.$m.'"></td>'.str_repeat('<td class="st-e"></td>', ($miracle ? 1 : 2) + ($pct ? 1 : 0));
     }
     $style = $c['style'] ?? 'line';
     $pad = 'padding-left:'.(6 + 14 * (int) ($c['indent'] ?? 0)).'px';
@@ -20,21 +22,32 @@
     }
     $p = $pct ? '<td class="st-n st-p">'.(isset($c['pct']) && $c['pct'] !== null ? e($c['pct']).'%' : '').'</td>' : '';
     if ($miracle) {
-        $amt = '<td class="st-n st-'.$style.'-a">'.e($L::fmt($c['inner'] ?? null)).'</td>';
+        $amt = '<td class="st-n st-'.$style.'-a'.$m.'">'.e($L::fmt($c['inner'] ?? null)).'</td>';
         return $amt.$p.'<td class="st-t st-'.$style.'" style="'.$pad.'">'.$text.'</td>';
     }
-    return '<td class="st-t st-'.$style.'" style="'.$pad.'">'.$text.'</td>'
+    return '<td class="st-t st-'.$style.$m.'" style="'.$pad.'">'.$text.'</td>'
         .'<td class="st-n st-in st-'.$style.'-a">'.e($L::fmt($c['inner'] ?? null)).'</td>'
         .'<td class="st-n st-out st-'.$style.'-a">'.e($L::fmt($c['outer'] ?? null)).'</td>'.$p;
 })
-<table class="st {{ $miracle ? 'st-miracle' : 'st-tally' }}">
+@php($side = $vertical ? 100 : 50)
+@php($amtW = $vertical ? 18 : 13)
+@php($pctW = $pct ? ($vertical ? 8 : 6) : 0)
+@php($colW = $miracle ? [$amtW, ...($pct ? [$pctW] : []), $side - $amtW - $pctW] : [$side - 2 * $amtW - $pctW, $amtW, $amtW, ...($pct ? [$pctW] : [])])
+{{-- Fixed column widths: each side is exactly half the page (Akash 18 Dec). --}}
+<table class="st {{ $miracle ? 'st-miracle' : 'st-tally' }}" style="table-layout:fixed">
+    <colgroup>
+        @foreach ($vertical ? [0] : [0, 1] as $i)
+            @foreach ($colW as $w)<col style="width:{{ $w }}%">@endforeach
+        @endforeach
+    </colgroup>
     <thead>
         <tr>
             @foreach ($vertical ? ['Particulars'] : [$st['left_title'], $st['right_title']] as $h)
+                @php($mh = $loop->first ? '' : ' st-mid')
                 @if ($miracle)
-                    <th class="st-n">Amount</th>@if ($pct)<th class="st-n">%</th>@endif<th class="st-t {{ $loop->first ? '' : 'st-mid' }}">{{ $h }}</th>
+                    <th class="st-n{{ $mh }}" style="width:{{ $amtW }}%">Amount</th>@if ($pct)<th class="st-n" style="width:{{ $pctW }}%">%</th>@endif<th class="st-t" style="width:{{ $side - $amtW - $pctW }}%">{{ $h }}</th>
                 @else
-                    <th class="st-t {{ $loop->first ? '' : 'st-mid' }}">{{ $h }}</th><th class="st-n" colspan="2">{{ $st['amount_label'] }}</th>@if ($pct)<th class="st-n">%</th>@endif
+                    <th class="st-t{{ $mh }}" style="width:{{ $side - 2 * $amtW - $pctW }}%">{{ $h }}</th><th class="st-n" colspan="2" style="width:{{ 2 * $amtW }}%">{{ $st['amount_label'] }}</th>@if ($pct)<th class="st-n" style="width:{{ $pctW }}%">%</th>@endif
                 @endif
             @endforeach
         </tr>
@@ -45,16 +58,16 @@
                 <tr class="st-sec"><td colspan="{{ $vertical ? $span : 2 * $span }}">{{ $s['title'] }}</td></tr>
             @endif
             @foreach ($s['rows'] as [$a, $b])
-                <tr>{!! $cells($a) !!}@unless ($vertical)<td class="st-gap"></td>{!! $cells($b) !!}@endunless</tr>
+                <tr>{!! $cells($a) !!}@unless ($vertical){!! $cells($b, true) !!}@endunless</tr>
             @endforeach
             @unless ($vertical)
                 <tr class="st-tot">
                     @foreach ($s['totals'] as $i => $t)
-                        @if ($i === 1)<td class="st-gap"></td>@endif
+                        @php($mt = $i === 1 ? ' st-mid' : '')
                         @if ($miracle)
-                            <td class="st-n">{{ $L::fmt($t) }}</td>@if ($pct)<td></td>@endif<td class="st-t">{{ $i === 0 ? '' : '' }}</td>
+                            <td class="st-n{{ $mt }}">{{ $L::fmt($t) }}</td>@if ($pct)<td></td>@endif<td class="st-t"></td>
                         @else
-                            <td class="st-t">Total</td><td></td><td class="st-n">{{ $L::fmt($t) }}</td>@if ($pct)<td></td>@endif
+                            <td class="st-t{{ $mt }}">Total</td><td></td><td class="st-n">{{ $L::fmt($t) }}</td>@if ($pct)<td></td>@endif
                         @endif
                     @endforeach
                 </tr>

@@ -74,9 +74,8 @@
         .rpt .st th { background: var(--soft); color: var(--mut); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; padding: 10px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
         .rpt .st td { padding: 4px 8px; vertical-align: top; }
         .rpt .st .st-t { text-align: left; }
-        .rpt .st .st-n { text-align: right; white-space: nowrap; width: 1%; }
-        .rpt .st .st-mid, .rpt .st .st-gap { border-left: 1px solid var(--line); }
-        .rpt .st .st-gap { width: 0; padding: 0; }
+        .rpt .st .st-n { text-align: right; white-space: nowrap; }
+        .rpt .st .st-mid { border-left: 1px solid var(--line); }
         .rpt .st .st-head, .rpt .st .st-head-a, .rpt .st .st-result, .rpt .st .st-result-a, .rpt .st .st-side { font-weight: 700; }
         .rpt .st .st-side { color: var(--p); padding-top: 12px; text-transform: uppercase; font-size: 12px; }
         .rpt .st .st-subtotal, .rpt .st .st-subtotal-a { font-weight: 700; border-top: 1px solid var(--line); }
