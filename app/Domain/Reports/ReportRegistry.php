@@ -22,6 +22,17 @@ final class ReportRegistry
         return $out;
     }
 
+    /** Validation for the P&L / Balance Sheet format options (T-142). @return array<string, list<string>> */
+    public static function statementRules(): array
+    {
+        return [
+            'style' => ['nullable', 'in:tally,miracle'], 'detail' => ['nullable', 'in:detailed,condensed'],
+            'layout' => ['nullable', 'in:horizontal,vertical'], 'scale' => ['nullable', 'in:none,thousands,lakhs,crores'],
+            'expand' => ['nullable', 'boolean'], 'percent' => ['nullable', 'boolean'], 'show_zero' => ['nullable', 'boolean'],
+            'profit_to_capital' => ['nullable', 'boolean'], 'gross_profit' => ['nullable', 'boolean'],
+        ];
+    }
+
     public static function make(string $key): Report
     {
         $f = self::factories()[$key] ?? null;

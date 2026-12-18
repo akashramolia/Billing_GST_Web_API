@@ -24,7 +24,9 @@ final class ReportExporter
     {
         $name = Str::slug($company->name.' '.$meta['title'].' '.($meta['filters']['from'] ?? '').' '.($meta['filters']['to'] ?? ''));
         if ($format === 'xlsx') {
-            $book = (new ReportSpreadsheet)->build($company, $rows, $meta);
+            $book = ! empty($meta['statement'])
+                ? (new StatementSpreadsheet)->build($company, $meta)
+                : (new ReportSpreadsheet)->build($company, $rows, $meta);
 
             return new StreamedResponse(function () use ($book): void {
                 (new Xlsx($book))->save('php://output');
@@ -45,7 +47,11 @@ final class ReportExporter
     public function pdf(Company $company, array $rows, array $meta): \Barryvdh\DomPDF\PDF
     {
         $landscape = count($meta['columns']) > 6;
-        $pdf = Pdf::loadView('pdf.reports.generic', [
+        if (! empty($meta['statement'])) {
+            // Tally / Miracle T statement (T-142); the vertical layout is a single column.
+            $landscape = false;
+        }
+        $pdf = Pdf::loadView(! empty($meta['statement']) ? 'pdf.reports.statement' : 'pdf.reports.generic', [
             'company' => $company,
             'rows' => $rows,
             'meta' => $meta,

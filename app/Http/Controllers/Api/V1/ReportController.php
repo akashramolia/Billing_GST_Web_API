@@ -31,6 +31,7 @@ final class ReportController extends Controller
             'ledger_id' => ['nullable', 'integer'], 'group_id' => ['nullable', 'integer'], 'voucher_type' => ['nullable', 'string'],
             'side' => ['nullable', 'in:output,input'], 'net_of_notes' => ['nullable', 'boolean'], 'low_stock' => ['nullable', 'boolean'],
             'include_cancelled' => ['nullable', 'boolean'], 'export' => ['nullable', 'in:pdf,xlsx'],
+            ...ReportRegistry::statementRules(),
         ]);
         $report = ReportRegistry::make($key);
         [$rows, $meta] = $report->run($filters);

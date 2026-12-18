@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\App\Pages;
 
 use App\Domain\Exceptions\DomainException;
+use App\Domain\Reports\FinalStatement;
 use App\Domain\Reports\ReportRegistry;
 use App\Filament\App\Support\VoucherLinks;
 use App\Filament\App\Support\WorkingYear;
@@ -19,6 +20,7 @@ use Carbon\CarbonImmutable;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Toggle;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Pages\Page;
@@ -68,6 +70,39 @@ class Reports extends Page implements HasForms
 
     #[Url]
     public ?int $group_id = null;
+
+    /** P&L / Balance Sheet: Tally or Miracle format and its options (T-142). */
+    #[Url]
+    public ?string $st_style = null;
+
+    #[Url]
+    public ?string $st_detail = null;
+
+    #[Url]
+    public ?string $st_layout = null;
+
+    #[Url]
+    public ?string $st_scale = null;
+
+    #[Url]
+    public bool $st_expand = false;
+
+    #[Url]
+    public bool $st_percent = false;
+
+    #[Url]
+    public bool $st_show_zero = false;
+
+    /** Miracle: this year's profit goes into the capital ledgers. */
+    #[Url]
+    public bool $st_profit_to_capital = true;
+
+    /** Trading part with Gross Profit (Tally default on, Miracle default off). */
+    #[Url]
+    public bool $st_gross_profit = true;
+
+    /** Reports drawn as a Tally / Miracle T statement. */
+    public const STATEMENTS = ['profit-loss', 'pl-summary', 'balance-sheet'];
 
     /** Column to sort by (flat reports only) and direction. */
     #[Url]
@@ -205,6 +240,28 @@ class Reports extends Page implements HasForms
                 Select::make('group_id')->label('Group')->searchable()->live()
                     ->options(fn () => AccountGroup::query()->orderBy('name')->pluck('name', 'id'))
                     ->visible($is('group-summary')),
+                Select::make('st_style')->label('Format')->live()->placeholder('Tally format')
+                    ->options(FinalStatement::FORMATS)
+                    ->visible($is(...self::STATEMENTS)),
+                Select::make('st_detail')->label('View')->live()->placeholder('Detailed')
+                    ->options(['detailed' => 'Detailed', 'condensed' => 'Condensed'])
+                    ->visible($is('profit-loss', 'balance-sheet')),
+                Select::make('st_layout')->label('Layout')->live()->placeholder('Horizontal (T)')
+                    ->options(['horizontal' => 'Horizontal (T)', 'vertical' => 'Vertical'])
+                    ->visible($is(...self::STATEMENTS)),
+                Select::make('st_scale')->label('Amounts in')->live()->placeholder('Rupees')
+                    ->options(['none' => 'Rupees', 'thousands' => 'Thousands', 'lakhs' => 'Lakhs', 'crores' => 'Crores'])
+                    ->visible($is(...self::STATEMENTS)),
+                Grid::make(5)->columnSpanFull()->visible($is(...self::STATEMENTS))->schema([
+                    Toggle::make('st_expand')->label('Expand all levels')->live()
+                        ->visible(fn ($get) => ($get('st_style') ?? 'tally') === 'tally' && $get('st_detail') !== 'condensed' && $this->reportKey() !== 'pl-summary'),
+                    Toggle::make('st_percent')->label('Show percentages')->live(),
+                    Toggle::make('st_show_zero')->label('Show zero balances')->live(),
+                    Toggle::make('st_gross_profit')->label('Show gross profit (trading)')->live()
+                        ->visible(fn () => $this->reportKey() !== 'balance-sheet'),
+                    Toggle::make('st_profit_to_capital')->label('Transfer profit to capital')->live()
+                        ->visible(fn ($get) => $get('st_style') === 'miracle'),
+                ]),
                 Select::make('group_by')->label('Group by')->live()
                     ->options(['none' => 'Invoice', 'day' => 'Day', 'month' => 'Month', 'year' => 'Year', 'party' => 'Party'])
                     ->visible($is('sales-register', 'purchase-register')),
@@ -223,7 +280,28 @@ class Reports extends Page implements HasForms
             'from' => $this->from ? substr($this->from, 0, 10) : null, 'to' => $this->to ? substr($this->to, 0, 10) : null,
             'ledger_id' => $this->ledger_id, 'party_id' => $this->party_id, 'product_id' => $this->product_id,
             'category_id' => $this->category_id, 'group_by' => $this->group_by, 'group_id' => $this->group_id,
-        ], fn ($v) => $v !== null && $v !== '');
+        ] + (in_array($this->reportKey(), self::STATEMENTS, true) ? [
+            'style' => $this->st_style, 'detail' => $this->st_detail, 'layout' => $this->st_layout, 'scale' => $this->st_scale,
+            'expand' => $this->st_expand ? 1 : null, 'percent' => $this->st_percent ? 1 : null, 'show_zero' => $this->st_show_zero ? 1 : null,
+            'profit_to_capital' => (int) $this->st_profit_to_capital, 'gross_profit' => (int) $this->st_gross_profit,
+        ] : []), fn ($v) => $v !== null && $v !== '');
+    }
+
+    /** Ledger statement links for the T statement's ledger lines. @param array<string, mixed> $st @return array<int, string> */
+    public function statementLinks(array $st): array
+    {
+        $out = [];
+        foreach ($st['sections'] as $s) {
+            foreach ([...$s['left'], ...$s['right']] as $b) {
+                foreach ($b['lines'] as $ln) {
+                    if (! empty($ln['ledger_id'])) {
+                        $out[(int) $ln['ledger_id']] = self::link(array_filter(['report' => 'ledger', 'ledger_id' => (int) $ln['ledger_id'], 'from' => $this->from, 'to' => $this->to]));
+                    }
+                }
+            }
+        }
+
+        return $out;
     }
 
     /** Selected report, falling back to the first report of this page's section. */
@@ -303,6 +381,14 @@ class Reports extends Page implements HasForms
         };
 
         return [$range[0]?->toDateString(), $range[1]?->toDateString()];
+    }
+
+    /** A new format starts from its own defaults for the format-specific switches. */
+    public function updatedStStyle(): void
+    {
+        $this->st_profit_to_capital = true;
+        $this->st_gross_profit = $this->st_style !== 'miracle';
+        $this->st_expand = false;
     }
 
     public function updatedReport(): void
