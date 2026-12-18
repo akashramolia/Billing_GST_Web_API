@@ -20,7 +20,9 @@ class Register extends BaseRegister
             TextInput::make('name')->label('Your name')->required()->maxLength(255)->autofocus(),
             TextInput::make('business_name')->label('Business name')->required()->maxLength(150),
             $this->getEmailFormComponent(),
-            TextInput::make('mobile')->label('Mobile')->tel()->regex('/^[6-9]\d{9}$/')->maxLength(10),
+            TextInput::make('mobile')->label('Mobile')->tel()->required()->regex('/^[6-9]\d{9}$/')->maxLength(10)
+                ->unique('users', 'mobile')
+                ->validationMessages(['regex' => 'Enter a 10 digit Indian mobile number.', 'unique' => 'This mobile number is already registered.']),
             $this->getPasswordFormComponent(),
             $this->getPasswordConfirmationFormComponent(),
         ]);

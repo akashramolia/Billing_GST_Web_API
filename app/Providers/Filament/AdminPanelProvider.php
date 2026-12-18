@@ -3,6 +3,7 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Pages\Auth\EditProfile;
+use App\Filament\Support\ChangePasswordAction;
 use App\Filament\Support\InitialsAvatar;
 use App\Filament\Support\ThemeMenuAction;
 use App\Http\Middleware\ApplyUserTheme;
@@ -32,7 +33,8 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login()
-            ->userMenuItems([ThemeMenuAction::make()])
+            ->passwordReset()
+            ->userMenuItems([ThemeMenuAction::make(), ChangePasswordAction::make()])
             ->profile(EditProfile::class, isSimple: false)
             ->defaultAvatarProvider(InitialsAvatar::class)
             ->colors(['primary' => Color::hex('#1B27C1'), 'warning' => Color::hex('#EA8B0F'), 'gray' => Color::Slate])

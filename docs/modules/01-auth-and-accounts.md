@@ -18,12 +18,13 @@ Sender: `info.aristo.org@gmail.com` (D9). Sent via Gmail SMTP (`smtp.gmail.com:5
 2. After email verification the user is sent to "Create your first company" (module 03).
 3. Login with email + password; throttled 5/min. Suspended account → generic "Account suspended, contact support".
 4. After login: if the account has 1 company → open it; if many → company picker; if none → create company.
-5. Password reset link valid 60 min. Changing password revokes other sessions/tokens.
-6. Email uniqueness is global (one email = one user).
+5. Password reset link valid 60 min. Changing password revokes other sessions/tokens. Every change or reset (API, web, emailed link) is audit-logged and emails the owner "Your Aristo password was changed" (`PasswordActions`, T-143).
+6. Email uniqueness is global (one email = one user). Mobile is required at sign-up and unique across users (T-145).
+8. Every self sign-up emails the super admins with the new user's details (`SignupAlert`, T-144; module 02).
 7. Every sign-up / login / password change is recorded in the audit/security log.
 
 ## Screens (web)
-`/billing/register`, `/billing/login`, `/billing/forgot-password`, `/billing/reset-password/{token}`, `/billing/verify-email`, profile page inside the app panel (name, business name, email, mobile, theme, plan, change password, devices, Delete account with password confirm; rules in `ProfileActions`, shared with the API).
+`/billing/register`, `/billing/login`, `/billing/forgot-password`, `/billing/reset-password/{token}`, `/billing/verify-email`, profile page inside the app panel (name, business name, email, mobile, theme, plan, change password (also in the user menu of both panels; the admin login has "Forgot password?" too), devices, Delete account with password confirm; rules in `ProfileActions`, shared with the API).
 
 ## API
 `POST /auth/register`, `POST /auth/login` (email, password, device_name → token, user), `POST /auth/logout`, `POST /auth/forgot-password`, `POST /auth/reset-password`, `GET /auth/me`, `PUT /auth/me`, `PUT /auth/password`, `GET /auth/devices`, `DELETE /auth/devices/{id}`, `POST /auth/email/resend`, `POST /auth/delete-account` (password confirm; account marked for deletion, tokens revoked, data purged after 30 days by a scheduled job). Public web page `/billing/delete-account` explains the process (store listing link).
