@@ -18,9 +18,9 @@ Sender: `info.aristo.org@gmail.com` (D9). Sent via Gmail SMTP (`smtp.gmail.com:5
 2. After email verification the user is sent to "Create your first company" (module 03).
 3. Login with email + password; throttled 5/min. Suspended account → generic "Account suspended, contact support".
 4. After login: if the account has 1 company → open it; if many → company picker; if none → create company.
-5. Password reset link valid 60 min. Changing password revokes other sessions/tokens. Every change or reset (API, web, emailed link) is audit-logged and emails the owner "Your Aristo password was changed" (`PasswordActions`, T-140).
-6. Email uniqueness is global (one email = one user). Mobile is required at sign-up and unique across users (T-142).
-8. Every self sign-up emails the super admins with the new user's details (`SignupAlert`, T-141; module 02).
+5. Password reset link valid 60 min. Changing password revokes other sessions/tokens. Every change or reset (API, web, emailed link) is audit-logged and emails the owner "Your Aristo password was changed" (`PasswordActions`, T-143).
+6. Email uniqueness is global (one email = one user). Mobile is required at sign-up and unique across users (T-145).
+8. Every self sign-up emails the super admins with the new user's details (`SignupAlert`, T-144; module 02).
 7. Every sign-up / login / password change is recorded in the audit/security log.
 
 ## Screens (web)

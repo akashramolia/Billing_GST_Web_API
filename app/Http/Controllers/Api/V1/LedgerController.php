@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\Masters\LedgerActions;
+use App\Domain\Accounting\AuditTrail;
 use App\Domain\Accounting\LedgerBalances;
 use App\Domain\Accounting\PostingEngine;
 use App\Domain\Reports\LedgerStatement;
@@ -173,6 +174,14 @@ final class LedgerController extends Controller
             ->orderByDesc('date')->orderByDesc('id')->paginate(ApiResponse::perPage());
 
         return ApiResponse::paginated($page, VoucherResource::class);
+    }
+
+    /** Change history (who changed what) of a ledger, client or supplier (T-140). */
+    public function audit(Request $request, Company $company, Ledger $ledger): JsonResponse
+    {
+        $this->assertParty($request, $ledger);
+
+        return ApiResponse::data(AuditTrail::present($ledger));
     }
 
     private function assertParty(Request $request, Ledger $ledger): void

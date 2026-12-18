@@ -7,11 +7,13 @@ namespace App\Filament\App\Resources\Products\Pages;
 use App\Actions\Masters\ProductActions;
 use App\Filament\App\Pages\Reports;
 use App\Filament\App\Resources\Products\ProductResource;
+use App\Filament\App\Support\HistoryAction;
 use App\Filament\App\Support\VoucherForm;
 use App\Filament\Concerns\RunsDomainActions;
 use App\Filament\Support\Records;
 use App\Models\Product;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
 
@@ -61,13 +63,16 @@ class EditProduct extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('stock')->label('Stock register')->icon('heroicon-o-queue-list')
-                ->url(fn () => Reports::getUrl(['report' => 'stock-register', 'product_id' => Records::as($this->record, Product::class)->id])),
-            Action::make('delete')->color('danger')->icon('heroicon-o-trash')->requiresConfirmation()
-                ->action(function () {
-                    $this->domain(fn () => app(ProductActions::class)->delete(Records::as($this->record, Product::class)));
-                    $this->redirect(ProductResource::getUrl());
-                }),
+            ActionGroup::make([
+                Action::make('stock')->label('Stock register')->icon('heroicon-o-queue-list')
+                    ->url(fn () => Reports::link(['report' => 'stock-register', 'product_id' => Records::as($this->record, Product::class)->id])),
+                HistoryAction::make(),
+                Action::make('delete')->color('danger')->icon('heroicon-o-trash')->requiresConfirmation()
+                    ->action(function () {
+                        $this->domain(fn () => app(ProductActions::class)->delete(Records::as($this->record, Product::class)));
+                        $this->redirect(ProductResource::getUrl());
+                    }),
+            ])->label('More')->icon('heroicon-m-ellipsis-vertical')->button()->color('gray'),
         ];
     }
 }

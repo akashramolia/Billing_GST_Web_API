@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions\Masters;
 
+use App\Domain\Accounting\Audit;
 use App\Domain\Accounting\CompanyProvisioner;
 use App\Domain\Exceptions\DomainException;
 use App\Domain\Gst\GstinValidator;
@@ -44,7 +45,9 @@ final class CompanyActions
         if (isset($data['settings'])) {
             $data['settings'] = array_merge($company->settings ?? [], array_intersect_key($data['settings'], config('billing.default_settings')));
         }
+        $before = Audit::snapshot($company);
         $company->fill($data)->save();
+        Audit::saved($company, $before);
 
         return $company;
     }
@@ -52,8 +55,10 @@ final class CompanyActions
     /** @param array<string, mixed> $settings */
     public function updateSettings(Company $company, array $settings): Company
     {
+        $before = Audit::snapshot($company);
         $company->settings = array_merge(config('billing.default_settings'), $company->settings ?? [], array_intersect_key($settings, config('billing.default_settings')));
         $company->save();
+        Audit::saved($company, $before);
 
         return $company;
     }

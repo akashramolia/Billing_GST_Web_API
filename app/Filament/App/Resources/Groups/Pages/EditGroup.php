@@ -6,10 +6,12 @@ namespace App\Filament\App\Resources\Groups\Pages;
 
 use App\Actions\Masters\GroupActions;
 use App\Filament\App\Resources\Groups\GroupResource;
+use App\Filament\App\Support\HistoryAction;
 use App\Filament\Concerns\RunsDomainActions;
 use App\Filament\Support\Records;
 use App\Models\AccountGroup;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
 
@@ -30,12 +32,15 @@ class EditGroup extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('delete')->color('danger')->icon('heroicon-o-trash')->requiresConfirmation()
-                ->hidden(fn () => Records::as($this->record, AccountGroup::class)->is_system)
-                ->action(function () {
-                    $this->domain(fn () => app(GroupActions::class)->delete(Records::as($this->record, AccountGroup::class)));
-                    $this->redirect(GroupResource::getUrl());
-                }),
+            ActionGroup::make([
+                HistoryAction::make(),
+                Action::make('delete')->color('danger')->icon('heroicon-o-trash')->requiresConfirmation()
+                    ->hidden(fn () => Records::as($this->record, AccountGroup::class)->is_system)
+                    ->action(function () {
+                        $this->domain(fn () => app(GroupActions::class)->delete(Records::as($this->record, AccountGroup::class)));
+                        $this->redirect(GroupResource::getUrl());
+                    }),
+            ])->label('More')->icon('heroicon-m-ellipsis-vertical')->button()->color('gray'),
         ];
     }
 }
