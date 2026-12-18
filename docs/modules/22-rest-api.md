@@ -108,7 +108,7 @@ Per-type endpoints (preferred by the app):
 Each base path: `GET` (list; filters `from`, `to`, `fy`, `party_id`, `status`, `search`), `POST` (create), `GET /{id}`, `PUT /{id}` (edit). **No DELETE.**
 Generic: `GET /vouchers?type=&from=&to=` (Day-Book style list), `GET /vouchers/{id}/history` (audit).
 
-**History / audit (T-142).** `GET /vouchers/{id}/history` and the masters' `GET …/{id}/audit` return, newest first:
+**History / audit (T-140).** `GET /vouchers/{id}/history` and the masters' `GET …/{id}/audit` return, newest first:
 `[{id, event: created|updated|cancelled|deleted, event_label: "Created"|"Edited"|…, user, user_id, at (ISO 8601), ip, summary ("Rate, Narration changed"), changes: [{field, label, from, to}], old, new}]`.
 `changes` lists only fields that really changed, with display values (names instead of ids, dates `d-m-Y`, Yes/No); voucher lines are compared by position (`label` "Line 2", "Line 3 added", "Line 1 removed"; value like `Cement: 3 × 350.00 + GST 18% = 1,239.00`; money fields use Indian grouping). `old`/`new` are the raw snapshots. Saves that change nothing are not logged. Masters (ledgers, clients, suppliers, products, groups, company and its settings) are logged from 18 Dec 2026; vouchers since launch.
 `GET /{id}` (and create/edit/cancel responses) also return names for display: `party {id, name, gstin, mobile, state_code}`, `cash_bank_ledger {id, name}`, `main_ledger {id, name}`, `place_of_supply {id, name, code}`, `original_voucher {id, voucher_number, date}`; each item has `product_name`, `ledger_name`, `unit_code`, and each allocation `bill_no`; `entries: [{ledger_id, ledger_name, debit, credit}]` are the posted Dr/Cr lines (T-137).
