@@ -73,33 +73,33 @@ class Reports extends Page implements HasForms
 
     /** P&L / Balance Sheet: Tally or Miracle format and its options (T-140). */
     #[Url]
-    public ?string $style = null;
+    public ?string $st_style = null;
 
     #[Url]
-    public ?string $detail = null;
+    public ?string $st_detail = null;
 
     #[Url]
-    public ?string $layout = null;
+    public ?string $st_layout = null;
 
     #[Url]
-    public ?string $scale = null;
+    public ?string $st_scale = null;
 
     #[Url]
-    public bool $expand = false;
+    public bool $st_expand = false;
 
     #[Url]
-    public bool $percent = false;
+    public bool $st_percent = false;
 
     #[Url]
-    public bool $show_zero = false;
+    public bool $st_show_zero = false;
 
     /** Miracle: this year's profit goes into the capital ledgers. */
     #[Url]
-    public bool $profit_to_capital = true;
+    public bool $st_profit_to_capital = true;
 
     /** Trading part with Gross Profit (Tally default on, Miracle default off). */
     #[Url]
-    public bool $gross_profit = true;
+    public bool $st_gross_profit = true;
 
     /** Reports drawn as a Tally / Miracle T statement. */
     public const STATEMENTS = ['profit-loss', 'pl-summary', 'balance-sheet'];
@@ -173,27 +173,27 @@ class Reports extends Page implements HasForms
                 Select::make('group_id')->label('Group')->searchable()->live()
                     ->options(fn () => AccountGroup::query()->orderBy('name')->pluck('name', 'id'))
                     ->visible(fn ($get) => $get('report') === 'group-summary'),
-                Select::make('style')->label('Format')->live()->placeholder('Tally format')
+                Select::make('st_style')->label('Format')->live()->placeholder('Tally format')
                     ->options(FinalStatement::FORMATS)
                     ->visible(fn ($get) => in_array($get('report'), self::STATEMENTS, true)),
-                Select::make('detail')->label('View')->live()->placeholder('Detailed')
+                Select::make('st_detail')->label('View')->live()->placeholder('Detailed')
                     ->options(['detailed' => 'Detailed', 'condensed' => 'Condensed'])
                     ->visible(fn ($get) => in_array($get('report'), ['profit-loss', 'balance-sheet'], true)),
-                Select::make('layout')->label('Layout')->live()->placeholder('Horizontal (T)')
+                Select::make('st_layout')->label('Layout')->live()->placeholder('Horizontal (T)')
                     ->options(['horizontal' => 'Horizontal (T)', 'vertical' => 'Vertical'])
                     ->visible(fn ($get) => in_array($get('report'), self::STATEMENTS, true)),
-                Select::make('scale')->label('Amounts in')->live()->placeholder('Rupees')
+                Select::make('st_scale')->label('Amounts in')->live()->placeholder('Rupees')
                     ->options(['none' => 'Rupees', 'thousands' => 'Thousands', 'lakhs' => 'Lakhs', 'crores' => 'Crores'])
                     ->visible(fn ($get) => in_array($get('report'), self::STATEMENTS, true)),
                 Grid::make(5)->columnSpanFull()->visible(fn ($get) => in_array($get('report'), self::STATEMENTS, true))->schema([
-                    Toggle::make('expand')->label('Expand all levels')->live()
-                        ->visible(fn ($get) => ($get('style') ?? 'tally') === 'tally' && $get('detail') !== 'condensed' && $get('report') !== 'pl-summary'),
-                    Toggle::make('percent')->label('Show percentages')->live(),
-                    Toggle::make('show_zero')->label('Show zero balances')->live(),
-                    Toggle::make('gross_profit')->label('Show gross profit (trading)')->live()
+                    Toggle::make('st_expand')->label('Expand all levels')->live()
+                        ->visible(fn ($get) => ($get('st_style') ?? 'tally') === 'tally' && $get('st_detail') !== 'condensed' && $get('report') !== 'pl-summary'),
+                    Toggle::make('st_percent')->label('Show percentages')->live(),
+                    Toggle::make('st_show_zero')->label('Show zero balances')->live(),
+                    Toggle::make('st_gross_profit')->label('Show gross profit (trading)')->live()
                         ->visible(fn ($get) => $get('report') !== 'balance-sheet'),
-                    Toggle::make('profit_to_capital')->label('Transfer profit to capital')->live()
-                        ->visible(fn ($get) => $get('style') === 'miracle'),
+                    Toggle::make('st_profit_to_capital')->label('Transfer profit to capital')->live()
+                        ->visible(fn ($get) => $get('st_style') === 'miracle'),
                 ]),
                 Select::make('group_by')->label('Group by')->live()
                     ->options(['none' => 'Invoice', 'day' => 'Day', 'month' => 'Month', 'year' => 'Year', 'party' => 'Party'])
@@ -214,9 +214,9 @@ class Reports extends Page implements HasForms
             'ledger_id' => $this->ledger_id, 'party_id' => $this->party_id, 'product_id' => $this->product_id,
             'category_id' => $this->category_id, 'group_by' => $this->group_by, 'group_id' => $this->group_id,
         ] + (in_array($this->reportKey(), self::STATEMENTS, true) ? [
-            'style' => $this->style, 'detail' => $this->detail, 'layout' => $this->layout, 'scale' => $this->scale,
-            'expand' => $this->expand ? 1 : null, 'percent' => $this->percent ? 1 : null, 'show_zero' => $this->show_zero ? 1 : null,
-            'profit_to_capital' => (int) $this->profit_to_capital, 'gross_profit' => (int) $this->gross_profit,
+            'style' => $this->st_style, 'detail' => $this->st_detail, 'layout' => $this->st_layout, 'scale' => $this->st_scale,
+            'expand' => $this->st_expand ? 1 : null, 'percent' => $this->st_percent ? 1 : null, 'show_zero' => $this->st_show_zero ? 1 : null,
+            'profit_to_capital' => (int) $this->st_profit_to_capital, 'gross_profit' => (int) $this->st_gross_profit,
         ] : []), fn ($v) => $v !== null && $v !== '');
     }
 
@@ -310,11 +310,11 @@ class Reports extends Page implements HasForms
     }
 
     /** A new format starts from its own defaults for the format-specific switches. */
-    public function updatedStyle(): void
+    public function updatedStStyle(): void
     {
-        $this->profit_to_capital = true;
-        $this->gross_profit = $this->style !== 'miracle';
-        $this->expand = false;
+        $this->st_profit_to_capital = true;
+        $this->st_gross_profit = $this->st_style !== 'miracle';
+        $this->st_expand = false;
     }
 
     public function updatedReport(): void
