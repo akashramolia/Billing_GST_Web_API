@@ -168,6 +168,9 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | T-137 | Voucher view data: `GET /{type}/{id}` returns ledger/product names on lines, bill numbers on allocations, party / cash-bank / main ledger objects and the posted Dr/Cr `entries`, so the app's receipt view no longer shows "-" for the ledger | 22 | P0 | Review | 100% | Receipt and theme redesign wait for Akash's OK on samples |
 | T-138 | Receipt / payment / journal PDF redesign (Akash 18 Dec, sample approved): report-style header with logo, "Received from / Paid to", outlined amount box, bill-wise settlement ("Against INV/…"), mode/ref, amount in words, signatory | 19 | P0 | Review | 100% | `pdf/vouchers/ledger_voucher.blade.php`, `VoucherPdf::billNos` |
 | T-139 | Web panel theme like the report page (sample approved): soft table headers, striped rows, light totals row, dot section headings, thin accent on dashboard stats; never a box filled with colour | 02 | P0 | Review | 100% | CSS in `filament/theme-head.blade.php` |
+| T-140 | Password self-service (Akash 18 Dec): "Change password" in the user menu of both panels and on the profile page (current / new / confirm, new must differ); "Forgot password?" on the admin login too; every change or reset signs out the app on all devices, is audit-logged and emails the owner "Your Aristo password was changed" | 01 | P0 | Review | 100% | `PasswordActions` (shared by API + web), `ChangePasswordAction`, `PasswordChangedNotification` (queued) |
+| T-141 | Sign-up email to the platform admin (Akash 18 Dec): every self sign-up (web or app) emails all super admins the name, business, email, mobile, source (Web / Mobile app + platform/version), plan, time (IST), subscriber ID, total subscribers and a link to the subscriber in the admin panel | 02 | P0 | Review | 100% | `SignupAlert` listens to Laravel's and Filament's `Registered` events; `NewSignupNotification` (queued). Subscribers added by an admin don't send it |
+| T-142 | Mobile number required at sign-up and unique across users (Akash 18 Dec): API register, web sign-up, profile (web + `PUT /auth/me`), admin "add subscriber" and group admins | 01 | P0 | Review | 100% | Validation only (no DB unique index, so existing duplicate numbers on live don't block deploy). Message: "This mobile number is already registered." |
 
 ## 7. Dashboard & settings
 
@@ -253,6 +256,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 
 | Date | Change |
 |---|---|
+| 2026-12-18 | T-140..T-142: change password in the web user menu + profile, forgot password on the admin login, "password changed" email, sign-up email to super admins, mobile required + unique. |
 | 2026-12-18 | T-138 receipt/payment/journal PDF redesign and T-139 web theme (report-page look on every screen; colour only on accents, never a filled box). Akash approved both samples. |
 | 2026-12-18 | T-135..T-137: app Sales Register "Date-wise" error fixed (`group_by=date` accepted); summary boxes removed from the web report page, PDF/print and Excel; reports filtered by party/ledger/product/category/group name it in the header (`meta.filter_labels`); voucher detail API returns names (lines, allocations' bill numbers, party, cash/bank, entries). |
 | 2026-12-17 | T-097..T-099 reports redesign (Akash approved the sample): new web report page, branded PDF and formatted Excel for all reports. API adds `meta.summary` (headline tiles) and `meta.row_count`; customer-wise sales rows carry `ledger_id` for drill-down. |

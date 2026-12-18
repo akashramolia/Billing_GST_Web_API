@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Actions\Account\PasswordActions;
 use App\Actions\Account\ProfileActions;
 use App\Domain\Saas\AccountProvisioner;
 use App\Domain\Saas\SubscriberAdmin;
@@ -26,16 +27,22 @@ use Laravel\Sanctum\PersonalAccessToken;
 /** Module 01 — API auth with Sanctum personal access tokens. */
 final class AuthController extends Controller
 {
+    /** Mobile is required at sign-up and unique across all users (Akash, 18 Dec). */
+    public const MOBILE_MESSAGES = [
+        'mobile.regex' => 'Enter a 10 digit Indian mobile number.',
+        'mobile.unique' => 'This mobile number is already registered.',
+    ];
+
     public function register(Request $request, AccountProvisioner $provisioner): JsonResponse
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'business_name' => ['required', 'string', 'max:150'],
             'email' => ['required', 'email:rfc', 'max:150', 'unique:users,email'],
-            'mobile' => ['nullable', 'regex:/^[6-9]\d{9}$/'],
+            'mobile' => ['required', 'regex:/^[6-9]\d{9}$/', 'unique:users,mobile'],
             'password' => ['required', 'confirmed', PasswordRule::min(8)],
             'device_name' => ['required', 'string', 'max:100'],
-        ]);
+        ], self::MOBILE_MESSAGES);
 
         $user = $provisioner->register($data);
         event(new Registered($user));
@@ -144,10 +151,10 @@ final class AuthController extends Controller
     {
         $data = $request->validate([
             'name' => ['sometimes', 'required', 'string', 'max:100'],
-            'mobile' => ['sometimes', 'nullable', 'regex:/^[6-9]\d{9}$/'],
+            'mobile' => ['sometimes', 'nullable', 'regex:/^[6-9]\d{9}$/', Rule::unique('users', 'mobile')->ignore($request->user()->id)],
             'theme' => ['sometimes', Rule::in(Themes::keys())],
             'business_name' => ['sometimes', 'required', 'string', 'max:150'],
-        ]);
+        ], self::MOBILE_MESSAGES);
         app(ProfileActions::class)->update($request->user(), $data);
 
         return ApiResponse::data(self::user($request->user()));
@@ -160,9 +167,8 @@ final class AuthController extends Controller
             'password' => ['required', 'confirmed', PasswordRule::min(8)],
         ]);
         $user = $request->user();
-        $user->forceFill(['password' => $request->string('password')->toString()])->save();
         $current = $user->currentAccessToken();
-        $user->tokens()->when($current, fn ($q) => $q->whereKeyNot($current->id))->delete();
+        app(PasswordActions::class)->change($user, $request->string('password')->toString(), 'app', $current instanceof PersonalAccessToken ? (int) $current->getKey() : null);
 
         return ApiResponse::data(null, message: 'Password changed. Other devices were logged out.');
     }

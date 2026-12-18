@@ -72,11 +72,11 @@ final class AdminController extends Controller
             'name' => ['required', 'string', 'max:100'],
             'business_name' => ['required', 'string', 'max:150'],
             'email' => ['required', 'email:rfc', 'max:150', 'unique:users,email'],
-            'mobile' => ['nullable', 'regex:/^[6-9]\d{9}$/'],
+            'mobile' => ['nullable', 'regex:/^[6-9]\d{9}$/', 'unique:users,mobile'],
             'password' => ['nullable', 'string', PasswordRule::min(8)],
             'plan_id' => ['nullable', 'integer', 'exists:plans,id'],
             'admin_id' => ['nullable', 'integer'],
-        ]);
+        ], AuthController::MOBILE_MESSAGES);
         $account = $this->service->create($this->admin($request), $data);
 
         return ApiResponse::data(self::accountDetail($this->findAccount($account->id, $request)), status: 201,
@@ -183,7 +183,7 @@ final class AdminController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'email:rfc', 'max:150', 'unique:users,email'],
-            'mobile' => ['nullable', 'regex:/^[6-9]\d{9}$/'],
+            'mobile' => ['nullable', 'regex:/^[6-9]\d{9}$/', 'unique:users,mobile'],
             'password' => ['nullable', 'string', PasswordRule::min(8)],
         ]);
         $user = $this->service->createGroupAdmin($this->admin($request), $data);
@@ -197,7 +197,7 @@ final class AdminController extends Controller
         $groupAdmin = User::query()->where('admin_role', User::ROLE_GROUP)->findOrFail($id);
         $data = $request->validate([
             'name' => ['sometimes', 'required', 'string', 'max:100'],
-            'mobile' => ['sometimes', 'nullable', 'regex:/^[6-9]\d{9}$/'],
+            'mobile' => ['sometimes', 'nullable', 'regex:/^[6-9]\d{9}$/', Rule::unique('users', 'mobile')->ignore($groupAdmin->id)],
             'is_active' => ['sometimes', 'boolean'],
         ]);
         $user = $this->service->updateGroupAdmin($this->admin($request), $groupAdmin, $data);

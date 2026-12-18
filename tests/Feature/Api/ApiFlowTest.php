@@ -25,7 +25,7 @@ beforeEach(function () {
 
 it('registers, verifies gate and logs in', function () {
     $this->postJson('/api/v1/auth/register', [
-        'name' => 'New', 'business_name' => 'New Biz', 'email' => 'new@example.com',
+        'name' => 'New', 'business_name' => 'New Biz', 'email' => 'new@example.com', 'mobile' => '9876543210',
         'password' => 'Secret#123', 'password_confirmation' => 'Secret#123', 'device_name' => 'test',
     ])->assertCreated()->assertJsonPath('data.user.email_verified', false)->assertJsonStructure(['data' => ['token']]);
 

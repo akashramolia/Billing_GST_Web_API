@@ -9,6 +9,7 @@ use App\Filament\App\Pages\Tenancy\EditCompany;
 use App\Filament\App\Pages\Tenancy\RegisterCompany;
 use App\Filament\App\Support\WorkingYearMenuAction;
 use App\Filament\Pages\Auth\EditProfile;
+use App\Filament\Support\ChangePasswordAction;
 use App\Filament\Support\InitialsAvatar;
 use App\Filament\Support\ThemeMenuAction;
 use App\Http\Controllers\Web\PanelReportExportController;
@@ -48,7 +49,7 @@ class AppPanelProvider extends PanelProvider
             ->registration(Register::class)
             ->passwordReset()
             ->emailVerification()
-            ->userMenuItems([WorkingYearMenuAction::make(), ThemeMenuAction::make()])
+            ->userMenuItems([WorkingYearMenuAction::make(), ThemeMenuAction::make(), ChangePasswordAction::make()])
             ->profile(EditProfile::class, isSimple: true)
             ->defaultAvatarProvider(InitialsAvatar::class)
             ->colors(['primary' => Color::hex('#1B27C1'), 'warning' => Color::hex('#EA8B0F'), 'gray' => Color::Slate])

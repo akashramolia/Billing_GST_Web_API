@@ -33,7 +33,8 @@ class ListAccounts extends ListRecords
                         TextInput::make('name')->label('Owner name')->required()->maxLength(100),
                         TextInput::make('email')->label('Owner email')->email()->required()->maxLength(150)
                             ->unique(table: User::class, column: 'email'),
-                        TextInput::make('mobile')->tel()->regex('/^[6-9]\d{9}$/')->maxLength(10),
+                        TextInput::make('mobile')->tel()->regex('/^[6-9]\d{9}$/')->maxLength(10)->unique('users', 'mobile')
+                            ->validationMessages(['unique' => 'This mobile number is already registered.']),
                         Select::make('plan_id')->label('Plan')
                             ->options(fn () => Plan::query()->where('is_active', true)->orderBy('sort')->pluck('name', 'id')->all())
                             ->default(fn () => Plan::query()->where('code', 'free')->value('id'))

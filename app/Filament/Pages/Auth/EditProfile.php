@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Pages\Auth;
 
 use App\Actions\Account\ProfileActions;
+use App\Filament\Support\ChangePasswordAction;
 use App\Models\User;
 use App\Support\Ui\Themes;
 use Filament\Actions\Action;
@@ -30,19 +31,24 @@ class EditProfile extends BaseEditProfile
             TextInput::make('business_name')->label('Business name')->required()->maxLength(150)->visible($hasAccount)
                 ->afterStateHydrated(fn (TextInput $component) => $component->state($this->profileUser()->account?->name)),
             $this->getEmailFormComponent(),
-            TextInput::make('mobile')->label('Mobile')->tel()->regex('/^[6-9]\d{9}$/')
-                ->validationMessages(['regex' => 'Enter a 10 digit Indian mobile number.']),
+            TextInput::make('mobile')->label('Mobile')->tel()->regex('/^[6-9]\d{9}$/')->unique('users', 'mobile', ignoreRecord: true)
+                ->validationMessages(['regex' => 'Enter a 10 digit Indian mobile number.', 'unique' => 'This mobile number is already registered.']),
             Select::make('theme')->label('Theme')->options(Themes::options())->required()->native(false)
                 ->default(config('billing.default_theme'))->selectablePlaceholder(false),
             TextEntry::make('plan')->label('Plan')->visible($hasAccount)
                 ->state(fn (): string => $this->profileUser()->account->plan->name ?? 'Free'),
-            $this->getPasswordFormComponent(),
-            $this->getPasswordConfirmationFormComponent(),
-            $this->getCurrentPasswordFormComponent(),
+            Section::make('Password')->description('Change your password. Forgot it? Log out and use "Forgot password?" on the login page.')
+                ->schema([Actions::make([$this->changePasswordAction()])]),
             Section::make('Delete account')->visible($hasAccount)->collapsed()
                 ->description('Deletes your account and all its companies after 30 days.')
                 ->schema([Actions::make([$this->deleteAccountAction()])]),
         ]);
+    }
+
+    /** Same as the app's Change password screen (API PUT /auth/password). */
+    public function changePasswordAction(): Action
+    {
+        return ChangePasswordAction::make();
     }
 
     /** Same as the app's "Delete your account?" (API POST /auth/delete-account). */

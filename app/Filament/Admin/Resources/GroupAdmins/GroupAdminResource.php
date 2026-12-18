@@ -53,7 +53,8 @@ class GroupAdminResource extends Resource
         return $schema->components([
             TextInput::make('name')->required()->maxLength(100),
             TextInput::make('email')->email()->required()->maxLength(150)->unique(ignoreRecord: true)->disabledOn('edit'),
-            TextInput::make('mobile')->tel()->regex('/^[6-9]\d{9}$/')->maxLength(10),
+            TextInput::make('mobile')->tel()->regex('/^[6-9]\d{9}$/')->maxLength(10)->unique('users', 'mobile', ignoreRecord: true)
+                ->validationMessages(['unique' => 'This mobile number is already registered.']),
             TextInput::make('password')->password()->revealable()->minLength(8)->visibleOn('create')
                 ->helperText('Leave empty to email them a link to set their own password.'),
             Toggle::make('is_active')->label('Active')->default(true)->visibleOn('edit')

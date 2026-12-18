@@ -23,6 +23,8 @@ Owner's control room for the SaaS: see who subscribed, manage plans (future), su
 
 9. **Group admins** (T-04A, Akash 17 Dec): `users.admin_role` = super | group, `accounts.admin_id` = owning group admin. Only the platform (super) admin creates group admins (*Group admins* page) and can assign a subscriber to one. A group admin logs in to the admin panel and the app's admin area, adds subscribers (always theirs, default plan), and views, suspends, reactivates and impersonates only those; anything else is 404. Dashboard numbers are scoped the same way. Plans, App versions and Group admins pages are super only. Inactive group admins can't log in.
 
+10. **Sign-up email** (T-141, Akash 18 Dec): every self sign-up, on the web or in the app, emails all active super admins "New sign-up: {business}" with name, business name, email, mobile, source (Web / Mobile app with platform and version), plan, time (IST), subscriber ID, total subscribers and an "Open in admin panel" link. Queued (database queue, drained by the scheduler every minute). Subscribers an admin adds don't send it.
+
 ## Screens
 Filament resources: `AccountResource`, `PlanResource`, `AuditResource`; widgets: stats overview, sign-ups chart.
 
