@@ -63,6 +63,28 @@
         .rpt-extra { display: flex; flex-wrap: wrap; gap: 24px; padding: 12px 16px; font-size: 13px; border-top: 1px solid var(--line); }
         .rpt-extra span { color: var(--mut); }
         .rpt-empty { padding: 40px; text-align: center; color: var(--mut); }
+        /* Tally / Miracle T statement (T-140) */
+        .rpt .st { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+        .rpt .st th { background: var(--soft); color: var(--mut); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; padding: 10px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+        .rpt .st td { padding: 4px 8px; vertical-align: top; }
+        .rpt .st .st-t { text-align: left; }
+        .rpt .st .st-n { text-align: right; white-space: nowrap; width: 1%; }
+        .rpt .st .st-mid, .rpt .st .st-gap { border-left: 1px solid var(--line); }
+        .rpt .st .st-gap { width: 0; padding: 0; }
+        .rpt .st .st-head, .rpt .st .st-head-a, .rpt .st .st-result, .rpt .st .st-result-a, .rpt .st .st-side { font-weight: 700; }
+        .rpt .st .st-side { color: var(--p); padding-top: 12px; text-transform: uppercase; font-size: 12px; }
+        .rpt .st .st-subtotal, .rpt .st .st-subtotal-a { font-weight: 700; border-top: 1px solid var(--line); }
+        .rpt .st .st-sub, .rpt .st .st-sub-a { font-style: italic; }
+        .rpt .st .st-line, .rpt .st .st-line-a { color: var(--txt); }
+        .rpt .st-tally .st-in { color: var(--mut); }
+        .rpt .st-miracle .st-total-a { font-weight: 700; border-top: 1px solid var(--txt); }
+        .rpt .st .st-total { color: var(--mut); font-style: italic; }
+        .rpt .st .st-p { color: var(--mut); font-size: 12px; }
+        .rpt .st .st-sec td { background: var(--soft); font-weight: 700; color: var(--p); padding: 8px; }
+        .rpt .st .st-tot td { background: var(--navy); color: #fff; font-weight: 700; padding: 10px 8px; }
+        .rpt .st a.st-a { color: var(--p); }
+        .rpt .st a.st-a:hover { text-decoration: underline; }
+        .rpt .st-note { padding: 8px 12px; font-size: 12px; color: var(--mut); }
     </style>
 
     <div class="rpt">
@@ -105,6 +127,13 @@
         <div class="rpt-card" style="overflow:hidden">
             @if ($r['error'])
                 <div class="rpt-empty" style="color:#dc2626">{{ $r['error'] }}</div>
+            @elseif (! empty($meta['statement']))
+                <div class="rpt-tbar">
+                    <div class="c">{{ \App\Domain\Reports\FinalStatement::FORMATS[$meta['statement']['format']] }} · {{ $meta['statement']['amount_label'] }} · click a ledger to open it</div>
+                </div>
+                <div class="rpt-scroll">
+                    @include('reports.statement', ['st' => $meta['statement'], 'links' => $this->statementLinks($meta['statement'])])
+                </div>
             @else
                 <div class="rpt-tbar">
                     <div class="c">

@@ -101,11 +101,12 @@ final class FinalAccounts
     }
 
     /**
-     * Profit & Loss for a period inside one FY.
+     * Signed (+Dr) balance of every income/expense ledger for a period inside one FY (opening
+     * balances count only in the books' first year).
      *
-     * @return array<string, mixed>
+     * @return array<int, BigDecimal>
      */
-    public function profitAndLoss(string $from, string $to): array
+    public function plBalances(string $from, string $to): array
     {
         $company = app(CurrentCompany::class)->require();
         $fyStart = $this->fyStartFor($to);
@@ -113,15 +114,33 @@ final class FinalAccounts
         $groups = AccountGroup::query()->get()->keyBy('id');
         $sums = $this->entrySums($from, $to);
         $includeOpening = $firstFy && $from <= $company->books_begin_date->toDateString();
-
-        $sections = ['sales' => [], 'direct_income' => [], 'purchase' => [], 'direct_expenses' => [], 'indirect_income' => [], 'indirect_expenses' => []];
+        $out = [];
         foreach (Ledger::withTrashed()->get() as $l) {
             $primary = $this->primaryOf($groups, $l->group_id);
             if ($primary === null || $primary->nature->isBalanceSheet()) {
                 continue;
             }
-            $bal = ($sums[$l->id] ?? BigDecimal::zero())->plus($includeOpening ? $l->signedOpening() : BigDecimal::zero());
-            if ($bal->isZero()) {
+            $out[$l->id] = ($sums[$l->id] ?? BigDecimal::zero())->plus($includeOpening ? $l->signedOpening() : BigDecimal::zero());
+        }
+
+        return $out;
+    }
+
+    /**
+     * Profit & Loss for a period inside one FY.
+     *
+     * @return array<string, mixed>
+     */
+    public function profitAndLoss(string $from, string $to): array
+    {
+        $groups = AccountGroup::query()->get()->keyBy('id');
+        $balances = $this->plBalances($from, $to);
+
+        $sections = ['sales' => [], 'direct_income' => [], 'purchase' => [], 'direct_expenses' => [], 'indirect_income' => [], 'indirect_expenses' => []];
+        foreach (Ledger::withTrashed()->whereIn('id', array_keys($balances))->get() as $l) {
+            $primary = $this->primaryOf($groups, $l->group_id);
+            $bal = $balances[$l->id];
+            if ($primary === null || $bal->isZero()) {
                 continue;
             }
             $key = $primary->system_key && array_key_exists($primary->system_key, $sections)
