@@ -45,9 +45,22 @@
             @endif
 
             @if ($import->status === 'validated')
+                @if (($s['existing'] ?? 0) > 0)
+                    <p style="margin-top:12px;font-size:13px;color:#b45309">
+                        {{ $s['existing'] }} {{ $s['existing'] === 1 ? 'name already exists' : 'names already exist' }}.
+                        With "If name already exists: {{ ($this->data['on_existing'] ?? 'skip') === 'update' ? 'Update it' : 'Skip it' }}" above, {{ ($this->data['on_existing'] ?? 'skip') === 'update' ? 'they will be updated' : 'they will be skipped' }}.
+                    </p>
+                @endif
                 <div style="margin-top:16px">
                     <x-filament::button wire:click="commit" icon="heroicon-o-check" color="success">Import now</x-filament::button>
                 </div>
+            @elseif ($import->status === 'committed')
+                <p style="margin-top:12px;font-size:14px;font-weight:600">
+                    Imported: {{ $s['created'] ?? 0 }} new, {{ $s['updated'] ?? 0 }} updated, {{ $s['skipped'] ?? 0 }} skipped.
+                </p>
+                @if ((($s['created'] ?? 0) + ($s['updated'] ?? 0)) === 0)
+                    <p style="font-size:13px;color:#b45309">{{ \App\Filament\App\Pages\ImportData::nothingImportedHint($import) }}</p>
+                @endif
             @endif
         </x-filament::section>
     @endif

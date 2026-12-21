@@ -38,7 +38,7 @@ final class Dashboard
             ['key' => 'today_sales', 'label' => "Today's Sales", 'value' => Money::str($net($today, $today))],
             ['key' => 'month_sales', 'label' => 'Monthly Sales', 'value' => Money::str($net($monthStart, $today))],
             ['key' => 'fy_sales', 'label' => 'Sales (FY)', 'value' => Money::str($net($fyFrom, $fyTo))],
-            ['key' => 'total_purchase', 'label' => 'Total Purchase (FY)', 'value' => Money::str($sum('purchase', $fyFrom, $fyTo)->minus($sum('debit_note', $fyFrom, $fyTo)))],
+            self::purchaseTile($sum('purchase', $fyFrom, $fyTo), $sum('debit_note', $fyFrom, $fyTo)),
             ['key' => 'total_gst', 'label' => 'Net GST Payable (FY)', 'value' => Money::str($tax($fyFrom, $fyTo))],
             ['key' => 'month_gst', 'label' => 'Net GST (this month)', 'value' => Money::str($tax($monthStart, $today))],
             ['key' => 'total_customers', 'label' => 'Total Customers', 'value' => (string) count($debtors)],
@@ -84,5 +84,21 @@ final class Dashboard
             ],
             'low_stock' => array_slice($lowRows, 0, 10),
         ];
+    }
+
+    /**
+     * Total purchase as the Purchase Register shows it (Akash 21 Dec: the tile used to subtract
+     * debit notes and so didn't match the register). Debit notes and the net figure go in `sub`.
+     *
+     * @return array{key: string, label: string, value: string, sub?: string}
+     */
+    public static function purchaseTile(BigDecimal $purchases, BigDecimal $debitNotes): array
+    {
+        $tile = ['key' => 'total_purchase', 'label' => 'Total Purchase (FY)', 'value' => Money::str($purchases)];
+        if (! $debitNotes->isZero()) {
+            $tile['sub'] = 'Debit notes ₹ '.Money::format($debitNotes).' · net ₹ '.Money::format($purchases->minus($debitNotes));
+        }
+
+        return $tile;
     }
 }

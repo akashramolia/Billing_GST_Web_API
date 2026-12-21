@@ -221,9 +221,15 @@ final class MasterImporter
         unset($data['state'], $data['group'], $data['category'], $data['unit']);
 
         if (isset($raw['state'])) {
-            $state = State::query()->where('gst_code', str_pad((string) $raw['state'], 2, '0', STR_PAD_LEFT))
-                ->orWhere('name', (string) $raw['state'])->first();
+            $state = self::findState((string) $raw['state']);
             $state ? $data['state_id'] = $state->id : $errors['state'] = 'Unknown state "'.$raw['state'].'".';
+        } elseif (isset($raw['gstin'])) {
+            // No state given: take it from the GSTIN's first two digits, as the forms do.
+            $code = substr((string) GstinValidator::normalize((string) $raw['gstin']), 0, 2);
+            $fromGstin = ctype_digit($code) ? State::query()->where('gst_code', $code)->first() : null;
+            if ($fromGstin) {
+                $data['state_id'] = $fromGstin->id;
+            }
         }
         if (isset($data['opening_type'])) {
             $data['opening_type'] = strtolower(substr((string) $data['opening_type'], 0, 2));
@@ -299,17 +305,46 @@ final class MasterImporter
                     $data[$k] = (string) $data[$k];
                 }
             }
-            $this->products->save($data, $row['existing_id'] ? Product::query()->findOrFail($row['existing_id']) : null);
+            $product = $row['existing_id'] ? Product::query()->findOrFail($row['existing_id']) : null;
+            if ($product === null) {
+                // A deleted product with this name: bring it back instead of failing with "already exists".
+                $product = Product::onlyTrashed()->where('name', (string) $data['name'])->first();
+                $product?->restore();
+            }
+            $this->products->save($data, $product);
 
             return;
         }
         $existing = $row['existing_id'] ? Ledger::query()->findOrFail($row['existing_id']) : null;
+        if ($existing === null) {
+            // A deleted client/supplier/ledger with this name: bring it back instead of failing with "already exists".
+            $existing = Ledger::onlyTrashed()->where('name', (string) $data['name'])->first();
+            $existing?->restore();
+        }
         $party = match ($this->currentType) {
             'clients' => PartyType::Customer,
             'suppliers' => PartyType::Supplier,
             default => null,
         };
         $this->ledgers->save($data, $existing, $party);
+    }
+
+    /** A state by GST code ("24", "7"), name ("Gujarat") or "24-Gujarat" / "Gujarat (24)". */
+    private static function findState(string $value): ?State
+    {
+        $v = trim($value);
+        if (preg_match('/^\d{1,2}$/', $v)) {
+            return State::query()->where('gst_code', str_pad($v, 2, '0', STR_PAD_LEFT))->first();
+        }
+        $byName = State::query()->where('name', $v)->first();
+        if ($byName !== null) {
+            return $byName;
+        }
+        if (preg_match('/(?:^|\D)(\d{2})(?:\D|$)/', $v, $m)) {
+            return State::query()->where('gst_code', $m[1])->first();
+        }
+
+        return null;
     }
 
     private static function key(string $heading): string
@@ -325,7 +360,7 @@ final class MasterImporter
         if (is_float($v)) {
             $v = floor($v) === $v && abs($v) < 1e15 ? (string) (int) $v : rtrim(rtrim(number_format($v, 4, '.', ''), '0'), '.');
         }
-        $v = trim((string) $v);
+        $v = (string) preg_replace('/^[\s\x{00A0}\x{200B}-\x{200D}\x{2060}\x{FEFF}]+|[\s\x{00A0}\x{200B}-\x{200D}\x{2060}\x{FEFF}]+$/u', '', (string) $v);
         if ($v === '') {
             return null;
         }
