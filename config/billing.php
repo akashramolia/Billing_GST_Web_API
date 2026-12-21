@@ -48,10 +48,8 @@ return [
     // UI themes (same keys in the Flutter app). Stored per user in users.theme.
     'default_theme' => 'aristo',
     'themes' => [
-        'aristo' => ['label' => 'Aristo', 'primary' => '#1B27C1', 'accent' => '#EA8B0F', 'surface' => '#F6F7FB', 'dark' => false],
-        'aristo_dark' => ['label' => 'Aristo Dark', 'primary' => '#1B27C1', 'accent' => '#EA8B0F', 'surface' => '#0B1460', 'dark' => true],
-        'ocean' => ['label' => 'Ocean', 'primary' => '#0E7490', 'accent' => '#F59E0B', 'surface' => '#F4F8FA', 'dark' => false],
-        'emerald' => ['label' => 'Emerald', 'primary' => '#047857', 'accent' => '#F59E0B', 'surface' => '#F4F8F6', 'dark' => false],
-        'royal' => ['label' => 'Royal', 'primary' => '#6D28D9', 'accent' => '#F59E0B', 'surface' => '#F7F5FB', 'dark' => false],
+        // Akash 21 Dec: only light and dark. Older keys (ocean, emerald, royal) fall back to the default.
+        'aristo' => ['label' => 'Light', 'primary' => '#1B27C1', 'accent' => '#EA8B0F', 'surface' => '#F6F7FB', 'dark' => false],
+        'aristo_dark' => ['label' => 'Dark', 'primary' => '#1B27C1', 'accent' => '#EA8B0F', 'surface' => '#0B1460', 'dark' => true],
     ],
 ];
