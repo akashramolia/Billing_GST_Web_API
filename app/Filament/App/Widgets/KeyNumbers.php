@@ -28,6 +28,9 @@ class KeyNumbers extends StatsOverviewWidget
         return array_map(function (array $t) use ($counts) {
             $value = in_array($t['key'], $counts, true) ? (string) $t['value'] : '₹ '.Money::format($t['value']);
             $stat = Stat::make($t['label'], $value);
+            if (! empty($t['sub'])) {
+                $stat = $stat->description($t['sub']);
+            }
 
             return $t['key'] === 'low_stock' && (int) $t['value'] > 0 ? $stat->color('danger')->description('Below alert level') : $stat;
         }, DashboardData::get()['tiles']);
