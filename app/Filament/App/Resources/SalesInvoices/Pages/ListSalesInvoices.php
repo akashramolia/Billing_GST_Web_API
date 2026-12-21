@@ -37,7 +37,7 @@ class ListSalesInvoices extends ListRecords
                     DatePicker::make('to')->native(false)->displayFormat('d-m-Y')->required()->afterOrEqual('from')
                         ->default(fn () => WorkingYear::get()->end_date ?? now()),
                     TextInput::make('voucher_type')->label('Voucher type')->default('Sales')->maxLength(50)
-                        ->helperText('The sales voucher type name in your accounting software, for example Sales or Sales Online.'),
+                        ->helperText('The sales voucher type in your accounting software, for example Sales or Sales Online.'),
                 ])
                 ->action(function (array $data, TallySalesExportActions $actions): ?StreamedResponse {
                     /** @var Company $company */
