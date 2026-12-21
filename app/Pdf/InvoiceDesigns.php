@@ -15,8 +15,8 @@ final class InvoiceDesigns
         'classic' => ['Classic (bordered, A4)', 'Classic (A4)', 'pdf.invoices.classic', 'a4'],
         'modern' => ['Modern (clean, A4)', 'Modern (A4)', 'pdf.invoices.modern', 'a4'],
         'compact' => ['Compact (half page, A5)', 'Compact (A5)', 'pdf.invoices.compact', 'a5'],
-        'tally' => ['Tally format (A4)', 'Tally format (A4)', 'pdf.invoices.tally', 'a4'],
-        'miracle' => ['Miracle format (A4)', 'Miracle format (A4)', 'pdf.invoices.miracle', 'a4'],
+        'tally' => ['Traditional (boxed, A4)', 'Traditional (A4)', 'pdf.invoices.tally', 'a4'],
+        'miracle' => ['Memo style (A4)', 'Memo style (A4)', 'pdf.invoices.miracle', 'a4'],
     ];
 
     /** @return list<string> */

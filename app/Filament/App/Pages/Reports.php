@@ -240,7 +240,7 @@ class Reports extends Page implements HasForms
                 Select::make('group_id')->label('Group')->searchable()->live()
                     ->options(fn () => AccountGroup::query()->orderBy('name')->pluck('name', 'id'))
                     ->visible($is('group-summary')),
-                Select::make('st_style')->label('Format')->live()->placeholder('Tally format')
+                Select::make('st_style')->label('Format')->live()->placeholder('Standard T-format')
                     ->options(FinalStatement::FORMATS)
                     ->visible($is(...self::STATEMENTS)),
                 Select::make('st_detail')->label('View')->live()->placeholder('Detailed')

@@ -2,7 +2,7 @@
 @section('content')
 <div class="wrap">
     <section class="hero">
-        <h1>GST billing and accounting, the Tally way</h1>
+        <h1>GST billing and double-entry accounting, with Tally export</h1>
         <p>Make GST invoices, record purchases, receipts and payments, and get your trial balance, P&amp;L and GST reports. On the web and on your phone.</p>
         <a class="btn" href="{{ url('/app/register') }}">Create a free account</a>
         &nbsp; <a class="btn alt" href="{{ url('/app/login') }}">Log in</a>

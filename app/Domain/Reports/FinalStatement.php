@@ -31,7 +31,7 @@ use Illuminate\Support\Collection;
  */
 final class FinalStatement
 {
-    public const FORMATS = ['tally' => 'Tally format', 'miracle' => 'Miracle format'];
+    public const FORMATS = ['tally' => 'Standard T-format', 'miracle' => 'Amount-first T-format'];
 
     public const SCALES = ['none' => 1, 'thousands' => 1000, 'lakhs' => 100000, 'crores' => 10000000];
 
