@@ -48,8 +48,8 @@ class ImportData extends Page implements HasForms
             Grid::make(4)->schema([
                 Select::make('type')->label('What to import')->required()->live()
                     ->options(['clients' => 'Clients', 'suppliers' => 'Suppliers', 'products' => 'Products', 'ledgers' => 'Ledgers with opening balances']),
-                Select::make('mode')->required()->options(['valid_only' => 'Import valid rows, skip bad ones', 'all_or_nothing' => 'All or nothing']),
-                Select::make('on_existing')->label('If name already exists')->required()->options(['skip' => 'Skip it', 'update' => 'Update it']),
+                Select::make('mode')->required()->live()->options(['valid_only' => 'Import valid rows, skip bad ones', 'all_or_nothing' => 'All or nothing']),
+                Select::make('on_existing')->label('If name already exists')->required()->live()->options(['skip' => 'Skip it', 'update' => 'Update it']),
                 FileUpload::make('file')->label('Excel file (.xlsx)')->required()->disk('local')->directory('tmp-uploads')
                     ->acceptedFileTypes(['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])
                     ->maxSize((int) config('billing.import_max_kb')),
@@ -91,13 +91,43 @@ class ImportData extends Page implements HasForms
     public function commit(MasterImporter $importer): void
     {
         $import = Import::query()->findOrFail($this->importId);
+        // Use the choices shown on screen now, not the ones made before "Check file" (Akash 21 Dec:
+        // switching "If name already exists" to "Update it" after checking used to be ignored).
+        $import->forceFill([
+            'mode' => in_array($this->data['mode'] ?? null, ['valid_only', 'all_or_nothing'], true) ? $this->data['mode'] : $import->mode,
+            'summary' => array_merge($import->summary ?? [], [
+                'on_existing' => in_array($this->data['on_existing'] ?? null, ['skip', 'update'], true) ? $this->data['on_existing'] : ($import->summary['on_existing'] ?? 'skip'),
+            ]),
+        ])->save();
         try {
             $importer->commit($import);
             $s = $import->summary;
-            Notification::make()->success()->title("Imported: {$s['created']} new, {$s['updated']} updated, {$s['skipped']} skipped")->send();
+            $title = "Imported: {$s['created']} new, {$s['updated']} updated, {$s['skipped']} skipped";
+            if ((int) $s['created'] + (int) $s['updated'] > 0) {
+                Notification::make()->success()->title($title)->send();
+
+                return;
+            }
+            $hint = self::nothingImportedHint($import);
+            if ((int) ($s['existing'] ?? 0) > 0 && ($s['on_existing'] ?? 'skip') === 'skip') {
+                // Nothing was written: keep the checked file open so "Update it" + Import now works straight away.
+                $import->forceFill(['status' => 'validated'])->save();
+            }
+            Notification::make()->warning()->title($title)->body($hint)->persistent()->send();
         } catch (DomainException $e) {
             Notification::make()->danger()->title($e->getMessage())->persistent()->send();
         }
+    }
+
+    /** Why a commit wrote nothing, in words the user can act on. */
+    public static function nothingImportedHint(Import $import): string
+    {
+        $s = $import->summary ?? [];
+        if ((int) ($s['existing'] ?? 0) > 0 && ($s['on_existing'] ?? 'skip') === 'skip') {
+            return 'These names already exist, so they were skipped. Choose "Update it" under "If name already exists" and press Import now again to update them.';
+        }
+
+        return 'No row could be imported. See the errors below.';
     }
 
     public function getImport(): ?Import

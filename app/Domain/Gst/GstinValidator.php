@@ -16,7 +16,9 @@ final class GstinValidator
         if ($gstin === null) {
             return null;
         }
-        $g = strtoupper(trim($gstin));
+        // Spaces, non-breaking spaces and zero-width characters often come along when a GSTIN is
+        // copied from the GST portal or a PDF into Excel; none of them can be part of a GSTIN.
+        $g = strtoupper((string) preg_replace('/[\s\x{00A0}\x{200B}-\x{200D}\x{2060}\x{FEFF}]+/u', '', $gstin));
 
         return $g === '' ? null : $g;
     }
