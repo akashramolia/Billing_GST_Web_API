@@ -28,16 +28,16 @@ class ListSalesInvoices extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('exportTally')->label('Export to Tally (XML)')->icon(Heroicon::OutlinedArrowDownTray)->color('gray')
-                ->modalDescription('Posted sales invoices in this period, as an XML file to import in Tally (Gateway of Tally → Import → Transactions). Ledgers, stock items and units the invoices use are included.')
+            Action::make('exportTally')->label('Export sales (XML)')->icon(Heroicon::OutlinedArrowDownTray)->color('gray')
+                ->modalDescription('Posted sales invoices in this period, as an XML file to import in your accounting software (Import → Transactions). Ledgers, stock items and units the invoices use are included.')
                 ->modalSubmitActionLabel('Download')
                 ->schema([
                     DatePicker::make('from')->native(false)->displayFormat('d-m-Y')->required()
                         ->default(fn () => WorkingYear::get()->start_date ?? now()->startOfMonth()),
                     DatePicker::make('to')->native(false)->displayFormat('d-m-Y')->required()->afterOrEqual('from')
                         ->default(fn () => WorkingYear::get()->end_date ?? now()),
-                    TextInput::make('voucher_type')->label('Tally voucher type')->default('Sales')->maxLength(50)
-                        ->helperText('The sales voucher type name in your Tally company, for example Sales or Sales Online.'),
+                    TextInput::make('voucher_type')->label('Voucher type')->default('Sales')->maxLength(50)
+                        ->helperText('The sales voucher type name in your accounting software, for example Sales or Sales Online.'),
                 ])
                 ->action(function (array $data, TallySalesExportActions $actions): ?StreamedResponse {
                     /** @var Company $company */
