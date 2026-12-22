@@ -89,10 +89,13 @@ class ImportData extends Page implements HasForms
     }
 
     /**
+     * Writes the checked file. Not called `commit`: Livewire 4 maps `$wire.commit` to its own `$commit`
+     * (a bare refresh), so `wire:click="commit"` sent an empty request and nothing was imported (Akash 22 Dec).
+     *
      * @param  string|null  $onExisting  'skip' / 'update' from the buttons next to the preview; null = the
      *                                   "If name already exists" choice on screen (Akash 21-22 Dec).
      */
-    public function commit(MasterImporter $importer, ?string $onExisting = null): void
+    public function importNow(MasterImporter $importer, ?string $onExisting = null): void
     {
         $import = Import::query()->findOrFail($this->importId);
         if (in_array($onExisting, ['skip', 'update'], true)) {

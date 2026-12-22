@@ -54,18 +54,18 @@
                         Choose what to do with the existing {{ $existing === 1 ? 'one' : 'ones' }}:
                     </p>
                     <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
-                        <x-filament::button wire:click="commit('update')" icon="heroicon-o-arrow-path" color="success">
+                        <x-filament::button wire:click="importNow('update')" icon="heroicon-o-arrow-path" color="success">
                             Import and update {{ $existing }} existing
                         </x-filament::button>
                         @if ($newRows > 0)
-                            <x-filament::button wire:click="commit('skip')" icon="heroicon-o-plus" color="gray">
+                            <x-filament::button wire:click="importNow('skip')" icon="heroicon-o-plus" color="gray">
                                 Import {{ $newRows }} new only
                             </x-filament::button>
                         @endif
                     </div>
                 @else
                     <div style="margin-top:16px">
-                        <x-filament::button wire:click="commit" icon="heroicon-o-check" color="success">Import now</x-filament::button>
+                        <x-filament::button wire:click="importNow" icon="heroicon-o-check" color="success">Import now</x-filament::button>
                     </div>
                 @endif
             @elseif ($import->status === 'committed')
