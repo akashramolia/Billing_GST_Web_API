@@ -143,10 +143,27 @@ final class MasterImporter
             throw $e;
         }
 
+        // Nothing written because every valid name already exists and "skip" was chosen: keep the
+        // checked file open so the user can pick "update" and commit again (web and app, Akash 21-22 Dec).
+        $reopen = $created + $updated === 0 && $onExisting === 'skip'
+            && (int) ($import->summary['existing'] ?? 0) > 0;
         $import->forceFill([
-            'status' => 'committed',
+            'status' => $reopen ? 'validated' : 'committed',
             'summary' => array_merge($import->summary ?? [], compact('created', 'updated', 'skipped')),
             'errors' => $errors,
+        ])->save();
+
+        return $import;
+    }
+
+    /** Use the mode and "if name exists" choice the user has on screen when they commit (null = keep). */
+    public static function applyChoices(Import $import, ?string $mode, ?string $onExisting): Import
+    {
+        $import->forceFill([
+            'mode' => in_array($mode, ['valid_only', 'all_or_nothing'], true) ? $mode : $import->mode,
+            'summary' => array_merge($import->summary ?? [], [
+                'on_existing' => in_array($onExisting, ['skip', 'update'], true) ? $onExisting : ($import->summary['on_existing'] ?? 'skip'),
+            ]),
         ])->save();
 
         return $import;
