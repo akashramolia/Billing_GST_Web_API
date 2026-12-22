@@ -49,7 +49,8 @@ return [
     'default_theme' => 'aristo',
     'themes' => [
         // Akash 21 Dec: only light and dark. Older keys (ocean, emerald, royal) fall back to the default.
-        'aristo' => ['label' => 'Light', 'primary' => '#1B27C1', 'accent' => '#EA8B0F', 'surface' => '#F6F7FB', 'dark' => false],
-        'aristo_dark' => ['label' => 'Dark', 'primary' => '#1B27C1', 'accent' => '#EA8B0F', 'surface' => '#0B1460', 'dark' => true],
+        // Akash 22 Dec: dark means black, not blue. 'bar' is the top bar and sidebar colour.
+        'aristo' => ['label' => 'Light', 'primary' => '#1B27C1', 'accent' => '#EA8B0F', 'surface' => '#F6F7FB', 'bar' => '#1B27C1', 'dark' => false],
+        'aristo_dark' => ['label' => 'Dark', 'primary' => '#1B27C1', 'accent' => '#EA8B0F', 'surface' => '#0A0A0A', 'bar' => '#141414', 'dark' => true],
     ],
 ];

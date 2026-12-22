@@ -6,13 +6,13 @@ namespace App\Filament\App\Resources\SalesInvoices\Pages;
 
 use App\Actions\Export\TallySalesExportActions;
 use App\Filament\App\Resources\SalesInvoices\SalesInvoiceResource;
+use App\Filament\App\Support\DateInput;
 use App\Filament\App\Support\WorkingYear;
 use App\Models\Company;
 use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Facades\Filament;
-use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
@@ -32,9 +32,9 @@ class ListSalesInvoices extends ListRecords
                 ->modalDescription('Posted sales invoices in this period, as an XML file to import in your accounting software (Import → Transactions). Ledgers, stock items and units the invoices use are included.')
                 ->modalSubmitActionLabel('Download')
                 ->schema([
-                    DatePicker::make('from')->native(false)->displayFormat('d-m-Y')->required()
+                    DateInput::make('from')->required()
                         ->default(fn () => WorkingYear::get()->start_date ?? now()->startOfMonth()),
-                    DatePicker::make('to')->native(false)->displayFormat('d-m-Y')->required()->afterOrEqual('from')
+                    DateInput::make('to')->required()->afterOrEqual('from')
                         ->default(fn () => WorkingYear::get()->end_date ?? now()),
                     TextInput::make('voucher_type')->label('Voucher type')->default('Sales')->maxLength(50)
                         ->helperText('The sales voucher type in your accounting software, for example Sales or Sales Online.'),

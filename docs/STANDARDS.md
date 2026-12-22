@@ -72,6 +72,7 @@ $taxable = BigDecimal::of($qty)->multipliedBy($rate)->toScale(2, RoundingMode::H
 - Keyboard-first entry on voucher screens (Tab/Enter to next field, `Ctrl+S` save, `Alt+N` new line).
 - Show live totals (taxable, CGST/SGST/IGST, round off, grand total) while typing; the server recalculates on save and is authoritative.
 - Dates shown `DD-MM-YYYY`; amounts right-aligned with Indian grouping.
+- Date fields in the web panel use `App\Filament\App\Support\DateInput`, not Filament's `DatePicker`: the user types `DD-MM-YYYY` (also `5/1/26`, `05012026`, `5-1` for this year) or clicks the calendar button. State is `Y-m-d`; a date that does not exist is refused with "Enter a real date as DD-MM-YYYY" (T-148).
 - Every list: search, filters (date range, FY), export PDF/XLSX where the module doc requires.
 - **Totals rule (Akash 17 Dec, T-106): every grid and list shows a totals row.** Money/qty columns are summed over the whole filtered result (vouchers: posted only), and every table shows a record count. Use `App\Filament\Support\Totals` (`money`, `moneyOf`, `count`, `ledgerBalances`, `stockValue`). Don't put a summarizer on the first column (Filament uses that cell for the "Summary" label). The app follows the same rule using `meta.totals`.
 - Destructive actions (cancel voucher, delete master) require a confirm modal with the reason.

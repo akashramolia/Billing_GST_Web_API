@@ -82,6 +82,7 @@ class AppPanelProvider extends PanelProvider
             ])
             ->middleware([ApplyUserTheme::class], isPersistent: true)
             ->renderHook(PanelsRenderHook::HEAD_END, fn (): string => view('filament.theme-head')->render())
+            ->renderHook(PanelsRenderHook::HEAD_END, fn (): string => view('filament.app.date-input-script')->render())
             ->renderHook(PanelsRenderHook::BODY_START, fn (): string => view('filament.impersonation-banner')->render())
             ->renderHook(PanelsRenderHook::TENANT_MENU_AFTER, fn (): string => view('filament.app.working-year')->render())
             ->authMiddleware([

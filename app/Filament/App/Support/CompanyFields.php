@@ -8,7 +8,6 @@ use App\Models\Ledger;
 use App\Models\State;
 use App\Pdf\InvoiceDesigns;
 use Filament\Forms\Components\CheckboxList;
-use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -38,7 +37,7 @@ final class CompanyFields
                 TextInput::make('pincode')->numeric()->length(6),
                 TextInput::make('mobile')->tel()->regex('/^[6-9]\d{9}$/'),
                 TextInput::make('email')->email(),
-                DatePicker::make('books_begin_date')->label('Books begin from')->native(false)->displayFormat('d-m-Y')
+                DateInput::make('books_begin_date')->label('Books begin from')
                     ->default(now()->month >= 4 ? now()->year.'-04-01' : (now()->year - 1).'-04-01')
                     ->helperText('Usually 1 April of the current financial year. Cannot be changed later.')
                     ->visible($creating),
