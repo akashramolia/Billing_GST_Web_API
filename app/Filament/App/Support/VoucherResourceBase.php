@@ -18,7 +18,6 @@ use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
 use Filament\Facades\Filament;
-use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
@@ -79,8 +78,8 @@ abstract class VoucherResourceBase extends Resource
                     ->default(fn (): ?int => WorkingYear::id()),
                 SelectFilter::make('status')->options(['posted' => 'Posted', 'cancelled' => 'Cancelled']),
                 Filter::make('period')->schema([
-                    DatePicker::make('from')->native(false)->displayFormat('d-m-Y'),
-                    DatePicker::make('to')->native(false)->displayFormat('d-m-Y'),
+                    DateInput::make('from'),
+                    DateInput::make('to'),
                 ])->query(fn (Builder $q, array $data) => $q
                     ->when($data['from'] ?? null, fn ($q, $d) => $q->whereDate('date', '>=', $d))
                     ->when($data['to'] ?? null, fn ($q, $d) => $q->whereDate('date', '<=', $d))),
