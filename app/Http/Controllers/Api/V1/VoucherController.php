@@ -108,6 +108,20 @@ final class VoucherController extends Controller
         return $rules;
     }
 
+    /**
+     * A sales bill can't be saved without a customer (Akash 22 Dec). Only on save: `calculate` still
+     * works while the form is being filled, and old bills saved without one still open and print.
+     */
+    private function requireCustomer(Request $request, VoucherType $type): void
+    {
+        if ($type === VoucherType::Sales) {
+            $request->validate(
+                ['party_ledger_id' => ['required', 'integer']],
+                ['party_ledger_id.required' => VoucherInput::CUSTOMER_REQUIRED],
+            );
+        }
+    }
+
     private function input(Request $request, VoucherType $type): VoucherInput
     {
         // `lines` is accepted as an alias of `items` (receipt/payment/journal bodies in the contract).
@@ -174,6 +188,7 @@ final class VoucherController extends Controller
     public function store(Request $request, Company $company): JsonResponse
     {
         $type = $this->type($request) ?? abort(404);
+        $this->requireCustomer($request, $type);
         $voucher = $this->service->create($company, $this->input($request, $type), $request->user());
 
         return ApiResponse::data(new VoucherResource($voucher->load(VoucherResource::DETAIL_RELATIONS)), status: $voucher->wasRecentlyCreated ? 201 : 200);
@@ -182,6 +197,7 @@ final class VoucherController extends Controller
     public function update(Request $request, Company $company, Voucher $voucher): JsonResponse
     {
         $this->assertType($request, $voucher);
+        $this->requireCustomer($request, $voucher->voucher_type);
         $voucher = $this->service->update($company, $voucher, $this->input($request, $voucher->voucher_type), $request->user());
 
         return ApiResponse::data(new VoucherResource($voucher->load(VoucherResource::DETAIL_RELATIONS)));

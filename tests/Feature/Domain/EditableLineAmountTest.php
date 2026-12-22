@@ -24,9 +24,10 @@ afterEach(fn () => ($this->undoRepeaterFake)());
 
 it('sets the rate from a typed amount and saves that amount', function () {
     $product = $this->product('Bolt', '18', '10', '20');
+    $client = $this->party('Ravi Stores');
 
     Livewire::test(CreateSalesInvoice::class)
-        ->fillForm(['items' => [['product_id' => $product->id, 'qty' => '3', 'rate' => '30', 'discount_pct' => '0', 'gst_rate' => '18']]])
+        ->fillForm(['party_ledger_id' => $client->id, 'items' => [['product_id' => $product->id, 'qty' => '3', 'rate' => '30', 'discount_pct' => '0', 'gst_rate' => '18']]])
         ->set('data.items.0.line_amount', '100')
         ->assertSet('data.items.0.rate', '33.3333')
         ->assertSet('data.items.0.line_amount', '100.00')
