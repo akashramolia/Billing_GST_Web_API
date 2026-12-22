@@ -22,7 +22,8 @@
 
     <style>
         .rpt { --p: {{ $t['primary'] }}; --navy: #0B1460; --acc: {{ $t['accent'] }}; --line: #e5e7eb; --soft: #F1F3FA; --mut: #64748b; --card: #fff; --zebra: #FAFBFD; --hover: #EEF0FF; --txt: #0f172a; }
-        html.dark .rpt { --line: rgba(255,255,255,.1); --soft: rgba(255,255,255,.05); --mut: #94a3b8; --card: rgb(24 24 27); --zebra: rgba(255,255,255,.02); --hover: rgba(99,102,241,.15); --txt: #f1f5f9; }
+        html.dark .rpt { --p: #8A93FF; --navy: #262626; --line: rgba(255,255,255,.1); --soft: rgba(255,255,255,.05); --mut: #a3a3a3; --card: #171717; --zebra: rgba(255,255,255,.02); --hover: rgba(255,255,255,.06); --txt: #f5f5f5; }
+        html.dark .rpt-chip.on { color: #0A0A0A; }
         .rpt { display: flex; flex-direction: column; gap: 16px; color: var(--txt); }
         .rpt-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
         .rpt-crumb { font-size: 12px; color: var(--mut); }

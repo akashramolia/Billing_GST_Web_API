@@ -23,8 +23,8 @@ final class ApplyUserTheme
             'warning' => Color::hex($theme['accent']),
         ];
         if ($theme['dark']) {
-            // Navy-tinted greys so dark mode uses the brand navy base.
-            $colors['gray'] = Color::hex('#3B4A8C');
+            // Neutral greys so dark mode is black, not navy (Akash 22 Dec).
+            $colors['gray'] = Color::Neutral;
         }
         FilamentColor::register($colors);
         // The theme decides light/dark, so Filament's own switcher is not shown.
