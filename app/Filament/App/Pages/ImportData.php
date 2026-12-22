@@ -88,17 +88,20 @@ class ImportData extends Page implements HasForms
         $this->data['file'] = null;
     }
 
-    public function commit(MasterImporter $importer): void
+    /**
+     * Writes the checked file. Not called `commit`: Livewire 4 maps `$wire.commit` to its own `$commit`
+     * (a bare refresh), so `wire:click="commit"` sent an empty request and nothing was imported (Akash 22 Dec).
+     *
+     * @param  string|null  $onExisting  'skip' / 'update' from the buttons next to the preview; null = the
+     *                                   "If name already exists" choice on screen (Akash 21-22 Dec).
+     */
+    public function importNow(MasterImporter $importer, ?string $onExisting = null): void
     {
         $import = Import::query()->findOrFail($this->importId);
-        // Use the choices shown on screen now, not the ones made before "Check file" (Akash 21 Dec:
-        // switching "If name already exists" to "Update it" after checking used to be ignored).
-        $import->forceFill([
-            'mode' => in_array($this->data['mode'] ?? null, ['valid_only', 'all_or_nothing'], true) ? $this->data['mode'] : $import->mode,
-            'summary' => array_merge($import->summary ?? [], [
-                'on_existing' => in_array($this->data['on_existing'] ?? null, ['skip', 'update'], true) ? $this->data['on_existing'] : ($import->summary['on_existing'] ?? 'skip'),
-            ]),
-        ])->save();
+        if (in_array($onExisting, ['skip', 'update'], true)) {
+            $this->data['on_existing'] = $onExisting;
+        }
+        MasterImporter::applyChoices($import, $this->data['mode'] ?? null, $this->data['on_existing'] ?? null);
         try {
             $importer->commit($import);
             $s = $import->summary;
@@ -108,12 +111,7 @@ class ImportData extends Page implements HasForms
 
                 return;
             }
-            $hint = self::nothingImportedHint($import);
-            if ((int) ($s['existing'] ?? 0) > 0 && ($s['on_existing'] ?? 'skip') === 'skip') {
-                // Nothing was written: keep the checked file open so "Update it" + Import now works straight away.
-                $import->forceFill(['status' => 'validated'])->save();
-            }
-            Notification::make()->warning()->title($title)->body($hint)->persistent()->send();
+            Notification::make()->warning()->title($title)->body(self::nothingImportedHint($import))->persistent()->send();
         } catch (DomainException $e) {
             Notification::make()->danger()->title($e->getMessage())->persistent()->send();
         }

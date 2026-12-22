@@ -56,7 +56,7 @@ it('uses the on-screen "If name already exists" choice when Import now is presse
     Livewire::test(ImportData::class)
         ->set('importId', $import->id)
         ->set('data.on_existing', 'update')
-        ->call('commit')
+        ->call('importNow')
         ->assertNotified();
 
     expect($import->fresh()->summary)->toMatchArray(['created' => 0, 'updated' => 2, 'skipped' => 0, 'on_existing' => 'update'])
@@ -71,15 +71,34 @@ it('explains why nothing was imported when every name already exists, and lets U
     Filament::setCurrentPanel('app');
     Filament::setTenant($this->company);
 
-    $page = Livewire::test(ImportData::class)->set('importId', $import->id)->call('commit')->assertNotified();
+    $page = Livewire::test(ImportData::class)->set('importId', $import->id)->call('importNow')->assertNotified();
     expect($import->fresh()->status)->toBe('validated')
         ->and($import->fresh()->summary['skipped'])->toBe(1)
         ->and(ImportData::nothingImportedHint($import->fresh()))->toContain('Update it');
 
-    $page->set('data.on_existing', 'update')->call('commit');
+    $page->set('data.on_existing', 'update')->call('importNow');
     expect($import->fresh()->status)->toBe('committed')
         ->and($import->fresh()->summary['updated'])->toBe(1)
         ->and((string) Product::query()->where('name', 'M-40 COLD FORGET COUPLER')->value('sales_rate'))->toBe('35.0000');
+});
+
+it('offers "Import and update" right next to the preview when names already exist (Akash 22 Dec)', function () {
+    $this->product('40 mm Cold Forged Coupler');
+    $import = importFile('products', [productRow('40 mm Cold Forged Coupler', '25', '40'), productRow('New Coupler 50mm')]);
+
+    $this->actingAs($this->user);
+    Filament::setCurrentPanel('app');
+    Filament::setTenant($this->company);
+
+    Livewire::test(ImportData::class)->set('importId', $import->id)
+        ->assertSee('Import and update 1 existing')
+        ->assertSee('Import 1 new only')
+        ->assertDontSee('Import now')
+        ->call('importNow', 'update')
+        ->assertSee('Imported: 1 new, 1 updated, 0 skipped.');
+
+    expect((string) Product::query()->where('name', '40 mm Cold Forged Coupler')->value('sales_rate'))->toBe('40.0000')
+        ->and(Product::query()->where('name', 'New Coupler 50mm')->exists())->toBeTrue();
 });
 
 it('brings back a deleted product instead of failing with "already exists"', function () {

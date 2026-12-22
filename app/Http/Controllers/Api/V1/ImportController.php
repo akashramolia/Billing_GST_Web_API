@@ -55,8 +55,15 @@ final class ImportController extends Controller
         return ApiResponse::data($this->present($import));
     }
 
-    public function commit(Company $company, Import $import): JsonResponse
+    public function commit(Request $request, Company $company, Import $import): JsonResponse
     {
+        $data = $request->validate([
+            'mode' => ['nullable', Rule::in(['valid_only', 'all_or_nothing'])],
+            'on_existing' => ['nullable', Rule::in(['skip', 'update'])],
+        ]);
+        // The app sends the choices on screen when Import is pressed; they win over the upload's.
+        MasterImporter::applyChoices($import, $data['mode'] ?? null, $data['on_existing'] ?? null);
+
         return ApiResponse::data($this->present($this->importer->commit($import)));
     }
 
