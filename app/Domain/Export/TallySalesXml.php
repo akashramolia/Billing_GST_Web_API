@@ -58,7 +58,7 @@ final class TallySalesXml
     {
         $name = trim((string) preg_replace('/[^A-Za-z0-9]+/', '-', $company->name), '-');
 
-        return 'Tally-Sales-'.($name !== '' ? $name : 'Company').'-'.$from->format('Y-m-d').'-to-'.$to->format('Y-m-d').'.xml';
+        return 'Sales-XML-'.($name !== '' ? $name : 'Company').'-'.$from->format('Y-m-d').'-to-'.$to->format('Y-m-d').'.xml';
     }
 
     /** The XML as a UTF-8 string. */

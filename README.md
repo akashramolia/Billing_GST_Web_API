@@ -1,6 +1,6 @@
 # Aristo: Billing & GST — Web + API
 
-SaaS GST billing and Tally-style double-entry accounting for Indian businesses.
+SaaS GST billing and double-entry accounting for Indian businesses.
 This repository holds the Laravel backend: SaaS admin panel, subscriber web panel, and the REST API for the Flutter app ([billing_gst_app](https://github.com/akashramolia/billing_gst_app)).
 
 **Status:** documentation only. Development has not started.

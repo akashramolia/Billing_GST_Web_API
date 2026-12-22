@@ -132,7 +132,7 @@ it('downloads from the API for the company, and refuses another company', functi
     $url = '/api/v1/companies/'.$this->company->id.'/exports/tally-sales';
 
     $response = $this->get($url.'?from=2026-04-01&to=2027-03-31&voucher_type=Sales%20Online')->assertOk()
-        ->assertDownload('Tally-Sales-ABC-Traders-2026-04-01-to-2027-03-31.xml');
+        ->assertDownload('Sales-XML-ABC-Traders-2026-04-01-to-2027-03-31.xml');
     expect($response->headers->get('Content-Type'))->toContain('application/xml');
     $vouchers = tallyVouchers(tallyXml($response->streamedContent()));
     expect($vouchers)->toHaveCount(1)->and((string) $vouchers[0]['VCHTYPE'])->toBe('Sales Online');
@@ -145,7 +145,7 @@ it('downloads from the API for the company, and refuses another company', functi
     $this->getJson($url.'?from=2026-04-01&to=2027-03-31')->assertNotFound();
 });
 
-it('downloads from the Export to Tally button on the sales invoice list', function () {
+it('downloads from the Export sales (XML) button on the sales invoice list', function () {
     $party = $this->party('Shree Retail');
     $bowl = $this->product('Steel Bowl', '18', '50', '40');
     $this->voucher(VoucherType::Sales, ['date' => '2026-05-10', 'party_ledger_id' => $party->id, 'items' => [['product_id' => $bowl->id, 'qty' => '1', 'rate' => '100']]], $this->user);
@@ -155,7 +155,7 @@ it('downloads from the Export to Tally button on the sales invoice list', functi
 
     Livewire::test(ListSalesInvoices::class)
         ->callAction('exportTally', ['from' => '2026-04-01', 'to' => '2027-03-31', 'voucher_type' => 'Sales'])
-        ->assertFileDownloaded('Tally-Sales-ABC-Traders-2026-04-01-to-2027-03-31.xml');
+        ->assertFileDownloaded('Sales-XML-ABC-Traders-2026-04-01-to-2027-03-31.xml');
 
     Livewire::test(ListSalesInvoices::class)
         ->callAction('exportTally', ['from' => '2026-08-01', 'to' => '2026-08-31', 'voucher_type' => 'Sales'])

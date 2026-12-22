@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', 'GST billing and accounting') · Aristo: Billing &amp; GST</title>
-    <meta name="description" content="Aristo: Billing & GST. GST invoices, purchases, receipts, payments and Tally-style accounting with reports, on web and mobile.">
+    <meta name="description" content="Aristo: Billing & GST. GST invoices, purchases, receipts, payments and double-entry accounting with reports, on web and mobile.">
     <style>
         *{box-sizing:border-box}
         body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin:0;color:#1f2937;background:#fff;line-height:1.6}

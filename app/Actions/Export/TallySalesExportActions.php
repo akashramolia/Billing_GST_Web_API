@@ -44,7 +44,7 @@ final class TallySalesExportActions
         $bytes = $this->xml->file($company, $from, $to, $type);
         activity()->performedOn($company)->causedBy($user)
             ->withProperties(['from' => $from->toDateString(), 'to' => $to->toDateString()])
-            ->log('sales exported to Tally XML');
+            ->log('sales exported as XML');
 
         return response()->streamDownload(function () use ($bytes): void {
             echo $bytes;
