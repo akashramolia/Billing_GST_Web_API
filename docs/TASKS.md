@@ -263,6 +263,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 
 | Date | Change |
 |---|---|
+| 2026-12-22 | T-148: every date field on the web (bill and voucher dates, reference/bill/cheque date, list filters, report From/To, export dialog, Books begin from) can be typed as DD-MM-YYYY as well as picked from the calendar button. Short forms work (`5/1/26`, `05012026`, `5-1` = this year); a date that does not exist (31-02) shows a message and is refused on save. New field `DateInput`. |
 | 2026-12-22 | T-147: web Import now did nothing because the method was named `commit` (Livewire 4 reserves it); renamed `importNow`. Import asks "update existing" or "new only" beside the preview (web + app); API commit takes `mode`/`on_existing`; tests for every import type. |
 | 2026-12-21 | T-213 format labels renamed so no picker or marketing text uses another software's brand: invoice designs "Traditional (boxed, A4)" and "Memo style (A4)", P&L / Balance Sheet "Standard T-format" and "Amount-first T-format", home headline "GST billing and double-entry accounting". Codes unchanged. XML export renamed "Export sales (XML)", file `Sales-XML-…`; API route unchanged. |
 | 2026-12-21 | T-146: web import uses the on-screen skip/update choice and explains the result; import cleans copied GSTINs, takes State from the GSTIN, accepts "24-Gujarat", restores deleted names; only Light and Dark themes; dashboard Total Purchase matches the Purchase Register (debit notes in `sub`). |

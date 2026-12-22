@@ -21,7 +21,6 @@ use App\Pdf\InvoiceDesigns;
 use App\Support\Money;
 use App\Support\Tenancy\CurrentCompany;
 use Brick\Math\RoundingMode;
-use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
@@ -58,7 +57,7 @@ final class VoucherForm
 
         return [
             Section::make()->columnSpanFull()->columns(4)->schema([
-                DatePicker::make('date')->required()->native(false)->displayFormat('d-m-Y')->default(now()->toDateString())->live(onBlur: true),
+                DateInput::make('date')->required()->default(now()->toDateString())->live(onBlur: true),
                 QuickCreate::party(Select::make('party_ledger_id')->label($type->isSalesSide() ? 'Customer' : 'Supplier'), $partyType)
                     ->options(fn () => self::parties($partyType))->searchable()->live()
                     ->hint(fn ($state) => self::balanceHint($state))->hintColor('info')
@@ -74,7 +73,7 @@ final class VoucherForm
                 Select::make('place_of_supply_state_id')->label('Place of supply')->options(fn () => CompanyFields::states())->searchable()->live(),
                 TextInput::make('reference_no')->label($type === VoucherType::Purchase ? 'Supplier bill no.' : 'Reference no.')
                     ->required($type === VoucherType::Purchase)->maxLength(50),
-                DatePicker::make('reference_date')->label($type === VoucherType::Purchase ? 'Bill date' : 'Reference date')->native(false)->displayFormat('d-m-Y'),
+                DateInput::make('reference_date')->label($type === VoucherType::Purchase ? 'Bill date' : 'Reference date'),
                 TextInput::make('credit_days')->numeric()->minValue(0)->visible(! $isNote),
                 Select::make('template')->label('Invoice design')->visible($type === VoucherType::Sales)
                     ->options(InvoiceDesigns::options())
@@ -131,13 +130,13 @@ final class VoucherForm
     {
         return [
             Section::make()->columnSpanFull()->columns(4)->schema([
-                DatePicker::make('date')->required()->native(false)->displayFormat('d-m-Y')->default(now()->toDateString()),
+                DateInput::make('date')->required()->default(now()->toDateString()),
                 Select::make('cash_bank_ledger_id')->label($type === VoucherType::Receipt ? 'Received in (cash / bank)' : 'Paid from (cash / bank)')
                     ->options(fn () => self::cashBankLedgers())->required()->searchable()->live()->hint(fn ($state) => self::balanceHint($state))->hintColor('info')->columnSpan(2),
                 Select::make('payment_mode')->options(collect(PaymentMode::cases())->mapWithKeys(fn ($m) => [$m->value => $m->label()]))->default('cash')->required()->live(),
                 TextInput::make('reference_no')->label('UTR / transaction no.')->maxLength(50),
                 TextInput::make('cheque_no')->visible(fn (Get $get) => $get('payment_mode') === 'cheque')->maxLength(20),
-                DatePicker::make('cheque_date')->visible(fn (Get $get) => $get('payment_mode') === 'cheque')->native(false)->displayFormat('d-m-Y'),
+                DateInput::make('cheque_date')->visible(fn (Get $get) => $get('payment_mode') === 'cheque'),
             ]),
             Repeater::make('items')->columnSpanFull()->label($type === VoucherType::Receipt ? 'Received from' : 'Paid to')->required()->minItems(1)->defaultItems(1)
                 ->reorderable(false)->columns(6)->live(debounce: 500)
@@ -171,7 +170,7 @@ final class VoucherForm
     {
         return [
             Section::make()->columnSpanFull()->columns(4)->schema([
-                DatePicker::make('date')->required()->native(false)->displayFormat('d-m-Y')->default(now()->toDateString()),
+                DateInput::make('date')->required()->default(now()->toDateString()),
             ]),
             Repeater::make('items')->columnSpanFull()->label('Lines')->required()->minItems(2)->defaultItems(2)->reorderable(false)->columns(12)->live(debounce: 500)
                 ->schema([
