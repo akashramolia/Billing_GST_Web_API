@@ -10,6 +10,7 @@ Create GST tax invoices quickly; each invoice is the Sales voucher (posting + st
 ## Fields
 Header: Series, Invoice No (auto, read-only), Date*, Customer* (or Cash), Billing address (from party, editable on invoice), Party GSTIN (from party), Place of Supply* (default party state), Reverse Charge (Yes/No), Payment Terms / Credit days → Due date, Sales Ledger (default `Sales`), Invoice format (default from settings), Narration.
 Lines: Product*, Description, HSN (auto), Qty*, Unit (auto), Rate* (auto from product), Discount %, Taxable (calc), GST % (auto), CGST, SGST, IGST (calc), Amount (calc).
+The line amount before GST can also be typed, e.g. to round it (T-214, web + app, every item voucher): the rate is worked back from it with `GstCalculator::rateForTaxable` and stored at 4 dp; typing qty, rate or discount still updates the amount.
 Footer: Taxable total, CGST, SGST, IGST, Round off, **Grand total**, amount in words, terms & conditions, bank details.
 
 ## Behaviour & rules
