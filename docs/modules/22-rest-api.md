@@ -97,7 +97,7 @@ Per-type endpoints (preferred by the app):
 
 | Type | Base path | Extra routes |
 |---|---|---|
-| Sales invoice | `/sales-invoices` | `POST /calculate`, `/{id}/cancel`, `/{id}/duplicate`, `GET /{id}/pdf`, `POST /{id}/share-link` |
+| Sales invoice | `/sales-invoices` | `POST /calculate`, `/{id}/cancel`, `/{id}/duplicate`, `GET /{id}/pdf`, `POST /{id}/share-link`. `party_ledger_id` is required on create and edit (422 "Choose a customer for this sales bill.", T-215); `calculate` works without it. |
 | Purchase | `/purchases` | calculate, cancel, duplicate, pdf |
 | Receipt | `/receipts` | cancel, pdf, share-link |
 | Payment | `/payments` | cancel, pdf |

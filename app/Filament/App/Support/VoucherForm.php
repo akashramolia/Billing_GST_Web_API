@@ -62,8 +62,9 @@ final class VoucherForm
                 QuickCreate::party(Select::make('party_ledger_id')->label($type->isSalesSide() ? 'Customer' : 'Supplier'), $partyType)
                     ->options(fn () => self::parties($partyType))->searchable()->live()
                     ->hint(fn ($state) => self::balanceHint($state))->hintColor('info')
-                    ->required($type !== VoucherType::Sales)
-                    ->helperText($type === VoucherType::Sales ? 'Leave empty for a cash sale.' : null)
+                    // Every sales bill needs a customer (Akash 22 Dec); there is no cash sale without a party any more.
+                    ->required()
+                    ->validationMessages($type === VoucherType::Sales ? ['required' => VoucherInput::CUSTOMER_REQUIRED] : [])
                     ->afterStateUpdated(function (Set $set, $state) {
                         $party = $state ? Ledger::query()->find($state) : null;
                         $set('place_of_supply_state_id', $party?->state_id);
@@ -89,10 +90,6 @@ final class VoucherForm
                         ->latest('date')->limit(200)->pluck('voucher_number', 'id')),
                 Select::make('note_type')->visible($isNote)->options(['item' => 'Goods returned (stock)', 'financial' => 'Rate difference / discount (no stock)'])->default('item')->required($isNote)->live(),
                 TextInput::make('reason')->visible($isNote)->required($isNote)->maxLength(255)->columnSpan(2),
-                TextInput::make('billing_name')->label('Cash customer name')->visible($type === VoucherType::Sales)
-                    ->hidden(fn (Get $get) => filled($get('party_ledger_id')))->maxLength(150),
-                TextInput::make('billing_mobile')->label('Mobile')->visible($type === VoucherType::Sales)
-                    ->hidden(fn (Get $get) => filled($get('party_ledger_id')))->maxLength(20),
             ]),
             Repeater::make('items')->columnSpanFull()->label('Items')->required()->minItems(1)->defaultItems(1)->reorderable(false)
                 ->columns(12)->live(debounce: 500)

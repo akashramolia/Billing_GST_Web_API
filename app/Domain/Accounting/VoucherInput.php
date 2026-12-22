@@ -9,6 +9,9 @@ use App\Enums\VoucherType;
 /** Validated voucher data, shared by web and API (STANDARDS §3). */
 final readonly class VoucherInput
 {
+    /** Shown on web and app when a sales bill is saved without a customer (Akash 22 Dec). */
+    public const CUSTOMER_REQUIRED = 'Choose a customer for this sales bill.';
+
     /** @param list<ItemInput> $items */
     public function __construct(
         public VoucherType $type,
