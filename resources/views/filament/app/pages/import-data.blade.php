@@ -45,15 +45,29 @@
             @endif
 
             @if ($import->status === 'validated')
-                @if (($s['existing'] ?? 0) > 0)
-                    <p style="margin-top:12px;font-size:13px;color:#b45309">
-                        {{ $s['existing'] }} {{ $s['existing'] === 1 ? 'name already exists' : 'names already exist' }}.
-                        With "If name already exists: {{ ($this->data['on_existing'] ?? 'skip') === 'update' ? 'Update it' : 'Skip it' }}" above, {{ ($this->data['on_existing'] ?? 'skip') === 'update' ? 'they will be updated' : 'they will be skipped' }}.
+                @php($existing = (int) ($s['existing'] ?? 0))
+                @php($newRows = max(0, (int) ($s['valid'] ?? 0) - $existing))
+                @if ($existing > 0)
+                    {{-- Names that already exist: ask right here instead of relying on the dropdown above (Akash 22 Dec). --}}
+                    <p style="margin-top:12px;font-size:14px;color:#b45309">
+                        {{ $existing }} of these names {{ $existing === 1 ? 'is' : 'are' }} already in your list{{ $newRows > 0 ? ' and '.$newRows.' '.($newRows === 1 ? 'is' : 'are').' new' : '' }}.
+                        Choose what to do with the existing {{ $existing === 1 ? 'one' : 'ones' }}:
                     </p>
+                    <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+                        <x-filament::button wire:click="commit('update')" icon="heroicon-o-arrow-path" color="success">
+                            Import and update {{ $existing }} existing
+                        </x-filament::button>
+                        @if ($newRows > 0)
+                            <x-filament::button wire:click="commit('skip')" icon="heroicon-o-plus" color="gray">
+                                Import {{ $newRows }} new only
+                            </x-filament::button>
+                        @endif
+                    </div>
+                @else
+                    <div style="margin-top:16px">
+                        <x-filament::button wire:click="commit" icon="heroicon-o-check" color="success">Import now</x-filament::button>
+                    </div>
                 @endif
-                <div style="margin-top:16px">
-                    <x-filament::button wire:click="commit" icon="heroicon-o-check" color="success">Import now</x-filament::button>
-                </div>
             @elseif ($import->status === 'committed')
                 <p style="margin-top:12px;font-size:14px;font-weight:600">
                     Imported: {{ $s['created'] ?? 0 }} new, {{ $s['updated'] ?? 0 }} updated, {{ $s['skipped'] ?? 0 }} skipped.

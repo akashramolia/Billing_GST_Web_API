@@ -82,6 +82,25 @@ it('explains why nothing was imported when every name already exists, and lets U
         ->and((string) Product::query()->where('name', 'M-40 COLD FORGET COUPLER')->value('sales_rate'))->toBe('35.0000');
 });
 
+it('offers "Import and update" right next to the preview when names already exist (Akash 22 Dec)', function () {
+    $this->product('40 mm Cold Forged Coupler');
+    $import = importFile('products', [productRow('40 mm Cold Forged Coupler', '25', '40'), productRow('New Coupler 50mm')]);
+
+    $this->actingAs($this->user);
+    Filament::setCurrentPanel('app');
+    Filament::setTenant($this->company);
+
+    Livewire::test(ImportData::class)->set('importId', $import->id)
+        ->assertSee('Import and update 1 existing')
+        ->assertSee('Import 1 new only')
+        ->assertDontSee('Import now')
+        ->call('commit', 'update')
+        ->assertSee('Imported: 1 new, 1 updated, 0 skipped.');
+
+    expect((string) Product::query()->where('name', '40 mm Cold Forged Coupler')->value('sales_rate'))->toBe('40.0000')
+        ->and(Product::query()->where('name', 'New Coupler 50mm')->exists())->toBeTrue();
+});
+
 it('brings back a deleted product instead of failing with "already exists"', function () {
     $old = $this->product('Rolltech Paraller Coupler 16mm');
     $old->delete();
