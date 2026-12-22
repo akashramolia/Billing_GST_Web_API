@@ -28,7 +28,7 @@ final class Themes
         return is_string($key) && array_key_exists($key, config('billing.themes')) ? $key : config('billing.default_theme');
     }
 
-    /** @return array{label: string, primary: string, accent: string, surface: string, dark: bool} */
+    /** @return array{label: string, primary: string, accent: string, surface: string, bar: string, dark: bool} */
     public static function get(string $key): array
     {
         return config('billing.themes.'.$key) ?? config('billing.themes.'.config('billing.default_theme'));
