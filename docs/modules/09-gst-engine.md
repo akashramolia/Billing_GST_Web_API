@@ -12,6 +12,7 @@ One place that computes Indian GST for every voucher line and total, used by web
 - `GstinValidator` — format regex, checksum (mod-36 algorithm), state match, PAN extract.
 - `GstCalculator::line(qty, rate, discountPct, gstRate, isInterstate, rateIncludesTax): LineResult`
 - `GstCalculator::totals(lines[], roundOff: bool): TotalsResult`
+- `GstCalculator::rateForTaxable(line, taxable): ?string` (T-214) — the 4 dp rate that gives a typed line amount (taxable, after discount, before GST): `rate = taxable × 100 / (qty × (100 − discountPct))`, × `(100 + gstRate) / 100` when the rate includes tax, then the 4 dp rate within ±0.0005 whose `line()` gives exactly that taxable (or the closest; very large quantities can land a few paise off). Null for qty 0 or 100% discount.
 
 ## Calculation (exact order)
 1. `gross = qty × rate` (if rate includes tax: `rate_ex = rate × 100 / (100 + gstRate)` first, 4 dp).

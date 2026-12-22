@@ -48,6 +48,49 @@ final class GstCalculator
         );
     }
 
+    /**
+     * Rate (4 dp) that makes a line's taxable amount (after discount, before GST) equal $taxable, so a typed
+     * amount such as a rounded figure can set the rate (T-214). Works back rate = taxable ÷ (qty × (100 − disc%) ÷ 100),
+     * grossed up by GST when the rate includes tax, then picks the 4-dp rate near it whose line() gives exactly
+     * $taxable, or the closest one when no 4-dp rate can (very large quantities). Null when qty or (100 − disc%) is zero.
+     */
+    public function rateForTaxable(LineInput $in, string $taxable): ?string
+    {
+        $qty = Money::of($in->qty);
+        $net = Money::of(100)->minus(Money::of($in->discountPct));
+        $target = Money::round2($taxable);
+        if (! $qty->isPositive() || ! $net->isPositive() || $target->isNegative()) {
+            return null;
+        }
+
+        $rate = $target->multipliedBy(100)->dividedBy($qty->multipliedBy($net), 10, RoundingMode::HalfUp);
+        $gstRate = Money::of($in->gstRate);
+        if ($in->rateIncludesTax && ! $gstRate->isZero()) {
+            $rate = $rate->multipliedBy($gstRate->plus(100))->dividedBy(100, 10, RoundingMode::HalfUp);
+        }
+        $rate = Money::round4($rate);
+
+        $step = BigDecimal::of('0.0001');
+        $best = null;
+        $bestGap = null;
+        foreach ([0, -1, 1, -2, 2, -3, 3, -4, 4, -5, 5] as $k) {
+            $candidate = $rate->plus($step->multipliedBy($k));
+            if ($candidate->isNegative()) {
+                continue;
+            }
+            $got = $this->line(new LineInput($in->qty, (string) $candidate, $in->discountPct, $in->gstRate, $in->rateIncludesTax), false)->taxable;
+            $gap = $got->minus($target)->abs();
+            if ($gap->isZero()) {
+                return (string) $candidate;
+            }
+            if ($bestGap === null || $gap->isLessThan($bestGap)) {
+                [$best, $bestGap] = [$candidate, $gap];
+            }
+        }
+
+        return $best === null ? null : (string) $best;
+    }
+
     /** @param list<LineResult> $lines */
     public function totals(array $lines, bool $roundOff): TotalsResult
     {

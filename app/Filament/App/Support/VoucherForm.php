@@ -8,6 +8,8 @@ use App\Domain\Accounting\LedgerBalances;
 use App\Domain\Accounting\PostingEngine;
 use App\Domain\Accounting\VoucherInput;
 use App\Domain\Accounting\VoucherService;
+use App\Domain\Gst\GstCalculator;
+use App\Domain\Gst\LineInput;
 use App\Enums\BillRefType;
 use App\Enums\PartyType;
 use App\Enums\PaymentMode;
@@ -20,7 +22,6 @@ use App\Models\Voucher;
 use App\Pdf\InvoiceDesigns;
 use App\Support\Money;
 use App\Support\Tenancy\CurrentCompany;
-use Brick\Math\RoundingMode;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Repeater;
@@ -99,7 +100,7 @@ final class VoucherForm
                 ->schema([
                     QuickCreate::product(Select::make('product_id')->label('Product / service'))->options(fn () => Product::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id'))
                         ->searchable()->required()->live()->columnSpan(4)
-                        ->afterStateUpdated(function (Set $set, $state) use ($type) {
+                        ->afterStateUpdated(function (Get $get, Set $set, $state) use ($type) {
                             $p = $state ? Product::query()->find($state) : null;
                             if ($p) {
                                 $set('rate', (string) ($type->isSalesSide() ? $p->sales_rate : $p->purchase_rate));
@@ -108,13 +109,28 @@ final class VoucherForm
                                 $set('qty', '1');
                                 $set('description', $p->description);
                             }
+                            $set('line_amount', self::lineAmount($get, $type));
                         }),
-                    TextInput::make('qty')->numeric()->minValue(0)->default('1')->required()->columnSpan(2),
-                    TextInput::make('rate')->numeric()->minValue(0)->required()->columnSpan(2),
-                    TextInput::make('discount_pct')->label('Disc %')->numeric()->minValue(0)->maxValue(100)->default('0')->columnSpan(1),
-                    Select::make('gst_rate')->label('GST %')->options(collect(config('billing.gst_rates'))->mapWithKeys(fn ($r) => [$r => $r]))->columnSpan(1),
-                    Placeholder::make('line_total')->label('Amount')->columnSpan(2)
-                        ->content(fn (Get $get) => self::lineTotal($get)),
+                    TextInput::make('qty')->numeric()->minValue(0)->default('1')->required()->columnSpan(2)
+                        ->afterStateUpdated(fn (Get $get, Set $set) => $set('line_amount', self::lineAmount($get, $type))),
+                    TextInput::make('rate')->numeric()->minValue(0)->required()->columnSpan(2)
+                        ->afterStateUpdated(fn (Get $get, Set $set) => $set('line_amount', self::lineAmount($get, $type))),
+                    TextInput::make('discount_pct')->label('Disc %')->numeric()->minValue(0)->maxValue(100)->default('0')->columnSpan(1)
+                        ->afterStateUpdated(fn (Get $get, Set $set) => $set('line_amount', self::lineAmount($get, $type))),
+                    Select::make('gst_rate')->label('GST %')->options(collect(config('billing.gst_rates'))->mapWithKeys(fn ($r) => [$r => $r]))->columnSpan(1)
+                        ->afterStateUpdated(fn (Get $get, Set $set) => $set('line_amount', self::lineAmount($get, $type))),
+                    // T-214: the amount (after discount, before GST) can be typed, e.g. to round it; the rate is worked back from it.
+                    TextInput::make('line_amount')->label('Amount')->numeric()->minValue(0)->prefix('₹')->columnSpan(2)
+                        ->helperText('Type an amount to work out the rate')
+                        ->dehydrated(false)->live(onBlur: true)
+                        ->afterStateHydrated(fn (Get $get, Set $set) => $set('line_amount', self::lineAmount($get, $type)))
+                        ->afterStateUpdated(function (Get $get, Set $set, $state) use ($type) {
+                            $rate = self::rateFromAmount($get, $type, (string) $state);
+                            if ($rate !== null) {
+                                $set('rate', $rate);
+                            }
+                            $set('line_amount', self::lineAmount($get, $type));
+                        }),
                     TextInput::make('description')->label('Description')->placeholder('Shown under the item name on the invoice')->maxLength(255)->columnSpan(12),
                 ]),
             Grid::make(3)->columnSpanFull()->schema([
@@ -249,16 +265,42 @@ final class VoucherForm
         return (string) Money::of($rate)->strippedOfTrailingZeros();
     }
 
-    private static function lineTotal(Get $get): string
+    /** The line's input for the GST engine from the repeater row (rate includes tax only on the sales side, as in VoucherService). */
+    private static function lineInput(Get $get, VoucherType $type, ?string $rate = null): LineInput
+    {
+        $product = filled($get('product_id')) ? Product::query()->find($get('product_id')) : null;
+        $gstRate = (string) ($get('gst_rate') ?: ($product !== null ? (string) $product->gst_rate : '0'));
+
+        return new LineInput(
+            qty: (string) Money::of((string) ($get('qty') ?: '0')),
+            rate: (string) Money::of($rate ?? (string) ($get('rate') ?: '0')),
+            discountPct: (string) Money::of((string) ($get('discount_pct') ?: '0')),
+            gstRate: (string) Money::of($gstRate),
+            rateIncludesTax: (bool) $product?->rate_includes_tax && $type->isSalesSide(),
+        );
+    }
+
+    /** Taxable amount of the row (after discount, before GST), as the server works it out. */
+    public static function lineAmount(Get $get, VoucherType $type): ?string
     {
         try {
-            $qty = Money::of((string) ($get('qty') ?: '0'));
-            $rate = Money::of((string) ($get('rate') ?: '0'));
-            $taxable = Money::round2($qty->multipliedBy($rate)->multipliedBy(Money::of('100')->minus(Money::of((string) ($get('discount_pct') ?: '0'))))->dividedBy('100', 6, RoundingMode::HalfUp));
-
-            return '₹ '.Money::format($taxable);
+            return (string) app(GstCalculator::class)->line(self::lineInput($get, $type), false)->taxable;
         } catch (Throwable) {
-            return '—';
+            return null;
+        }
+    }
+
+    /** Rate (4 dp) that gives the typed amount, or null when it can't be worked out (no qty, 100% discount, not a number). */
+    public static function rateFromAmount(Get $get, VoucherType $type, string $amount): ?string
+    {
+        try {
+            if (trim($amount) === '') {
+                return null;
+            }
+
+            return app(GstCalculator::class)->rateForTaxable(self::lineInput($get, $type, '0'), (string) Money::of(trim($amount)));
+        } catch (Throwable) {
+            return null;
         }
     }
 
