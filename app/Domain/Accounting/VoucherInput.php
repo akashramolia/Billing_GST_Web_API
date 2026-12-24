@@ -39,6 +39,10 @@ final readonly class VoucherInput
         public ?string $billingMobile = null,
         public ?string $template = null,
         public ?string $clientUuid = null,
+        /** Keep this bill number instead of taking the next one (imports only; never from a request). */
+        public ?string $voucherNumber = null,
+        /** Keep this round-off (under ₹1 either way) so the total matches the bill as issued (imports only). */
+        public ?string $roundOff = null,
     ) {}
 
     /** @param array<string, mixed> $a */

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\App\Resources\SalesInvoices\Pages;
 
 use App\Actions\Export\TallySalesExportActions;
+use App\Filament\App\Pages\ImportSalesXml;
 use App\Filament\App\Resources\SalesInvoices\SalesInvoiceResource;
 use App\Filament\App\Support\DateInput;
 use App\Filament\App\Support\WorkingYear;
@@ -52,6 +53,8 @@ class ListSalesInvoices extends ListRecords
                         return null;
                     }
                 }),
+            Action::make('importXml')->label('Import sales (XML)')->icon(Heroicon::OutlinedArrowUpTray)->color('gray')
+                ->url(fn (): string => ImportSalesXml::getUrl()),
             CreateAction::make(),
         ];
     }

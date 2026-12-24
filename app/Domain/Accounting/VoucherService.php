@@ -69,7 +69,9 @@ final class VoucherService
         $fy = $this->financialYearFor($company, $in->date);
 
         return DB::transaction(function () use ($company, $in, $user, $fy): Voucher {
-            [$series, $seq, $number] = $this->numbers->next($fy, $in->type, $in->seriesId);
+            [$series, $seq, $number] = $in->voucherNumber !== null
+                ? $this->numbers->keep($fy, $in->type, $in->voucherNumber)
+                : $this->numbers->next($fy, $in->type, $in->seriesId);
 
             $voucher = new Voucher;
             $voucher->voucher_type = $in->type;
@@ -378,10 +380,15 @@ final class VoucherService
             }
 
             $t = $this->gst->totals($results, (bool) $company->setting('round_off'));
+            [$roundOff, $grand] = [$t->roundOff, $t->grandTotal];
+            if ($in->roundOff !== null && Money::of($in->roundOff)->abs()->isLessThan(Money::of('1'))) {
+                $roundOff = Money::round2($in->roundOff);
+                $grand = $t->beforeRound->plus($roundOff)->toScale(2);
+            }
 
             return [$lines, [
                 'taxable' => $t->taxable, 'cgst' => $t->cgst, 'sgst' => $t->sgst, 'igst' => $t->igst,
-                'round_off' => $t->roundOff, 'grand_total' => $t->grandTotal,
+                'round_off' => $roundOff, 'grand_total' => $grand,
             ], $interstate, $pos ? (int) $pos : null];
         }
 

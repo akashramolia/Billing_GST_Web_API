@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1;
 
 use App\Domain\Import\MasterImporter;
+use App\Domain\Import\SalesXmlImporter;
 use App\Exports\ImportTemplateExport;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ApiResponse;
@@ -16,10 +17,10 @@ use Illuminate\Validation\Rule;
 use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
-/** Excel import of masters (module 21). */
+/** Excel import of masters and XML import of sales bills (module 21). */
 final class ImportController extends Controller
 {
-    public function __construct(private readonly MasterImporter $importer) {}
+    public function __construct(private readonly MasterImporter $importer, private readonly SalesXmlImporter $sales) {}
 
     public function template(string $type): BinaryFileResponse
     {
@@ -30,13 +31,15 @@ final class ImportController extends Controller
 
     public function store(Request $request, Company $company): JsonResponse
     {
+        $xml = $request->input('type') === SalesXmlImporter::TYPE;
         $data = $request->validate([
-            'type' => ['required', Rule::in(MasterImporter::TYPES)],
-            'file' => ['required', 'file', 'mimes:xlsx', 'max:'.config('billing.import_max_kb')],
+            'type' => ['required', Rule::in([...MasterImporter::TYPES, SalesXmlImporter::TYPE])],
+            // Sales XML exports are UTF-16 text, so check the extension, not the sniffed type.
+            'file' => ['required', 'file', $xml ? 'extensions:xml' : 'mimes:xlsx', 'max:'.config('billing.import_max_kb')],
             'mode' => ['nullable', Rule::in(['valid_only', 'all_or_nothing'])],
             'on_existing' => ['nullable', Rule::in(['skip', 'update'])],
         ]);
-        $path = $request->file('file')->storeAs('imports/'.$company->id, bin2hex(random_bytes(12)).'.xlsx', 'local');
+        $path = $request->file('file')->storeAs('imports/'.$company->id, bin2hex(random_bytes(12)).($xml ? '.xml' : '.xlsx'), 'local');
 
         $import = Import::query()->create([
             'user_id' => $request->user()->id,
@@ -47,7 +50,7 @@ final class ImportController extends Controller
             'summary' => ['on_existing' => $data['on_existing'] ?? 'skip'],
         ]);
 
-        return ApiResponse::data($this->present($this->importer->validate($import)), status: 201);
+        return ApiResponse::data($this->present($xml ? $this->sales->validate($import) : $this->importer->validate($import)), status: 201);
     }
 
     public function show(Company $company, Import $import): JsonResponse
@@ -63,6 +66,9 @@ final class ImportController extends Controller
         ]);
         // The app sends the choices on screen when Import is pressed; they win over the upload's.
         MasterImporter::applyChoices($import, $data['mode'] ?? null, $data['on_existing'] ?? null);
+        if ($import->type === SalesXmlImporter::TYPE) {
+            return ApiResponse::data($this->present($this->sales->commit($import, $request->user())));
+        }
 
         return ApiResponse::data($this->present($this->importer->commit($import)));
     }
