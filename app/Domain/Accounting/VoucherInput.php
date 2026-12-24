@@ -45,6 +45,8 @@ final readonly class VoucherInput
         public ?string $roundOff = null,
         /** The number comes from an imported bill, so it is kept as it was issued. */
         public bool $importedNumber = false,
+        /** Save the bill with exactly these tax figures (Tally sync only; never from a request). */
+        public ?MirrorFigures $mirror = null,
     ) {}
 
     /** @param array<string, mixed> $a */

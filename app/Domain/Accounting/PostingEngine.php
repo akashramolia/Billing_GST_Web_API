@@ -170,8 +170,10 @@ final class PostingEngine
         $defaultId = $v->main_ledger_id ?? $this->sys($default);
         $out = [];
         foreach ($v->items as $item) {
-            $ledgerId = $v->note_type === 'financial' && $item->ledger_id ? (int) $item->ledger_id : $defaultId;
-            $out[$ledgerId] = ($out[$ledgerId] ?? BigDecimal::zero())->plus(Money::of($item->taxable_amount));
+            // A line has its own ledger on notes without items and on bills brought from Tally.
+            $ledgerId = $item->ledger_id ? (int) $item->ledger_id : $defaultId;
+            $amount = $item->isOtherCharge($v) ? $item->line_total : $item->taxable_amount;
+            $out[$ledgerId] = ($out[$ledgerId] ?? BigDecimal::zero())->plus(Money::of($amount));
         }
 
         return $out;

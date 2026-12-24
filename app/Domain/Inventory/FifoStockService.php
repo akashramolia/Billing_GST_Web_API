@@ -21,6 +21,35 @@ use Illuminate\Support\Collection;
  */
 final class FifoStockService
 {
+    /** @var array<int, Product>|null products to rebuild at the end of a batch; null outside a batch */
+    private ?array $batch = null;
+
+    /**
+     * Saves many vouchers and rebuilds each product once at the end instead of after every voucher
+     * (first sync with Tally: thousands of bills of the same few products).
+     *
+     * @template T
+     *
+     * @param  callable(): T  $work
+     * @return T
+     */
+    public function inBatch(callable $work): mixed
+    {
+        if ($this->batch !== null) {
+            return $work();
+        }
+        $this->batch = [];
+        try {
+            return $work();
+        } finally {
+            $products = $this->batch;
+            $this->batch = null;
+            foreach ($products as $product) {
+                $this->rebuild($product, true);
+            }
+        }
+    }
+
     /** Replace the product's opening-stock movement from its master fields. */
     public function syncOpening(Product $product, string $booksBeginDate): void
     {
@@ -52,6 +81,11 @@ final class FifoStockService
      */
     public function rebuild(Product $product, bool $allowNegative): void
     {
+        if ($this->batch !== null && $allowNegative) {
+            $this->batch[$product->id] = $product;
+
+            return;
+        }
         $movements = StockMovement::query()
             ->where('product_id', $product->id)
             ->orderBy('date')

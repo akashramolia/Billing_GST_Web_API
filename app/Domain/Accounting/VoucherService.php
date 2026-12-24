@@ -8,6 +8,7 @@ use App\Domain\Exceptions\DomainException;
 use App\Domain\Gst\GstCalculator;
 use App\Domain\Gst\LineInput;
 use App\Domain\Gst\LineResult;
+use App\Domain\TallySync\TallyOutbox;
 use App\Enums\DrCr;
 use App\Enums\PaymentMode;
 use App\Enums\VoucherStatus;
@@ -37,6 +38,7 @@ final class VoucherService
         private readonly PostingEngine $posting,
         private readonly VoucherNumberService $numbers,
         private readonly MonthLockService $monthLocks,
+        private readonly TallyOutbox $tally,
     ) {}
 
     /**
@@ -87,6 +89,7 @@ final class VoucherService
             $this->fillAndPost($company, $voucher, $in, $user);
             $voucher->wasRecentlyCreated = true;
             Audit::log($voucher, 'created', null, $user);
+            $this->tally->saved($voucher);
 
             return $voucher;
         });
@@ -100,6 +103,7 @@ final class VoucherService
         if ($in->type !== $voucher->voucher_type) {
             throw new DomainException('Voucher type cannot be changed.', 'VALIDATION_FAILED');
         }
+        $this->tally->assertEditable($voucher);
         $oldFy = $voucher->financialYear()->firstOrFail();
         if ($oldFy->is_locked) {
             throw DomainException::fyLocked($oldFy->label);
@@ -118,11 +122,14 @@ final class VoucherService
             $voucher->updated_by = $user?->id;
             // T-226: a changed bill number; a form or app build that does not send one keeps the number.
             if ($in->voucherNumber !== null && trim($in->voucherNumber) !== $voucher->voucher_number) {
-                [$series, $voucher->number_seq, $voucher->voucher_number] = $this->numbers->typed($oldFy, $in->type, $in->voucherNumber, $voucher);
+                [$series, $voucher->number_seq, $voucher->voucher_number] = $in->importedNumber
+                    ? $this->numbers->keep($oldFy, $in->type, $in->voucherNumber, $voucher)
+                    : $this->numbers->typed($oldFy, $in->type, $in->voucherNumber, $voucher);
                 $voucher->series_id = $series->id;
             }
             $this->fillAndPost($company, $voucher, $in, $user);
             Audit::log($voucher, 'updated', $before, $user);
+            $this->tally->saved($voucher);
 
             return $voucher;
         });
@@ -133,6 +140,7 @@ final class VoucherService
         if ($voucher->isCancelled()) {
             return $voucher;
         }
+        $this->tally->assertEditable($voucher);
         $fy = $voucher->financialYear()->firstOrFail();
         if ($fy->is_locked) {
             throw DomainException::fyLocked($fy->label);
@@ -148,6 +156,7 @@ final class VoucherService
             $voucher->updated_by = $user?->id;
             $voucher->save();
             Audit::log($voucher, 'cancelled', $before, $user);
+            $this->tally->cancelled($voucher);
 
             return $voucher;
         });
@@ -160,6 +169,7 @@ final class VoucherService
      */
     public function delete(Voucher $voucher, ?User $user): void
     {
+        $this->tally->assertEditable($voucher);
         $fy = $voucher->financialYear()->firstOrFail();
         if ($fy->is_locked) {
             throw DomainException::fyLocked($fy->label);
@@ -177,6 +187,7 @@ final class VoucherService
             }
             BillReference::query()->where('voucher_id', $voucher->id)->delete();
             Audit::log($voucher, 'deleted', $before, $user);
+            $this->tally->deleted($voucher);
             $voucher->delete();
         });
     }
@@ -203,7 +214,8 @@ final class VoucherService
             'billing_mobile' => $voucher->billing_mobile,
             'billing_address' => $voucher->billing_address,
             'template' => $voucher->template,
-            'items' => $voucher->items->map(fn (VoucherItem $i) => [
+            // Other charges on a bill that came from Tally have no product, so they are not copied to a new bill.
+            'items' => $voucher->items->reject(fn (VoucherItem $i) => $i->isOtherCharge($voucher))->values()->map(fn (VoucherItem $i) => [
                 'product_id' => $i->product_id,
                 'ledger_id' => $i->ledger_id,
                 'description' => $i->description,
@@ -346,8 +358,9 @@ final class VoucherService
             } else {
                 $interstate = (int) $pos !== (int) $company->state_id;
             }
-            $taxable = $company->isGstRegistered() || ! $type->isSalesSide();
-            if ($type === VoucherType::Purchase) {
+            $interstate = $in->mirror !== null ? $in->mirror->interstate : $interstate;
+            $taxable = $company->isGstRegistered() || ! $type->isSalesSide() || $in->mirror !== null;
+            if ($type === VoucherType::Purchase && $in->mirror === null) {
                 $this->checkDuplicateBill($in);
             }
 
@@ -370,6 +383,11 @@ final class VoucherService
 
                     continue;
                 }
+                if ($in->mirror !== null && $product === null && $item->ledgerId !== null) {
+                    $lines[] = $this->chargeRow($item);
+
+                    continue;
+                }
                 if ($product === null) {
                     throw new DomainException('Choose a product on each line.', 'VALIDATION_FAILED');
                 }
@@ -377,16 +395,25 @@ final class VoucherService
                     throw new DomainException("Quantity must be more than zero for {$product->name}.", 'VALIDATION_FAILED');
                 }
                 $gstRate = $taxable ? ($item->gstRate ?? (string) $product->gst_rate) : '0';
-                if (! self::isAllowedRate($gstRate)) {
+                if ($in->mirror === null && ! self::isAllowedRate($gstRate)) {
                     throw new DomainException("GST rate {$gstRate}% is not allowed.", 'VALIDATION_FAILED');
                 }
-                $r = $this->gst->line(new LineInput($item->qty, $item->rate, $item->discountPct, $gstRate, (bool) $product->rate_includes_tax && $type->isSalesSide()), $interstate);
+                $r = $this->gst->line(new LineInput($item->qty, $item->rate, $item->discountPct, $gstRate, (bool) $product->rate_includes_tax && $type->isSalesSide() && $in->mirror === null), $interstate);
+                if ($item->taxable !== null) {
+                    $r = $this->gst->withTaxable($r, $item->taxable, $gstRate, $interstate);
+                }
                 $results[] = $r;
                 $lines[] = $this->lineRow($r, $item, $product, $item->qty, $gstRate);
             }
 
             if ($in->originalVoucherId && ! $financial) {
                 $this->checkReturnQty($in, $lines);
+            }
+
+            if ($in->mirror !== null) {
+                [$lines, $totals] = $this->mirrored($lines, $in->mirror);
+
+                return [$lines, $totals, $interstate, $pos ? (int) $pos : null];
             }
 
             $t = $this->gst->totals($results, (bool) $company->setting('round_off'));
@@ -452,7 +479,7 @@ final class VoucherService
     {
         return [
             'product_id' => $product?->id,
-            'ledger_id' => $product ? null : $item->ledgerId,
+            'ledger_id' => $product ? $item->postTo : $item->ledgerId,
             'description' => $item->description ?? $product->description ?? $product?->name,
             'hsn_sac' => $item->hsnSac ?? $product?->hsn_sac,
             'qty' => Money::round3($qty),
@@ -468,6 +495,66 @@ final class VoucherService
             'line_total' => $r->total,
             'narration' => $item->narration,
         ];
+    }
+
+    /** A charge after tax (freight, TDS, cess) on a bill from Tally: a ledger and an amount, no taxable value. @return array<string, mixed> */
+    private function chargeRow(ItemInput $item): array
+    {
+        if (Ledger::query()->whereKey($item->ledgerId)->doesntExist()) {
+            throw new DomainException('Choose a ledger on each line.', 'VALIDATION_FAILED');
+        }
+        $zero = BigDecimal::zero()->toScale(2);
+
+        return [
+            'product_id' => null, 'ledger_id' => $item->ledgerId, 'description' => $item->description, 'hsn_sac' => null,
+            'qty' => BigDecimal::zero()->toScale(3), 'unit_id' => null, 'rate' => BigDecimal::zero()->toScale(4),
+            'discount_pct' => $zero, 'discount_amount' => $zero, 'taxable_amount' => $zero, 'gst_rate' => $zero,
+            'cgst_amount' => $zero, 'sgst_amount' => $zero, 'igst_amount' => $zero,
+            'line_total' => Money::round2($item->amount), 'narration' => $item->narration,
+        ];
+    }
+
+    /**
+     * Totals exactly as the other program booked them. A difference in tax (it may round the bill, not each line)
+     * goes on the largest taxed line, so the lines still add up to the totals.
+     *
+     * @param  list<array<string, mixed>>  $lines
+     * @return array{0: list<array<string, mixed>>, 1: array<string, BigDecimal>}
+     */
+    private function mirrored(array $lines, MirrorFigures $mirror): array
+    {
+        $largest = null;
+        foreach ($lines as $n => $line) {
+            if ($line['taxable_amount']->isZero()) {
+                continue;
+            }
+            $best = $largest === null ? null : $lines[$largest];
+            $better = $best === null
+                || ($best['gst_rate']->isZero() && ! $line['gst_rate']->isZero())
+                || ($best['gst_rate']->isZero() === $line['gst_rate']->isZero() && $line['taxable_amount']->abs()->isGreaterThan($best['taxable_amount']->abs()));
+            if ($better) {
+                $largest = $n;
+            }
+        }
+        foreach (['cgst' => $mirror->cgst, 'sgst' => $mirror->sgst, 'igst' => $mirror->igst] as $head => $booked) {
+            $diff = Money::round2($booked)->minus(Money::sum(array_column($lines, $head.'_amount')));
+            if ($diff->isZero()) {
+                continue;
+            }
+            if ($largest === null) {
+                throw new DomainException('The bill has GST but no taxable line.', 'VALIDATION_FAILED');
+            }
+            $lines[$largest][$head.'_amount'] = $lines[$largest][$head.'_amount']->plus($diff);
+            $lines[$largest]['line_total'] = $lines[$largest]['line_total']->plus($diff);
+        }
+        $roundOff = Money::round2($mirror->roundOff);
+
+        return [$lines, [
+            'taxable' => Money::sum(array_column($lines, 'taxable_amount'))->toScale(2),
+            'cgst' => Money::round2($mirror->cgst), 'sgst' => Money::round2($mirror->sgst), 'igst' => Money::round2($mirror->igst),
+            'round_off' => $roundOff,
+            'grand_total' => Money::sum(array_column($lines, 'line_total'))->plus($roundOff)->toScale(2),
+        ]];
     }
 
     private function checkDuplicateBill(VoucherInput $in): void

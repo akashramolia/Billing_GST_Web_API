@@ -48,6 +48,21 @@ final class GstCalculator
         );
     }
 
+    /** The same line with this taxable amount instead of qty × rate, and GST worked out on it (entries brought from Tally). */
+    public function withTaxable(LineResult $r, string $taxable, string $gstRate, bool $interstate): LineResult
+    {
+        $target = Money::round2($taxable);
+        if ($r->taxable->isEqualTo($target)) {
+            return $r;
+        }
+        $tax = $this->line(new LineInput('1', (string) $target, '0', $gstRate), $interstate);
+
+        return new LineResult(
+            rate: $r->rate, gross: $r->gross, discountAmount: $r->discountAmount,
+            taxable: $target, cgst: $tax->cgst, sgst: $tax->sgst, igst: $tax->igst, total: $tax->total,
+        );
+    }
+
     /**
      * Rate (4 dp) that makes a line's taxable amount (after discount, before GST) equal $taxable, so a typed
      * amount such as a rounded figure can set the rate (T-214). Works back rate = taxable ÷ (qty × (100 − disc%) ÷ 100),

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Domain\TallySync\SyncRunner;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 
@@ -18,6 +19,8 @@ $task = function (string $name, string $command, array $args = []) {
 };
 
 $task('queue-work', 'queue:work', ['--stop-when-empty' => true, '--max-time' => 50, '--tries' => 3])->everyMinute();
+// Entries read from Tally that are still to be saved (module 24).
+Schedule::call(fn () => app(SyncRunner::class)->runDue(20))->name('tally-sync')->withoutOverlapping(5)->everyMinute();
 $task('purge-deleted-accounts', 'billing:purge-deleted-accounts')->dailyAt('02:30');
 $task('backup-files', 'backup:run', ['--only-files' => true, '--disable-notifications' => true])->weeklyOn(0, '01:45');
 $task('sanctum-prune', 'sanctum:prune-expired', ['--hours' => 24])->daily();

@@ -30,6 +30,13 @@ class VoucherItem extends Model
         ];
     }
 
+    /** A charge after tax on a bill brought from Tally (freight, TDS, cess): a ledger and an amount, no product. */
+    public function isOtherCharge(Voucher $voucher): bool
+    {
+        return $this->product_id === null && $this->ledger_id !== null
+            && $voucher->voucher_type->hasItems() && $voucher->note_type !== 'financial';
+    }
+
     /** @return BelongsTo<Voucher, $this> */
     public function voucher(): BelongsTo
     {
