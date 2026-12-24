@@ -39,7 +39,7 @@
                             <tr style="border-bottom:1px solid #f1f5f9;{{ $row['existing'] ? 'color:#6b7280' : ($row['ok'] ? '' : 'background:#fef2f2') }}">
                                 <td style="padding:4px 6px;white-space:nowrap">{{ $row['number'] }}</td>
                                 <td style="padding:4px 6px;white-space:nowrap">{{ $row['date'] }}</td>
-                                <td style="padding:4px 6px">{{ $row['party'] }}@if ($row['party_status'] === 'new') <span style="color:#2563eb">(new)</span>@endif</td>
+                                <td style="padding:4px 6px">{{ $row['party'] }}@if ($row['party_status'] === 'new') <span style="color:#2563eb">(new)</span>@elseif ($row['party_status'] === 'cash') <span style="color:#6b7280">(cash sale)</span>@endif</td>
                                 <td style="padding:4px 6px;text-align:right">{{ $row['items'] }}</td>
                                 <td style="padding:4px 6px;text-align:right">{{ $row['file_total'] }}</td>
                                 <td style="padding:4px 6px;text-align:right">{{ $row['total'] }}</td>

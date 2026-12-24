@@ -315,3 +315,53 @@ it('accepts a UTF-16 export uploaded on the web page, which is sniffed as plain 
         ->assertSee('Import 2 bills');
     expect(Import::query()->where('type', SalesXmlImporter::TYPE)->count())->toBe(1);
 });
+
+it('keeps a cash bill as a cash sale with the buyer name (Akash 24 Dec, bill SS/81)', function () {
+    allowNegativeStock($this->company);
+    $item = [['CNC JOB WORK', '50', 'NOS', '20.00', '1000.00', '998898', '18']];
+    $cash = str_replace('<PARTYNAME>Cash</PARTYNAME>', '<PARTYNAME>Cash</PARTYNAME><PARTYMAILINGNAME>Ravi Kumar</PARTYMAILINGNAME>',
+        xmlVoucher('C/81', '2026-10-01', 'Cash', null, 'Rajasthan', $item, ['IGST A/c' => '180.00'], '1180.00'));
+    $import = sampleImport(tallyEnvelope($cash));
+    $row = $import->summary['preview'][0];
+    expect($row)->toMatchArray(['ok' => true, 'party_status' => 'cash'])->and($row['notes'])->toContain('Cash sale to Ravi Kumar')
+        ->and($import->summary['new_clients'])->toBe([]);
+
+    app(SalesXmlImporter::class)->commit($import, $this->user);
+    $bill = Voucher::query()->firstOrFail();
+    expect($bill->party_ledger_id)->toBeNull()
+        ->and($bill->billing_name)->toBe('Ravi Kumar')
+        ->and((string) $bill->igst_total)->toBe('180.00')
+        ->and((string) $bill->grand_total)->toBe('1180.00')
+        ->and(Ledger::query()->where('name', 'Ravi Kumar')->exists())->toBeFalse();
+});
+
+it('follows the GST in the file and matches names that differ only in spaces (Akash 24 Dec, bill SS/84)', function () {
+    allowNegativeStock($this->company);
+    // The client is in the books with double spaces and the wrong state; the file bills it in Gujarat with CGST + SGST.
+    $client = $this->party('Kiran  Tool  Works', 'customer', '27');
+    $item = [['CNC JOB WORK', '50', 'NOS', '560.00', '28000.00', '998898', '18']];
+    $import = sampleImport(tallyEnvelope(
+        xmlVoucher('B/84', '2026-10-05', 'Kiran Tool Works', null, 'Gujarat', $item, ['CGST A/c' => '2520.00', 'SGST A/C' => '2520.00'], '33040.00'),
+    ));
+    $row = $import->summary['preview'][0];
+    expect($row['party_status'])->toBe('existing')->and($row['notes'])->toContain("Client's state here is Maharashtra");
+
+    app(SalesXmlImporter::class)->commit($import, $this->user);
+    $bill = Voucher::query()->firstOrFail();
+    expect($bill->party_ledger_id)->toBe($client->id)
+        ->and($bill->is_interstate)->toBeFalse()
+        ->and((string) $bill->cgst_total)->toBe('2520.00')
+        ->and((string) $bill->igst_total)->toBe('0.00')
+        ->and(Ledger::query()->where('party_type', 'customer')->count())->toBe(1);
+});
+
+it('uses CGST and SGST when the file charged them, even if the place of supply names another state', function () {
+    allowNegativeStock($this->company);
+    $item = [['CNC JOB WORK', '1', 'NOS', '100.00', '100.00', '998898', '18']];
+    $import = sampleImport(tallyEnvelope(
+        xmlVoucher('B/86', '2026-10-05', 'Nova Infra', null, 'Maharashtra', $item, ['CGST A/c' => '9.00', 'SGST A/c' => '9.00'], '118.00'),
+    ));
+    app(SalesXmlImporter::class)->commit($import, $this->user);
+    $bill = Voucher::query()->firstOrFail();
+    expect($bill->is_interstate)->toBeFalse()->and((string) $bill->cgst_total)->toBe('9.00')->and((string) $bill->grand_total)->toBe('118.00');
+});
