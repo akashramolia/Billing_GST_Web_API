@@ -50,7 +50,10 @@ class ImportSalesXml extends Page implements HasForms
     {
         return $schema->statePath('data')->components([
             Grid::make(2)->schema([
+                // Livewire names the stored copy from the sniffed type, and a UTF-16 export sniffs as text/plain (.txt),
+                // so keep the original name to check the extension (Akash 24 Dec, "Choose an .xml file" on a real export).
                 FileUpload::make('file')->label('Sales XML file (.xml)')->required()->disk('local')->directory('tmp-uploads')
+                    ->storeFileNamesIn('file_name')
                     ->acceptedFileTypes(['text/xml', 'application/xml', 'text/plain', 'application/octet-stream', '.xml'])
                     ->helperText('Export sales vouchers from your accounting software as XML (Data Interchange). Tally exports work as they are.')
                     ->maxSize((int) config('billing.import_max_kb')),
@@ -64,7 +67,8 @@ class ImportSalesXml extends Page implements HasForms
     {
         $state = $this->getSchema('form')?->getState() ?? [];
         $tmp = (string) $state['file'];
-        if (strtolower(pathinfo($tmp, PATHINFO_EXTENSION)) !== 'xml') {
+        $original = (string) ($state['file_name'] ?? $tmp);
+        if (strtolower(pathinfo($original, PATHINFO_EXTENSION)) !== 'xml') {
             Storage::disk('local')->delete($tmp);
             Notification::make()->danger()->title('Choose an .xml file.')->send();
 
@@ -87,6 +91,7 @@ class ImportSalesXml extends Page implements HasForms
         }
         $this->importId = $import->id;
         $this->data['file'] = null;
+        $this->data['file_name'] = null;
     }
 
     /** Saves the good bills of the checked file (not named `commit`: Livewire 4 reserves it). */

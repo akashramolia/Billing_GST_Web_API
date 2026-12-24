@@ -267,6 +267,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 
 | Date | Change |
 |---|---|
+| 2026-12-24 | T-217 fix: web upload refused real UTF-16 exports ("Choose an .xml file.") because the stored copy is named from the sniffed type (.txt); the page now checks the original file name. |
 | 2026-12-24 | T-217: import sales bills from an XML export (Tally layout) with a preview; bills keep their numbers, existing numbers skipped. |
 | 2026-12-24 | T-216: header and footer fixed on every page of invoice, report and voucher PDFs; totals on the last page sit on the footer; "Page X of Y" and "Continued on next page". |
 | 2026-12-22 | T-214: line Amount (before GST) is editable on web bills and the rate is worked back from it (4 dp), so a line can be rounded; `GstCalculator::rateForTaxable`. |
