@@ -15,7 +15,7 @@
     <h2>How we use it</h2>
     <p>To provide the service: sign-in, keeping your books, generating PDFs and reports, sending account emails (verification and password reset), backups and security. We do not sell your data or use it for advertising.</p>
     <h2>Sharing</h2>
-    <p>We share data only with our hosting provider (servers in which the data is stored) and our email provider for account emails. Invoice links you create are shared only with the people you send them to and expire after 7 days.</p>
+    <p>We share data only with our hosting provider (servers in which the data is stored) and our email provider for account emails. When you press "Fetch details" on a GST number, only that number is sent to a GST lookup service to get the public registration details. Invoice links you create are shared only with the people you send them to and expire after 7 days.</p>
     <h2>Storage and security</h2>
     <p>Data is stored in our database over encrypted (HTTPS) connections, each business's data is kept separate, passwords are hashed, and daily encrypted backups are kept for up to 3 months.</p>
     <h2>Your choices</h2>

@@ -113,7 +113,7 @@ final class VoucherForm
                         ->afterStateUpdated(fn (Get $get, Set $set) => $set('line_amount', self::lineAmount($get, $type))),
                     TextInput::make('discount_pct')->label('Disc %')->numeric()->minValue(0)->maxValue(100)->default('0')->columnSpan(1)
                         ->afterStateUpdated(fn (Get $get, Set $set) => $set('line_amount', self::lineAmount($get, $type))),
-                    Select::make('gst_rate')->label('GST %')->options(collect(config('billing.gst_rates'))->mapWithKeys(fn ($r) => [$r => $r]))->columnSpan(1)
+                    Select::make('gst_rate')->label('GST %')->options(collect(config('billing.gst_rates'))->mapWithKeys(fn ($r) => [$r => $r]))->placeholder('–')->columnSpan(1)
                         ->afterStateUpdated(fn (Get $get, Set $set) => $set('line_amount', self::lineAmount($get, $type))),
                     // T-214: the amount (after discount, before GST) can be typed, e.g. to round it; the rate is worked back from it.
                     TextInput::make('line_amount')->label('Amount')->numeric()->minValue(0)->prefix('₹')->columnSpan(2)
