@@ -14,7 +14,8 @@ Professional GST invoice PDFs (and voucher PDFs), selectable formats, printing, 
 4. Cancelled → "CANCELLED" watermark.
 5. **WhatsApp share (web):** `POST .../share-link` creates `shared_links` token (expires 7 days) → opens `https://wa.me/<party mobile>?text=<message with link>`; the link `/billing/s/{token}` streams the PDF. Message template per company setting ("Dear {party}, please find invoice {no} for ₹{total}: {link}").
 6. **App share:** app downloads PDF via API and uses the OS share sheet (WhatsApp shows there); link-based share also available.
-7. Print: web opens PDF in new tab with print dialog.
+7. **Payment QR (T-223, Akash 24 Dec):** `App\Pdf\UpiQr` makes a QR for each sales bill: `upi://pay?pa&pn&mc&am&cu=INR&tn`, where `am` is the bill's grand total and `tn` the bill number. The payee is read from the QR image uploaded in settings (UPI link or Bharat QR; the result is cached by file path), else the company's `upi_id`. The uploaded QR's own amount and signature are never copied. An image that cannot be read as UPI, with no `upi_id` saved, prints as uploaded. Cancelled bills print no QR.
+8. Print: web opens PDF in new tab with print dialog.
 
 ## API
 `GET /.../{type}/{id}/pdf?format=classic|modern|compact|tally|miracle&copy=original` (binary `application/pdf`), `POST /.../{id}/share-link` → `{url, expires_at}`, `DELETE /share-links/{id}`.

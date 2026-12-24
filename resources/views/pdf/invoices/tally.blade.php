@@ -48,8 +48,8 @@
 <div id="pdf-footer">
 <table style="border:0.7px solid #000">
     <tr>
-        <td style="width:50%; padding-top:4px">
-            @if(!empty($qr) && $v->voucher_type->value === 'sales')<div style="float:right; text-align:center; font-size:7px; margin-left:4px"><img src="{{ $qr }}" style="width:68px; height:68px"><br>Scan to pay</div>@endif
+        <td style="width:50%; padding-top:4px{{ empty($qr) ? '' : '; height:88px' }}">
+            @if(!empty($qr))<div style="float:right; text-align:center; font-size:7px; margin-left:4px"><img src="{{ $qr }}" style="width:68px; height:68px"><br>Scan to pay</div>@endif
             @if($company->setting('bank_details'))
                 <span class="lbl">Company’s Bank Details</span><br>{!! nl2br(e($company->setting('bank_details'))) !!}<br><br>
             @endif
