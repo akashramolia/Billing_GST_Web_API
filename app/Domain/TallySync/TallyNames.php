@@ -104,7 +104,7 @@ final class TallyNames
             if ($key !== null) {
                 $keys[] = $key;
             }
-            $group = $this->find(TallyLink::GROUP, $group)?->type ?? TallyGroups::extraParent($group);
+            $group = $this->find(TallyLink::GROUP, $group)->type ?? TallyGroups::extraParent($group);
         }
 
         return $keys;

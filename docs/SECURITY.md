@@ -21,6 +21,7 @@ Financial and GST data of many businesses lives in one database. A single tenant
 - API: Sanctum personal access tokens, one per device (`device_name`), revocable from the web panel ("Logged-in devices"). Token expiry: 90 days of inactivity (configurable).
 - Logout revokes the current token. Password change revokes all other tokens and sessions.
 - Session cookies: `Secure`, `HttpOnly`, `SameSite=Lax`, path `/billing`, cookie name unique (`aristo_billing_session`) so it doesn't collide with the main aristo.org.in site.
+- Tally connector (module 24): an 8-letter code from the company's Tally sync page (hashed, 15 min, once) is traded for a random 64-character token; only its hash is stored. The token reaches that company's sync endpoints and nothing else, and dies on Disconnect, on pairing another PC, and when the admin turns the sync off.
 - Platform admin accounts: separate panel, strong password, (post-launch) 2FA.
 
 ## 3. Authorization

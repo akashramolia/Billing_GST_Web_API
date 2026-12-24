@@ -16,7 +16,7 @@ class VoucherResource extends JsonResource
     /** Relations the detail endpoints load so the app can show names, not just ids. */
     public const DETAIL_RELATIONS = [
         'items.product', 'items.ledger', 'items.unit', 'party.state', 'cashBankLedger', 'mainLedger',
-        'placeOfSupply', 'originalVoucher', 'entries.ledger',
+        'placeOfSupply', 'originalVoucher', 'entries.ledger', 'tallyLink',
     ];
 
     public function toArray(Request $request): array
@@ -29,6 +29,8 @@ class VoucherResource extends JsonResource
             'status' => $this->status->value,
             // T-227: in a locked month; it can't be edited, cancelled or deleted.
             'month_locked' => $this->isMonthLocked(),
+            // Made in Tally while the Tally sync is on; it can't be edited, cancelled or deleted here (module 24).
+            'managed_in_tally' => $this->whenLoaded('tallyLink', fn () => $this->isManagedInTally()),
             'client_uuid' => $this->client_uuid,
             'series_id' => $this->series_id,
             'financial_year_id' => $this->financial_year_id,
@@ -99,6 +101,8 @@ class VoucherResource extends JsonResource
                 'sgst_amount' => $i->sgst_amount,
                 'igst_amount' => $i->igst_amount,
                 'line_total' => $i->line_total,
+                // A charge after tax on a bill from Tally: a ledger and an amount, no product.
+                'is_other_charge' => $i->isOtherCharge($this->resource),
                 'amount' => $i->line_total,
                 'dr_cr' => $i->dr_cr,
                 'narration' => $i->narration,

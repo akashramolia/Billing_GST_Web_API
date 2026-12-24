@@ -100,7 +100,7 @@ final class VoucherApplier
             $in = $this->mapper->map($v);
             $fy = $this->vouchers->financialYearFor($this->company, $in->date);
             $ours = Voucher::query()->ofType($in->type)->where('financial_year_id', $fy->id)->where('voucher_number', $this->plainNumber($in->type, $v))->first();
-            TallyLink::query()->where('kind', TallyLink::VOUCHER)->where('record_id', $ours?->id ?? 0)->whereKeyNot($link->id)->delete();
+            TallyLink::query()->where('kind', TallyLink::VOUCHER)->where('record_id', $ours->id ?? 0)->whereKeyNot($link->id)->delete();
         }
         $link->origin = TallyLink::FROM_TALLY;
         $link->record_id = $ours?->id;

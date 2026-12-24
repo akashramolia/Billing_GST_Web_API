@@ -138,6 +138,9 @@ final class VoucherMapper
      *
      * @param  TallyVoucher  $v
      * @param  array<int, BigDecimal>  $rest
+     *
+     * @param-out array<int, BigDecimal> $rest
+     *
      * @return list<ItemInput>
      */
     private function itemLines(array $v, int $sign, array &$rest, BigDecimal $taxTotal): array

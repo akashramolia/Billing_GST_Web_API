@@ -40,5 +40,7 @@ Admin API for the app (T-049): see `22-rest-api.md` § Admin. Platform admins (n
 - Add subscriber creates a working login; impersonate shows the subscriber panel with the orange bar; switch and stop work; every start/end is in the admin activity log.
 - `/api/v1/admin/*` returns 403 FORBIDDEN for subscribers and for impersonation tokens.
 
+**Turn on / off Tally sync** (T-230, super admin only): per subscriber, off by default. Off disconnects the connector; entries stay.
+
 ## GST lookup (T-222, super admin only)
 Choose the lookup service and paste its API key; test it with a GSTIN; remove the key to hide the Fetch details button everywhere. The key is encrypted in `platform_settings`, shown only as its last 4 characters, and saving or removing it is logged (without the key).

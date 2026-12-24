@@ -63,7 +63,11 @@ class TallyConnection extends Model
         return $this->hasMany(TallyTask::class, 'connection_id');
     }
 
-    /** The user who connected Tally; entries brought in are recorded under their name. @return BelongsTo<User, $this> */
+    /**
+     * The user who connected Tally; entries brought in are recorded under their name.
+     *
+     * @return BelongsTo<User, $this>
+     */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

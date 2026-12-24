@@ -104,6 +104,9 @@ final class VoucherService
             throw new DomainException('Voucher type cannot be changed.', 'VALIDATION_FAILED');
         }
         $this->tally->assertEditable($voucher);
+        if ($in->mirror === null && $voucher->items->contains(fn (VoucherItem $i) => $i->isOtherCharge($voucher))) {
+            throw new DomainException('This bill came from Tally with extra charges, which cannot be edited here. Cancel it and make a new one instead.', 'VALIDATION_FAILED');
+        }
         $oldFy = $voucher->financialYear()->firstOrFail();
         if ($oldFy->is_locked) {
             throw DomainException::fyLocked($oldFy->label);

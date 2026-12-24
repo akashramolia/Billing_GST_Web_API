@@ -8,6 +8,7 @@ use App\Actions\Masters\GroupActions;
 use App\Actions\Masters\LedgerActions;
 use App\Actions\Masters\ProductActions;
 use App\Domain\Gst\GstinValidator;
+use App\Enums\DrCr;
 use App\Enums\GroupNature;
 use App\Enums\PartyType;
 use App\Enums\SystemLedger;
@@ -170,7 +171,7 @@ final class MasterApplier
         // Tally writes a debit as a negative amount.
         if (! $ledger->signedOpening()->isEqualTo($sum->negated())) {
             $ledger->opening_balance = Money::str($sum->abs());
-            $ledger->opening_type = $sum->isPositive() ? 'cr' : 'dr';
+            $ledger->opening_type = $sum->isPositive() ? DrCr::Cr : DrCr::Dr;
             $ledger->save();
         }
     }

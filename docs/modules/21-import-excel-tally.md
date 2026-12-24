@@ -24,6 +24,8 @@ Let businesses move in fast: bring masters (and later transactions) from Excel o
    - Cancelled, deleted and optional vouchers, other voucher types, bills without items and dates outside a financial year are left out with a note. Max 2,000 bills per file.
 7. Tally XML masters: parse with XXE disabled; map Tally groups to our groups by name; unknown parents created as sub-groups; Tally ledgers under Sundry Debtors/Creditors become clients/suppliers.
 
+Keeping Tally and Aristo in step all the time is module 24 (Tally sync), not an import.
+
 ## Templates
 `clients.xlsx`: Firm Name, Address, City, State, Pincode, GSTIN, PAN, Mobile, Email, Opening Balance, Dr/Cr, Credit Days, Credit Limit.
 `suppliers.xlsx`: same.

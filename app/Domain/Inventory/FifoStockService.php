@@ -42,11 +42,16 @@ final class FifoStockService
         try {
             return $work();
         } finally {
-            $products = $this->batch;
-            $this->batch = null;
-            foreach ($products as $product) {
-                $this->rebuild($product, true);
-            }
+            $this->endBatch();
+        }
+    }
+
+    private function endBatch(): void
+    {
+        $products = $this->batch ?? [];
+        $this->batch = null;
+        foreach ($products as $product) {
+            $this->rebuild($product, true);
         }
     }
 

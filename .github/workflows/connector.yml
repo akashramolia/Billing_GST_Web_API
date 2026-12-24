@@ -1,0 +1,56 @@
+name: Tally connector
+
+# Tests the Windows connector (module 24). A new number in connector/VERSION on main also publishes it as a release,
+# which is what the "Download for Windows" button serves.
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths: ['connector/**', '.github/workflows/connector.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: connector
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: connector/go.mod
+          cache-dependency-path: connector/go.sum
+      - run: go vet ./...
+      - run: go test ./...
+
+  release:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: connector
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: connector/go.mod
+          cache-dependency-path: connector/go.sum
+      - name: Build and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(cat VERSION)
+          TAG="tally-connector-v$VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then echo "$TAG is already published"; exit 0; fi
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -H=windowsgui -X main.version=$VERSION" -o AristoTallyConnector.exe .
+          sha256sum AristoTallyConnector.exe | tee AristoTallyConnector.exe.sha256
+          gh release create "$TAG" AristoTallyConnector.exe AristoTallyConnector.exe.sha256 --target "$GITHUB_SHA" --latest --title "Aristo Tally Connector $VERSION" --notes "Runs next to Tally on a Windows PC. Set it up from Tools > Tally sync in Aristo."

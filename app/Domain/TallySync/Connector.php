@@ -11,7 +11,6 @@ use App\Models\TallyConnection;
 use App\Models\TallyLink;
 use App\Models\TallyTask;
 use App\Models\Voucher;
-use App\Support\Tenancy\CurrentCompany;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -25,7 +24,6 @@ final class Connector
     private const WORK_SECONDS = 8;
 
     public function __construct(
-        private readonly CurrentCompany $current,
         private readonly Connections $connections,
         private readonly SyncRunner $runner,
         private readonly Ingest $ingest,

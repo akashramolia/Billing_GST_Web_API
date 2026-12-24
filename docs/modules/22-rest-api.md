@@ -60,6 +60,11 @@ Every app request should send `X-App-Platform: android|ios` and `X-App-Version: 
 - `POST /companies/{c}/month-locks` {month} locks; `DELETE /companies/{c}/month-locks/{month}` unlocks (422 `MONTH_UNLOCK_NOT_ALLOWED` unless `can_unlock`). Both return the list again.
 - Admin: `GET /admin/accounts/{id}/month-locks` → `[{id, company_id, company_name, month, label, locked_by, locked_at}]`; `DELETE /admin/accounts/{id}/month-locks/{lockId}` → 204. Group admins: own subscribers only.
 
+### Changes 24 Dec (T-230, Tally sync, module 24)
+- Voucher detail: `managed_in_tally` (bool): made in Tally while the Tally sync is on. Show it without Edit, Cancel and Delete; those calls answer `422 MANAGED_IN_TALLY`.
+- Voucher lines: `is_other_charge` (bool): a charge after tax on a bill from Tally (freight, TDS). No product, `taxable_amount` 0, the amount (can be negative) is in `line_total`, the name in `description` / `ledger_name`.
+- `/tally-connector/*` is for the Windows connector only (module 24).
+
 ### Admin (platform admins only; 403 `FORBIDDEN` for anyone else and for impersonation tokens) — T-049
 | Method | Path | Notes |
 |---|---|---|

@@ -8,9 +8,12 @@ use App\Domain\Accounting\VoucherInput;
 use App\Domain\Accounting\VoucherService;
 use App\Domain\Exceptions\DomainException;
 use App\Domain\Inventory\FifoStockService;
+use App\Domain\Saas\SubscriberAdmin;
 use App\Domain\TallySync\Connections;
 use App\Domain\TallySync\VoucherReader;
 use App\Enums\VoucherType;
+use App\Filament\App\Pages\TallySync;
+use App\Filament\App\Resources\SalesInvoices\Pages\EditSalesInvoice;
 use App\Models\BillReference;
 use App\Models\Company;
 use App\Models\Ledger;
@@ -20,7 +23,10 @@ use App\Models\Product;
 use App\Models\TallyConnection;
 use App\Models\TallyLink;
 use App\Models\TallyTask;
+use App\Models\User;
 use App\Models\Voucher;
+use App\Pdf\InvoiceDesigns;
+use App\Pdf\VoucherPdf;
 use App\Support\Money;
 use App\Support\Tenancy\CurrentCompany;
 use Carbon\CarbonImmutable;
@@ -378,3 +384,72 @@ test('a connector reaches only its own company', function () {
     $other->account->update(['status' => 'suspended']);
     tallyPost('poll', ['tally' => false, 'companies' => []], $their)->assertForbidden();
 });
+
+test('the page walks through connecting, reading, checking and syncing', function () {
+    saleHere();
+    saleInTally($this->tally);
+    $this->actingAs($this->user);
+    Filament\Facades\Filament::setCurrentPanel('app');
+    Filament\Facades\Filament::setTenant($this->company);
+    $page = function () {
+        // The connector's calls sign the user out of this process.
+        $this->actingAs($this->user);
+
+        return Livewire\Livewire::test(TallySync::class);
+    };
+
+    $code = $page()->assertSee('three steps')->callAction('code')->assertSee('It works once')->get('code');
+    $token = $this->postJson('/api/v1/tally-connector/pair', ['code' => $code, 'device' => 'OFFICE-PC', 'version' => '1'])->json('data.token');
+    runTally($token);
+    $page()->assertSee('OFFICE-PC')->assertSee('Demo Tally Co')
+        ->callAction('choose', ['guid' => FakeTally::GUID, 'sync_from' => '2025-01-01'])->assertNotified()->assertSee('OFFICE-PC')
+        ->callAction('choose', ['guid' => FakeTally::GUID, 'sync_from' => '2026-04-01'])->assertSee('Reading Demo Tally Co');
+    runTally($token);
+    $page()->assertSee('Check before the sync starts')->assertSee('1,180.00')->assertSee('590.00')
+        ->mountAction('start')->assertActionDataSet(['ledgers.output_cgst' => 'CGST', 'ledgers.input_igst' => 'IGST', 'ledgers.round_off' => 'Rounded Off', 'ledgers.sales' => null, 'ledgers.purchase' => 'Purchase A/c', 'ledgers.purchase_return' => 'Purchase A/c'])
+        ->setActionData(['ledgers.sales' => 'Sales @ 18%'])->callMountedAction()->assertHasNoActionErrors()->assertSee('In both, made in Tally');
+    $this->tally->refuse = 'Masters are missing.';
+    runTally($token);
+    $link = TallyLink::query()->where('state', 'attention')->firstOrFail();
+    $page()->assertCanSeeTableRecords([$link])->assertSee('Masters are missing.')->callTableAction('entry_send', $link);
+    runTally($token);
+    expect(attention())->toBe([])->and(end($this->tally->vouchers)['xml'])->toContain('<LEDGERNAME>Sales @ 18%</LEDGERNAME>')->toContain('<LEDGERNAME>CGST</LEDGERNAME>')
+        ->and($this->tally->masters['ledger'])->not->toHaveKey('Output CGST');
+    $page()->removeTableFilters()->assertCountTableRecords(2)->callAction('pause')->assertSee('Paused')->callAction('resume')->callAction('disconnect')->assertSee('three steps');
+
+    // A bill from Tally opens read-only while the sync is on.
+    $c = TallyConnection::query()->first();
+    $c->update(['status' => 'active']);
+    $v = Voucher::query()->where('voucher_number', 'SS/1')->first();
+    Livewire\Livewire::test(EditSalesInvoice::class, ['record' => $v->id])->assertSee('made in Tally')->assertSee('1,180.00')->assertDontSee('Save changes');
+
+    $this->user->account->update(['tally_sync' => false]);
+    Filament\Facades\Filament::setTenant($this->company->fresh());
+    expect(TallySync::canAccess())->toBeFalse();
+});
+
+test('charges and tds from tally are printed under the tax', function (string $design) {
+    $this->tally->ledger('Freight', 'Indirect Incomes');
+    $this->tally->voucher('Sales', 'SS/9', '20260406', ['Balaji Wafers' => '-218.00', 'Sales @ 18%' => '100.00', 'CGST' => '9.00', 'SGST' => '9.00', 'Freight' => '100.00'], 'Balaji Wafers',
+        ['Chair' => ['1 Nos', '100.00', '100.00', 'Sales @ 18%', '18']]);
+    startTally();
+    $v = Voucher::query()->first();
+    $pdf = app(VoucherPdf::class);
+    $data = $pdf->viewData($this->company, $v);
+    expect($data['v']->items)->toHaveCount(1)->and($data['charges'])->toHaveCount(1)->and($data['hsn'])->toHaveCount(1);
+    $html = view(InvoiceDesigns::ALL[$design][2], $data + ['frame' => null, 'headerHtml' => ''])->render();
+    expect($html)->toContain('Freight')->toContain('218.00');
+    Sanctum::actingAs($this->user);
+    $this->getJson("/api/v1/companies/{$this->company->id}/sales-invoices/{$v->id}")->assertOk()->assertJsonPath('data.managed_in_tally', true)->assertJsonPath('data.items.1.is_other_charge', true);
+})->with(fn () => ['classic', 'modern', 'compact', 'tally', 'miracle']);
+
+test('only the platform admin turns the sync on for a subscriber', function () {
+    $admin = User::factory()->create(['is_platform_admin' => true]);
+    saleInTally($this->tally);
+    startTally();
+    expect(Voucher::query()->first()->isManagedInTally())->toBeTrue();
+    app(SubscriberAdmin::class)->setTallySync($admin, $this->user->account, false);
+    expect(Voucher::query()->first()->isManagedInTally())->toBeFalse()->and(TallyConnection::query()->first()->status)->toBe('off');
+    expect($this->user->account->fresh()->tally_sync)->toBeFalse();
+    app(SubscriberAdmin::class)->setTallySync($this->user, $this->user->account, true);
+})->throws(DomainException::class);

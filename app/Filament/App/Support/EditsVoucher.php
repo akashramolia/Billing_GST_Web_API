@@ -20,10 +20,14 @@ trait EditsVoucher
 {
     use RunsDomainActions;
 
-    /** T-227: why the form is read-only. */
+    /** Why the form is read-only: made in Tally (module 24) or a locked month (T-227). */
     public function getSubheading(): string|Htmlable|null
     {
         $v = Records::as($this->getRecord(), Voucher::class);
+
+        if ($v->isManagedInTally()) {
+            return 'This entry was made in Tally. Change it in Tally and it will change here at the next sync.';
+        }
 
         return $v->isMonthLocked() ? DomainException::monthLocked(MonthLock::labelOf($v->date->format('Y-m')), app(MonthLockService::class)->canUnlock())->getMessage() : null;
     }

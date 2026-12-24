@@ -191,6 +191,9 @@
                                     <tr><td style="padding:0 4px">State/UT Tax</td><td class="num" style="padding:0 4px">{{ $pct($r['rate']->dividedBy(2, 4)) }}%</td><td class="num" style="padding:0 4px">{{ $m($r['sgst']) }}</td></tr>
                                 @endif
                             @endforeach
+                            @foreach($charges as $ch)
+                                <tr><td style="padding:0 4px" colspan="2">{{ $ch->description ?? $ch->ledger?->name }}</td><td class="num" style="padding:0 4px">{{ $m($ch->line_total) }}</td></tr>
+                            @endforeach
                             <tr><td style="padding:0 4px 4px 4px">Round Off</td><td></td><td class="num" style="padding:0 4px 4px 4px">{{ $m($v->round_off) }}</td></tr>
                             <tr class="grey"><td class="b bt" style="font-size:9px; padding:4px">Grand Total</td><td class="bt"></td><td class="b bt num" style="font-size:9.5px; padding:4px">{{ $m($v->grand_total) }}</td></tr>
                         </table>

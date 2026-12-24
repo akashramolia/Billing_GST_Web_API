@@ -132,6 +132,46 @@ final class Connections
         $connection->save();
     }
 
+    /** Our ledgers that bills are booked to, which usually have another name in Tally. */
+    public const LEDGERS = ['sales', 'purchase', 'sales_return', 'purchase_return', 'output_cgst', 'output_sgst', 'output_igst', 'input_cgst', 'input_sgst', 'input_igst', 'round_off'];
+
+    /** The Tally ledger each of these most likely is; null where the user should look. @return array<string, string|null> */
+    public function suggestedLedgers(TallyConnection $connection): array
+    {
+        $names = new TallyNames($connection);
+        $sales = $purchase = $tax = $round = [];
+        foreach ($connection->links()->where('kind', TallyLink::LEDGER)->whereNotNull('data')->orderBy('id')->get() as $link) {
+            $name = (string) $link->name;
+            $groups = $names->groupKeys($link->data['parent'] ?? null);
+            $head = $link->data['tax_head'] ?? null;
+            if ($head !== null) {
+                $input = (bool) preg_match('/input|itc|inward|purchase|receivable/i', $name);
+                $output = (bool) preg_match('/output|outward|sales|payable/i', $name);
+                if (! $output) {
+                    $tax['input_'.$head][$input ? 0 : 1][] = $name;
+                }
+                if (! $input) {
+                    $tax['output_'.$head][$output ? 0 : 1][] = $name;
+                }
+            } elseif (in_array('sales', $groups, true)) {
+                $sales[] = $name;
+            } elseif (in_array('purchase', $groups, true)) {
+                $purchase[] = $name;
+            } elseif (preg_match('/\bround(ed|ing)?\s*-?\s*off\b|\brounding\b/i', $name)) {
+                $round[] = $name;
+            }
+        }
+        $only = fn (array $list): ?string => count($list) === 1 ? $list[0] : null;
+        $out = ['sales' => $only($sales), 'purchase' => $only($purchase), 'round_off' => $only($round)];
+        $out += ['sales_return' => $out['sales'], 'purchase_return' => $out['purchase']];
+        foreach (self::LEDGERS as $key) {
+            // "Output CGST" before a plain "CGST"; several ("CGST 9%", "CGST 2.5%") are left to the user.
+            $out[$key] ??= isset($tax[$key]) ? $only($tax[$key][0] ?? $tax[$key][1]) : null;
+        }
+
+        return $out;
+    }
+
     public function syncNow(TallyConnection $connection): void
     {
         $connection->putSetting('sync_now', true);
@@ -166,6 +206,9 @@ final class Connections
     /** Stops the sync. Entries stay on both sides and can be edited here again; connecting the same company again continues. */
     public function disconnect(TallyConnection $connection): void
     {
+        if (! $connection->exists) {
+            return;
+        }
         $connection->tasks()->delete();
         Storage::disk('local')->deleteDirectory(Connector::folder($connection));
         $connection->fill([
