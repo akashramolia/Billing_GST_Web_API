@@ -20,7 +20,7 @@ final class TallyXmlReader
     /**
      * @return list<array{
      *   position:int, type:string, cancelled:bool, optional:bool, deleted:bool, date:?string, number:string,
-     *   party:string, gstin:?string, state:?string, place_of_supply:?string, address:?string, pincode:?string,
+     *   party:string, buyer:?string, gstin:?string, state:?string, place_of_supply:?string, address:?string, pincode:?string,
      *   narration:?string, reference:?string, file_total:?string, sales_ledger:?string,
      *   items:list<array{name:string, description:?string, qty:string, unit:?string, rate:string, discount:string, amount:string, hsn:?string, gst_rate:?string}>,
      *   ledgers:list<array{name:string, amount:string}>
@@ -173,6 +173,8 @@ final class TallyXmlReader
             'date' => $date !== null && preg_match('/^(\d{4})(\d{2})(\d{2})$/', $date, $m) ? "{$m[1]}-{$m[2]}-{$m[3]}" : null,
             'number' => self::text($v, 'VOUCHERNUMBER') ?? '',
             'party' => $partyName,
+            // The buyer's own name on a cash bill (party ledger "Cash", buyer "Prince Sharma").
+            'buyer' => self::text($v, 'PARTYMAILINGNAME') ?? self::text($v, 'BASICBUYERNAME'),
             'gstin' => self::text($v, 'PARTYGSTIN'),
             'state' => self::text($v, 'STATENAME'),
             'place_of_supply' => self::text($v, 'PLACEOFSUPPLY'),

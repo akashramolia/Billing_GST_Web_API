@@ -26,6 +26,8 @@ use App\Models\User;
 use App\Support\Money;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
@@ -186,6 +188,7 @@ final class SalesXmlImporter
             'fy_id' => null, 'existing' => false, 'party_id' => null, 'party_status' => null, 'party_data' => null,
             'lines' => [], 'new_products' => [], 'file_total' => $v['file_total'], 'total_here' => null,
             'narration' => $v['narration'], 'reference' => $v['reference'], 'sales_ledger_id' => null, 'pos_state_id' => null, 'round_off' => null,
+            'billing_name' => null, 'billing_address' => null,
         ];
 
         $type = mb_strtolower((string) $v['type']);
@@ -216,47 +219,68 @@ final class SalesXmlImporter
             }
         }
 
-        // Client: same name, else the only client with the same GSTIN, else a new client.
+        // Client: same name (spaces and case ignored), else the only client with the same GSTIN, else a new client.
+        // A cash bill (party is a cash ledger) stays a cash sale, with the buyer's name printed on it.
         $gstin = GstinValidator::normalize($v['gstin']);
+        $byName = $bill['party'] !== '' ? self::byName(Ledger::query(), $bill['party']) : null;
         if ($bill['party'] === '') {
             $problems['party'] = 'The bill has no party.';
-        } else {
-            $byName = Ledger::query()->where('name', $bill['party'])->first();
-            if ($byName !== null) {
-                if ($byName->party_type !== PartyType::Customer) {
-                    $problems['party'] = '"'.$bill['party'].'" is not a client here. Sales bills need a client.';
-                } else {
-                    $bill['party_id'] = $byName->id;
-                    $bill['party_status'] = 'existing';
-                }
+        } elseif (self::isCashLedger($bill['party'], $byName)) {
+            $bill['party_status'] = 'cash';
+            $buyer = $v['buyer'] !== null && mb_strtolower($v['buyer']) !== mb_strtolower($bill['party']) ? $v['buyer'] : null;
+            $bill['billing_name'] = $buyer !== null ? mb_substr($buyer, 0, 150) : null;
+            $bill['billing_address'] = $v['address'];
+            $warnings[] = 'Cash sale'.($buyer !== null ? ' to '.$buyer : '').', kept as a cash sale as in the file.';
+        } elseif ($byName !== null) {
+            if ($byName->party_type !== PartyType::Customer) {
+                $problems['party'] = '"'.$bill['party'].'" is not a client here. Sales bills need a client.';
             } else {
-                $byGstin = $gstin ? Ledger::query()->where('gstin', $gstin)->where('party_type', PartyType::Customer->value)->limit(2)->get() : collect();
-                if ($byGstin->count() === 1) {
-                    $bill['party_id'] = $byGstin->first()->id;
-                    $bill['party_status'] = 'gstin';
-                    $warnings[] = 'Client matched by GSTIN: '.$byGstin->first()->name.'.';
-                } elseif (Ledger::onlyTrashed()->where('name', $bill['party'])->exists()) {
-                    $problems['party'] = 'A deleted ledger is named "'.$bill['party'].'". Restore or rename it first.';
+                $bill['party_id'] = $byName->id;
+                $bill['party_status'] = 'existing';
+            }
+        } else {
+            $byGstin = $gstin ? Ledger::query()->where('gstin', $gstin)->where('party_type', PartyType::Customer->value)->limit(2)->get() : collect();
+            if ($byGstin->count() === 1) {
+                $bill['party_id'] = $byGstin->first()->id;
+                $bill['party_status'] = 'gstin';
+                $warnings[] = 'Client matched by GSTIN: '.$byGstin->first()->name.'.';
+            } elseif (self::byName(Ledger::onlyTrashed(), $bill['party']) !== null) {
+                $problems['party'] = 'A deleted ledger is named "'.$bill['party'].'". Restore or rename it first.';
+            } else {
+                $state = self::state($v['state']) ?? ($gstin ? State::query()->where('gst_code', substr($gstin, 0, 2))->first() : null) ?? self::state($v['place_of_supply']);
+                if ($state === null) {
+                    $problems['party'] = 'State of new client "'.$bill['party'].'" is not known.';
+                } elseif ($gstin && ($e = GstinValidator::errors($gstin, $state->gst_code)) !== []) {
+                    $problems['party'] = 'GSTIN of "'.$bill['party'].'": '.$e[0];
+                } elseif (mb_strlen($bill['party']) > 150) {
+                    $problems['party'] = 'Client name is longer than 150 characters.';
                 } else {
-                    $state = self::state($v['state']) ?? ($gstin ? State::query()->where('gst_code', substr($gstin, 0, 2))->first() : null) ?? self::state($v['place_of_supply']);
-                    if ($state === null) {
-                        $problems['party'] = 'State of new client "'.$bill['party'].'" is not known.';
-                    } elseif ($gstin && ($e = GstinValidator::errors($gstin, $state->gst_code)) !== []) {
-                        $problems['party'] = 'GSTIN of "'.$bill['party'].'": '.$e[0];
-                    } elseif (mb_strlen($bill['party']) > 150) {
-                        $problems['party'] = 'Client name is longer than 150 characters.';
-                    } else {
-                        $bill['party_status'] = 'new';
-                        $bill['party_data'] = array_filter([
-                            'name' => $bill['party'], 'gstin' => $gstin, 'state_id' => $state->id, 'address' => $v['address'],
-                            'pincode' => $v['pincode'] !== null && strlen((string) $v['pincode']) === 6 ? $v['pincode'] : null,
-                        ], fn ($x) => $x !== null && $x !== '');
-                    }
+                    $bill['party_status'] = 'new';
+                    $bill['party_data'] = array_filter([
+                        'name' => $bill['party'], 'gstin' => $gstin, 'state_id' => $state->id, 'address' => $v['address'],
+                        'pincode' => $v['pincode'] !== null && strlen((string) $v['pincode']) === 6 ? $v['pincode'] : null,
+                    ], fn ($x) => $x !== null && $x !== '');
                 }
             }
         }
 
         $pos = self::state($v['place_of_supply']);
+        // The tax the file charged decides local or other-state, whatever state the client has here:
+        // CGST + SGST = supply in our state, IGST = supply to another state (Akash 24 Dec, bill SS/84).
+        $partyState = $bill['party_data']['state_id'] ?? ($bill['party_id'] ? Ledger::query()->whereKey($bill['party_id'])->value('state_id') : null);
+        $posId = (int) ($pos->id ?? $partyState ?? $company->state_id);
+        $kind = self::taxKind($v['ledgers']);
+        $fileState = self::state($v['state']);
+        if ($bill['party_id'] !== null && $fileState !== null && $partyState !== null && (int) $partyState !== $fileState->id) {
+            $here = State::query()->whereKey($partyState)->value('name');
+            $warnings[] = "Client's state here is {$here}, the file says {$fileState->name}; the bill uses the file's GST. Check the client's state.";
+        }
+        if ($kind === 'local' && $posId !== (int) $company->state_id) {
+            $posId = (int) $company->state_id;
+        } elseif ($kind === 'other_state' && $posId === (int) $company->state_id) {
+            $warnings[] = 'The file charged IGST but the place of supply is your own state; this bill gets CGST and SGST here.';
+        }
+        $pos = State::query()->find($posId);
         $bill['pos_state_id'] = $pos?->id;
 
         if ($v['sales_ledger'] !== null) {
@@ -342,7 +366,7 @@ final class SalesXmlImporter
         }
         $rate ??= (string) $amount->dividedBy($qty, 4, RoundingMode::HalfUp);
 
-        $product = Product::query()->with('unit')->where('name', $name)->first();
+        $product = self::byName(Product::query()->with('unit'), $name);
         // Rate from the line; else the bill's tax / item total, rounded to an allowed rate; else the product's.
         $gstRate = $item['gst_rate'];
         if ($gstRate === null && $itemsTotal->isPositive() && $taxTotal->isPositive()) {
@@ -357,7 +381,7 @@ final class SalesXmlImporter
 
         $newProduct = null;
         if ($product === null) {
-            if (Product::onlyTrashed()->where('name', $name)->exists()) {
+            if (self::byName(Product::onlyTrashed(), $name) !== null) {
                 $problems['items'] ??= "A deleted product is named \"{$name}\". Restore or rename it first.";
 
                 return null;
@@ -426,15 +450,15 @@ final class SalesXmlImporter
     private function write(Company $company, array $bill, ?User $user): void
     {
         $partyId = $bill['party_id'];
-        if ($partyId === null) {
+        if ($partyId === null && $bill['party_status'] !== 'cash') {
             // A client added by an earlier bill of this import.
-            $partyId = Ledger::query()->where('name', $bill['party'])->where('party_type', PartyType::Customer->value)->value('id')
-                ?? $this->ledgers->save($bill['party_data'], null, PartyType::Customer)->id;
+            $earlier = self::byName(Ledger::query()->where('party_type', PartyType::Customer->value), $bill['party']);
+            $partyId = $earlier !== null ? $earlier->id : $this->ledgers->save($bill['party_data'], null, PartyType::Customer)->id;
         }
 
         $items = [];
         foreach ($bill['lines'] as $line) {
-            $productId = $line['product_id'] ?? Product::query()->where('name', $line['name'])->value('id');
+            $productId = $line['product_id'] ?? self::byName(Product::query(), $line['name'])?->id;
             if ($productId === null) {
                 $np = $line['new_product'];
                 $productId = $this->products->save([
@@ -450,7 +474,7 @@ final class SalesXmlImporter
 
         $in = VoucherInput::fromArray(VoucherType::Sales, array_filter([
             'date' => $bill['date'], 'party_ledger_id' => $partyId, 'place_of_supply_state_id' => $bill['pos_state_id'],
-            'main_ledger_id' => $bill['sales_ledger_id'], 'narration' => $bill['narration'] !== null ? mb_substr($bill['narration'], 0, 1000) : null,
+            'main_ledger_id' => $bill['sales_ledger_id'], 'billing_name' => $bill['billing_name'], 'billing_address' => $bill['billing_address'], 'narration' => $bill['narration'] !== null ? mb_substr($bill['narration'], 0, 1000) : null,
             'items' => $items,
         ], fn ($x) => $x !== null));
         $in = new VoucherInput(...[...get_object_vars($in), 'voucherNumber' => $bill['number'], 'roundOff' => $bill['round_off']]);
@@ -487,6 +511,59 @@ final class SalesXmlImporter
     private static function company(Import $import): Company
     {
         return Company::query()->findOrFail($import->company_id);
+    }
+
+    /**
+     * The record with this name, ignoring case and spaces ("Balaji  Wafers  Pvt  Ltd" = "Balaji Wafers Pvt Ltd").
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @return TModel|null
+     */
+    private static function byName(Builder $query, string $name): ?Model
+    {
+        $exact = (clone $query)->where('name', $name)->first();
+        if ($exact !== null) {
+            return $exact;
+        }
+        $key = mb_strtolower((string) preg_replace('/\s+/u', '', $name));
+
+        return $key === '' ? null : $query->whereRaw("LOWER(REPLACE(name, ' ', '')) = ?", [$key])->first();
+    }
+
+    /** Tally's cash ledger, or a cash-in-hand ledger here. */
+    private static function isCashLedger(string $party, ?Ledger $here): bool
+    {
+        if ($here !== null) {
+            $here->loadMissing('group');
+
+            return $here->party_type === null && $here->group?->system_key === 'cash_in_hand';
+        }
+
+        return in_array(mb_strtolower(trim($party)), ['cash', 'cash in hand', 'cash-in-hand'], true);
+    }
+
+    /**
+     * "local" when the file charged CGST/SGST, "other_state" when it charged IGST, null when it shows no GST.
+     *
+     * @param  list<array{name:string, amount:string}>  $ledgers
+     */
+    private static function taxKind(array $ledgers): ?string
+    {
+        $local = $igst = false;
+        foreach ($ledgers as $l) {
+            if (Money::of($l['amount'])->isZero()) {
+                continue;
+            }
+            if (preg_match('/\bigst\b|integrated tax/i', $l['name'])) {
+                $igst = true;
+            } elseif (preg_match('/\b(c|s|ut)gst\b|central tax|state tax|union territory tax/i', $l['name'])) {
+                $local = true;
+            }
+        }
+
+        return $local && ! $igst ? 'local' : ($igst && ! $local ? 'other_state' : null);
     }
 
     private static function isTax(string $ledger): bool
