@@ -53,6 +53,13 @@ Every app request should send `X-App-Platform: android|ios` and `X-App-Version: 
 - `meta.totals` on lists: vouchers `{count, amount, taxable, tax}` (posted only), ledgers/clients/suppliers `{count, debit, credit}` (closing balances), products `{count, stock_value}`, admin accounts `{count, companies, users}`, admin admins `{count, accounts}`.
 - Group admins: user object `admin_role: "super"|"group"|null` (`is_platform_admin` true for both). A group admin's `/admin/accounts*` and `/admin/stats` only cover their own subscribers (others 404). Super only: `/admin/plans*`, `/admin/app-versions*`, `GET/POST /admin/admins`, `PUT /admin/admins/{id}` {name, mobile, is_active}, `PUT /admin/accounts/{id}/admin` {admin_id|null}. Subscriber rows have `admin: {id,name}|null`; super may pass `admin_id` on `POST /admin/accounts`.
 
+### Changes 24 Dec (T-226, T-227)
+- All voucher bodies accept `voucher_number` (optional; create: empty = automatic, edit: missing = unchanged). 422 `DUPLICATE_NUMBER` or `VALIDATION_FAILED` with `errors.voucher_number`.
+- Voucher objects have `month_locked` (bool). Create, edit, cancel and delete in a locked month → 422 `MONTH_LOCKED`.
+- `GET /companies/{c}/month-locks?financial_year_id=` (or `fy=`; default current year) → `[{month: "2026-12", label, is_locked, locked_by, locked_at, sales_count, vouchers_count}]`, `meta {fy, can_unlock, unlock_hint, totals {count, locked, sales, vouchers}}`.
+- `POST /companies/{c}/month-locks` {month} locks; `DELETE /companies/{c}/month-locks/{month}` unlocks (422 `MONTH_UNLOCK_NOT_ALLOWED` unless `can_unlock`). Both return the list again.
+- Admin: `GET /admin/accounts/{id}/month-locks` → `[{id, company_id, company_name, month, label, locked_by, locked_at}]`; `DELETE /admin/accounts/{id}/month-locks/{lockId}` → 204. Group admins: own subscribers only.
+
 ### Admin (platform admins only; 403 `FORBIDDEN` for anyone else and for impersonation tokens) — T-049
 | Method | Path | Notes |
 |---|---|---|

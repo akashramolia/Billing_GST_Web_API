@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Actions\Account\PasswordActions;
+use App\Domain\Accounting\MonthLockService;
 use App\Domain\Saas\SignupAlert;
 use App\Support\Tenancy\CurrentCompany;
 use Filament\Auth\Events\Registered as FilamentRegistered;
@@ -22,6 +23,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(CurrentCompany::class, fn () => new CurrentCompany);
+        $this->app->scoped(MonthLockService::class);
     }
 
     public function boot(): void

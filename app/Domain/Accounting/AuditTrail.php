@@ -55,7 +55,8 @@ final class AuditTrail
         'original_voucher_id' => [Voucher::class, 'voucher_number'],
     ];
 
-    private const EVENTS = ['created' => 'Created', 'updated' => 'Edited', 'cancelled' => 'Cancelled', 'deleted' => 'Deleted'];
+    private const EVENTS = ['created' => 'Created', 'updated' => 'Edited', 'cancelled' => 'Cancelled', 'deleted' => 'Deleted',
+        'month_locked' => 'Month locked', 'month_unlocked' => 'Month unlocked'];
 
     /** @var array<string, ?string> */
     private array $names = [];
@@ -186,6 +187,8 @@ final class AuditTrail
         return match ($event) {
             'created' => 'Created',
             'deleted' => 'Deleted',
+            'month_locked' => ($new['month'] ?? 'Month').' locked',
+            'month_unlocked' => ($new['month'] ?? 'Month').' unlocked',
             'cancelled' => 'Cancelled'.(! empty($new['cancel_reason']) ? ': '.$new['cancel_reason'] : ''),
             'updated' => match (count($changes)) {
                 0 => 'Saved with no changes',

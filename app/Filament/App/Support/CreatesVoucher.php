@@ -29,7 +29,7 @@ trait CreatesVoucher
         }
         $data = VoucherForm::fill($source);
         $data['date'] = now()->toDateString();
-        unset($data['reference_no'], $data['reference_date']);
+        unset($data['voucher_number'], $data['reference_no'], $data['reference_date']);
         $this->form->fill($data);
     }
 

@@ -246,6 +246,8 @@ final class PostingEngine
                     throw new DomainException('New total is less than the amount already received/paid against this bill.', 'BILL_HAS_ADJUSTMENTS');
                 }
                 $existing->fill($attrs)->save();
+                // A changed bill number shows on the receipts and notes adjusted against it too (T-226).
+                BillReference::query()->where('against_id', $existing->id)->update(['bill_no' => $billNo]);
             } else {
                 BillReference::query()->create($attrs);
             }

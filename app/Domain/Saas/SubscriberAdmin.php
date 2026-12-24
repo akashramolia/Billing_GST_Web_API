@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Saas;
 
 use App\Domain\Exceptions\DomainException;
+use App\Http\Controllers\Web\ImpersonationController;
 use App\Models\Account;
 use App\Models\Plan;
 use App\Models\User;
@@ -212,6 +213,24 @@ final class SubscriberAdmin
         $token = $user?->currentAccessToken();
 
         return $token instanceof PersonalAccessToken ? self::impersonatorFromTokenName($token->name) : null;
+    }
+
+    /** Admin working as a subscriber in this request: web panel session or the app's impersonation token. */
+    public static function currentImpersonator(): ?User
+    {
+        $user = auth()->user();
+        if (! $user instanceof User) {
+            return null;
+        }
+        $viaToken = self::impersonatorOf($user);
+        if ($viaToken !== null) {
+            return $viaToken;
+        }
+        $request = request();
+        $id = $request->hasSession() ? $request->session()->get(ImpersonationController::SESSION_KEY) : null;
+        $admin = is_numeric($id) ? User::query()->find((int) $id) : null;
+
+        return $admin !== null && $admin->isAdmin() ? $admin : null;
     }
 
     /** Admin behind an impersonation token, or null when the token is a normal one. */

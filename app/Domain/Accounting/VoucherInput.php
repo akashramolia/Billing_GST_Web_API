@@ -39,10 +39,12 @@ final readonly class VoucherInput
         public ?string $billingMobile = null,
         public ?string $template = null,
         public ?string $clientUuid = null,
-        /** Keep this bill number instead of taking the next one (imports only; never from a request). */
+        /** Use this bill number instead of the next one (typed by the user, T-226, or from an import). */
         public ?string $voucherNumber = null,
         /** Keep this round-off (under ₹1 either way) so the total matches the bill as issued (imports only). */
         public ?string $roundOff = null,
+        /** The number comes from an imported bill, so it is kept as it was issued. */
+        public bool $importedNumber = false,
     ) {}
 
     /** @param array<string, mixed> $a */
@@ -77,6 +79,7 @@ final readonly class VoucherInput
             billingMobile: $s('billing_mobile'),
             template: $s('template'),
             clientUuid: $s('client_uuid'),
+            voucherNumber: $s('voucher_number'),
         );
     }
 }

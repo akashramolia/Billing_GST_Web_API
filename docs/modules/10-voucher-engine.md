@@ -30,12 +30,23 @@ Notation: T = taxable total, C/S/I = CGST/SGST/IGST totals, R = round off (+ mea
 
 ## Lifecycle
 1. **Create:** validate → allocate number → save voucher + lines → `post()` → audit `created`. All in one `DB::transaction`. Accept `client_uuid`; if a voucher with that uuid exists for the company, return it (no duplicate).
-2. **Edit:** allowed while status `posted` and FY not locked (both old and new dates). In one transaction: snapshot old (audit), `unpost()`, update voucher + lines, `post()`, rebuild FIFO from min(old date, new date). Number is kept; changing type is not allowed. Changing FY (date moved to another FY) not allowed in v1.
+2. **Edit:** allowed while status `posted` and FY not locked (both old and new dates). In one transaction: snapshot old (audit), `unpost()`, update voucher + lines, `post()`, rebuild FIFO from min(old date, new date). Number is kept unless a new one is typed (see Bill number); changing type is not allowed. Changing FY (date moved to another FY) not allowed in v1.
 3. **Cancel:** reason required; `unpost()`; status `cancelled`, `cancelled_at`, `cancel_reason`; number kept and shown as "Cancelled" in registers with zero amounts; audit `cancelled`. Cannot be un-cancelled in v1.
 4. **Delete:** not allowed for posted vouchers.
 5. **Duplicate:** returns a new unsaved voucher pre-filled from the source (today's date, new number on save).
 
+## Bill number (T-226)
+- `voucher_number` is optional on create (empty = next automatic number) and on edit (missing = keep the number).
+- Refused when another voucher of the same type and year has it (cancelled ones count), or when it was on a deleted voucher (`DUPLICATE_NUMBER`). Sales and credit notes: at most 16 letters, digits, `/` and `-` (GST Rule 46). A number a bill was changed *from* may be typed again.
+- A number that fits a series takes that slot and moves the series past it; others go in the "Imported bills" series. `next()` skips numbers already in use.
+
+## Month lock (T-227)
+- `month_locks` has one row per locked month. `MonthLockService::assertOpen` runs on create, edit (old and new date), cancel and delete of every voucher type, and in the sales XML import preview. View, print, share and duplicate still work.
+- The business locks a current or past month. `MonthLockService::canUnlock` decides who unlocks, from `billing.month_unlock_by`: `admin` (default; Aristo platform or group admin, also while impersonating) or `owner`.
+- Both actions are written to the company's History.
+
 ## Validation rules (all types)
+- Month of the date is not locked.
 - Date inside an unlocked FY of the company; not before books-beginning date.
 - All ledgers/products belong to the company and are active.
 - Σ Dr = Σ Cr (exact). Amounts > 0. At least one line.

@@ -4,25 +4,36 @@ declare(strict_types=1);
 
 namespace App\Filament\App\Support;
 
+use App\Domain\Accounting\MonthLockService;
 use App\Domain\Accounting\VoucherInput;
 use App\Domain\Accounting\VoucherService;
+use App\Domain\Exceptions\DomainException;
 use App\Filament\Concerns\RunsDomainActions;
 use App\Filament\Support\Records;
+use App\Models\MonthLock;
 use App\Models\Voucher;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Model;
 
-/** Edit page behaviour for voucher resources: Tally-way edit via VoucherService; cancelled vouchers are read-only. */
+/** Edit page behaviour for voucher resources: Tally-way edit via VoucherService; cancelled vouchers and locked months are read-only. */
 trait EditsVoucher
 {
     use RunsDomainActions;
+
+    /** T-227: why the form is read-only. */
+    public function getSubheading(): string|Htmlable|null
+    {
+        $v = Records::as($this->getRecord(), Voucher::class);
+
+        return $v->isMonthLocked() ? DomainException::monthLocked(MonthLock::labelOf($v->date->format('Y-m')), app(MonthLockService::class)->canUnlock())->getMessage() : null;
+    }
 
     public function getTitle(): string|Htmlable
     {
         /** @var Voucher $v */
         $v = $this->getRecord();
 
-        return $v->voucher_type->label().' '.$v->voucher_number.($v->isCancelled() ? ' (cancelled)' : '');
+        return $v->voucher_type->label().' '.$v->voucher_number.($v->isCancelled() ? ' (cancelled)' : ($v->isMonthLocked() ? ' (month locked)' : ''));
     }
 
     protected function mutateFormDataBeforeFill(array $data): array
@@ -47,13 +58,13 @@ trait EditsVoucher
 
     protected function getFormActions(): array
     {
-        return Records::as($this->getRecord(), Voucher::class)->isCancelled() ? [] : parent::getFormActions();
+        return Records::as($this->getRecord(), Voucher::class)->isReadOnly() ? [] : parent::getFormActions();
     }
 
     public function mount(int|string $record): void
     {
         parent::mount($record);
-        if (Records::as($this->getRecord(), Voucher::class)->isCancelled()) {
+        if (Records::as($this->getRecord(), Voucher::class)->isReadOnly()) {
             $this->form->disabled();
         }
     }

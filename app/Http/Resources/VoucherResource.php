@@ -27,6 +27,8 @@ class VoucherResource extends JsonResource
             'voucher_number' => $this->voucher_number,
             'date' => $this->date->toDateString(),
             'status' => $this->status->value,
+            // T-227: in a locked month; it can't be edited, cancelled or deleted.
+            'month_locked' => $this->isMonthLocked(),
             'client_uuid' => $this->client_uuid,
             'series_id' => $this->series_id,
             'financial_year_id' => $this->financial_year_id,
@@ -129,8 +131,8 @@ class VoucherResource extends JsonResource
 
         return array_map(function ($a) use ($bills) {
             $id = $a['bill_reference_id'] ?? null;
-            if ($id !== null && ! isset($a['bill_no'])) {
-                $a['bill_no'] = $bills[$id] ?? null;
+            if ($id !== null) {
+                $a['bill_no'] = $bills[$id] ?? $a['bill_no'] ?? null;
             }
 
             return $a;

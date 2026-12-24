@@ -36,6 +36,7 @@ final class VoucherService
         private readonly GstCalculator $gst,
         private readonly PostingEngine $posting,
         private readonly VoucherNumberService $numbers,
+        private readonly MonthLockService $monthLocks,
     ) {}
 
     /**
@@ -70,7 +71,7 @@ final class VoucherService
 
         return DB::transaction(function () use ($company, $in, $user, $fy): Voucher {
             [$series, $seq, $number] = $in->voucherNumber !== null
-                ? $this->numbers->keep($fy, $in->type, $in->voucherNumber)
+                ? ($in->importedNumber ? $this->numbers->keep($fy, $in->type, $in->voucherNumber) : $this->numbers->typed($fy, $in->type, $in->voucherNumber))
                 : $this->numbers->next($fy, $in->type, $in->seriesId);
 
             $voucher = new Voucher;
@@ -103,6 +104,7 @@ final class VoucherService
         if ($oldFy->is_locked) {
             throw DomainException::fyLocked($oldFy->label);
         }
+        $this->monthLocks->assertOpen($voucher->company_id, $voucher->date->toDateString());
         $newFy = $this->financialYearFor($company, $in->date);
         if ($newFy->id !== $oldFy->id) {
             throw new DomainException('Moving a voucher to another financial year is not allowed.', 'VALIDATION_FAILED');
@@ -110,10 +112,15 @@ final class VoucherService
 
         $this->editingId = $voucher->id;
 
-        return DB::transaction(function () use ($company, $voucher, $in, $user): Voucher {
+        return DB::transaction(function () use ($company, $voucher, $in, $user, $oldFy): Voucher {
             $before = Audit::snapshot($voucher);
             $this->posting->unpost($voucher, keepBills: true);
             $voucher->updated_by = $user?->id;
+            // T-226: a changed bill number; a form or app build that does not send one keeps the number.
+            if ($in->voucherNumber !== null && trim($in->voucherNumber) !== $voucher->voucher_number) {
+                [$series, $voucher->number_seq, $voucher->voucher_number] = $this->numbers->typed($oldFy, $in->type, $in->voucherNumber, $voucher);
+                $voucher->series_id = $series->id;
+            }
             $this->fillAndPost($company, $voucher, $in, $user);
             Audit::log($voucher, 'updated', $before, $user);
 
@@ -130,6 +137,7 @@ final class VoucherService
         if ($fy->is_locked) {
             throw DomainException::fyLocked($fy->label);
         }
+        $this->monthLocks->assertOpen($voucher->company_id, $voucher->date->toDateString());
 
         return DB::transaction(function () use ($voucher, $reason, $user): Voucher {
             $before = Audit::snapshot($voucher);
@@ -156,6 +164,7 @@ final class VoucherService
         if ($fy->is_locked) {
             throw DomainException::fyLocked($fy->label);
         }
+        $this->monthLocks->assertOpen($voucher->company_id, $voucher->date->toDateString());
         $notes = Voucher::query()->where('original_voucher_id', $voucher->id)->pluck('voucher_number');
         if ($notes->isNotEmpty()) {
             throw new DomainException('Credit/debit notes are linked to this voucher ('.$notes->implode(', ').'). Delete those first.', 'VOUCHER_HAS_NOTES');
@@ -222,6 +231,7 @@ final class VoucherService
         if ($fy->is_locked) {
             throw DomainException::fyLocked($fy->label);
         }
+        $this->monthLocks->assertOpen($company->id, $d);
 
         return $fy;
     }
