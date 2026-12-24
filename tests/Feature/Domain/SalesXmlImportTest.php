@@ -299,3 +299,19 @@ it('previews and imports on the web page, linked from the sales list', function 
         ->assertSee('Imported 3 bills.');
     expect(Voucher::query()->count())->toBe(3);
 });
+
+it('accepts a UTF-16 export uploaded on the web page, which is sniffed as plain text (Akash 24 Dec)', function () {
+    $this->actingAs($this->user);
+    Filament::setCurrentPanel('app');
+    Filament::setTenant($this->company);
+    // A real UTF-16 export is sniffed as text/plain, so its stored copy gets a .txt name.
+    $file = UploadedFile::fake()->createWithContent('SHIVSALES.xml', sampleXml())->mimeType('text/plain');
+    expect($file->hashName())->toEndWith('.txt');
+
+    Livewire::test(ImportSalesXml::class)
+        ->set('data.file', [$file])
+        ->call('check')
+        ->assertSee('3 bills · 2 ready') // the goods bill has no stock here
+        ->assertSee('Import 2 bills');
+    expect(Import::query()->where('type', SalesXmlImporter::TYPE)->count())->toBe(1);
+});
