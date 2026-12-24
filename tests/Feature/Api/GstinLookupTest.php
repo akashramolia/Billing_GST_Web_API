@@ -10,6 +10,7 @@ use App\Models\PlatformSetting;
 use App\Models\User;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Laravel\Sanctum\Sanctum;
@@ -98,6 +99,21 @@ it('says it is off without a key, and never calls out for a mistyped GSTIN', fun
     lookupKey();
     $this->postJson('/api/v1/tools/fetch-gstin', ['gstin' => '24ABCDE1234'])->assertStatus(422)->assertJsonPath('code', 'VALIDATION_FAILED');
     Http::assertNothingSent();
+});
+
+it('asks the second service when the first has no details yet', function () {
+    lookupKey();
+    Http::fake([
+        'gst-return-status.p.rapidapi.com/*' => Http::response(['success' => false, 'data' => null, 'error' => ['code' => 'DATA_NOT_READY']], 202),
+        'gst-verification-api-get-profile-returns-data.p.rapidapi.com/*' => Http::sequence()->push(verificationAnswer())->push([], 403)->push(['error' => 'Invalid GSTIN Number!'], 422),
+    ]);
+    Sanctum::actingAs($this->user);
+    $fetch = fn () => $this->postJson('/api/v1/tools/fetch-gstin', ['gstin' => $this->gstin]);
+
+    $fetch()->assertOk()->assertJsonPath('data.name', 'SHREE TEST TRADERS');
+    Cache::flush();
+    $fetch()->assertStatus(422)->assertJsonPath('code', 'GSTIN_LOOKUP_NOT_READY');
+    $fetch()->assertStatus(422)->assertJsonPath('code', 'GSTIN_NOT_FOUND');
 });
 
 it('needs a sign-in', function () {
