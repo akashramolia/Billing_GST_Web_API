@@ -28,12 +28,25 @@ function lookupKey(string $provider = 'jamku'): void
     PlatformSetting::store(GstinLookup::API_KEY, 'secret-key-1234');
 }
 
-/** @param array<string, mixed> $over */
-function jamkuAnswer(array $over = []): array
+/** GST Return Status (Jamku): its real layout, checked live on 24 Dec 2026, with a made-up business. */
+function jamkuAnswer(): array
 {
-    return ['success' => true, 'data' => $over + [
-        'lgnm' => 'RAMESH TEST PATEL', 'tradeName' => 'SHREE TEST TRADERS', 'sts' => 'Active', 'pincode' => '395001',
-        'adr' => '12, FIRST FLOOR, TEST ARCADE, RING ROAD, Surat, Surat, Gujarat, 395001',
+    return ['success' => true, 'data' => [
+        'legalName' => 'RAMESH TEST PATEL', 'tradeName' => 'SHREE TEST TRADERS', 'registrationType' => 'Regular', 'registrationStatus' => 'Active',
+        'cancellationDate' => null, 'pincode' => '395001',
+        'principalPlaceOfBusiness' => '12, FIRST FLOOR, TEST ARCADE, RING ROAD, SALABATPURA, Surat, Gujarat, 395001',
+    ], 'message' => null, 'error' => null];
+}
+
+/** GST Verification API: its real layout, checked live on 24 Dec 2026, with a made-up business. */
+function verificationAnswer(): array
+{
+    return ['data' => [
+        'legal_name' => 'RAMESH TEST PATEL', 'trade_name' => 'SHREE TEST TRADERS', 'status' => 'Active', 'type' => 'Regular', 'cancellation_date' => '',
+        'place_of_business_principal' => ['address' => [
+            'building_name' => 'TEST ARCADE', 'street' => 'RING ROAD', 'location' => 'SALABATPURA', 'door_num' => '12', 'state' => 'Gujarat',
+            'floor_num' => 'FIRST FLOOR', 'district' => 'Surat', 'city' => null, 'pin_code' => '395001',
+        ], 'nature' => ['Retail Business']],
     ]];
 }
 
@@ -45,24 +58,27 @@ function superAdmin(): User
     return $admin;
 }
 
-it('fills details from the free service, and asks it only once a day per GSTIN', function () {
-    lookupKey();
-    Http::fake(['gst-return-status.p.rapidapi.com/*' => Http::response(jamkuAnswer())]);
+it('fills details from a free service, and asks it only once a week per GSTIN', function (string $provider, string $url, array $answer) {
+    lookupKey($provider);
+    Http::fake([$url.'*' => Http::response($answer)]);
     Sanctum::actingAs($this->user);
 
     $this->getJson('/api/v1/tools/fetch-gstin')->assertOk()->assertJsonPath('data.available', true);
     foreach ([strtolower($this->gstin), $this->gstin] as $typed) {
         $this->postJson('/api/v1/tools/fetch-gstin', ['gstin' => $typed])->assertOk()->assertExactJson(['data' => [
             'gstin' => $this->gstin, 'name' => 'SHREE TEST TRADERS', 'legal_name' => 'RAMESH TEST PATEL', 'trade_name' => 'SHREE TEST TRADERS',
-            'status' => 'Active', 'is_active' => true, 'address' => '12, FIRST FLOOR, TEST ARCADE, RING ROAD', 'city' => 'Surat',
+            'status' => 'Active', 'is_active' => true, 'address' => '12, FIRST FLOOR, TEST ARCADE, RING ROAD, SALABATPURA', 'city' => 'Surat',
             'pincode' => '395001', 'state_id' => $this->state('24'), 'pan' => 'ABCDE1234F',
         ]]);
     }
     Http::assertSentCount(1);
-    Http::assertSent(fn ($r) => $r->hasHeader('x-rapidapi-key', 'secret-key-1234') && str_ends_with($r->url(), $this->gstin));
-});
+    Http::assertSent(fn ($r) => $r->hasHeader('x-rapidapi-key', 'secret-key-1234') && str_contains($r->url(), $this->gstin));
+})->with([
+    'GST Return Status' => ['jamku', 'gst-return-status.p.rapidapi.com/api/v2/profile/', fn () => jamkuAnswer()],
+    'GST Verification API' => ['rapidapi_gst', 'gst-verification-api-get-profile-returns-data.p.rapidapi.com/v1/gstin/', fn () => verificationAnswer()],
+]);
 
-it('reads the second service, whose address comes in parts', function () {
+it('reads gstinapi.in, whose address comes in parts', function () {
     lookupKey('gstinapi');
     Http::fake(['www.gstinapi.in/*' => Http::response(['success' => true, 'data' => [
         'legal_name' => 'TEST PRIVATE LIMITED', 'trade_name' => null, 'status' => 'Cancelled', 'address' => 'x', 'pincode' => '395010',
@@ -96,6 +112,8 @@ it('explains each failure', function (int $status, array $body, string $code) {
     $this->postJson('/api/v1/tools/fetch-gstin', ['gstin' => $this->gstin])->assertStatus(422)->assertJsonPath('code', $code);
 })->with([
     'not found' => [404, [], 'GSTIN_NOT_FOUND'],
+    'not a real GSTIN' => [422, ['error' => 'Invalid GSTIN Number!'], 'GSTIN_NOT_FOUND'],
+    'still collecting' => [202, ['success' => false, 'data' => null, 'error' => ['code' => 'DATA_NOT_READY']], 'GSTIN_LOOKUP_NOT_READY'],
     'service moved' => [404, ['message' => "Endpoint '/x' does not exist"], 'GSTIN_LOOKUP_UNAVAILABLE'],
     'answered without a business' => [200, ['success' => false], 'GSTIN_NOT_FOUND'],
     'bad key' => [401, [], 'GSTIN_LOOKUP_UNAVAILABLE'],

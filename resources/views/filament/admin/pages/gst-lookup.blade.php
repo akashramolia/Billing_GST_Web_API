@@ -15,6 +15,6 @@
                 <li><a href="{{ $p->signupUrl() }}" target="_blank" rel="noopener noreferrer" style="text-decoration: underline">{{ $p->label() }}</a></li>
             @endforeach
         </ul>
-        <p>Each subscriber can make up to 100 lookups a day. Repeating the same GSTIN within 24 hours does not use another one.</p>
+        <p>Each subscriber can make up to 30 lookups a day. Repeating the same GSTIN within 7 days does not use another one.</p>
     </x-filament::section>
 </x-filament-panels::page>

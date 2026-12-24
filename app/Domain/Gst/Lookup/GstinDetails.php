@@ -42,29 +42,34 @@ final readonly class GstinDetails
         if (! is_array($d) || ($body['success'] ?? true) === false) {
             return null;
         }
-        $jamku = $provider === GstinProvider::Jamku;
-        $legal = self::text($d[$jamku ? 'lgnm' : 'legal_name'] ?? null, 150);
-        $trade = self::text($d[$jamku ? 'tradeName' : 'trade_name'] ?? null, 150);
+        $legal = self::text($d['legal_name'] ?? $d['legalName'] ?? null, 150);
+        $trade = self::text($d['trade_name'] ?? $d['tradeName'] ?? null, 150);
         if ($legal === null && $trade === null) {
             return null;
         }
 
-        $parts = is_array($d['address_details'] ?? null) ? $d['address_details'] : [];
-        $address = self::text($d[$jamku ? 'adr' : 'address'] ?? null);
+        // Jamku gives one line of address; the other two give it in parts, under different names.
+        [$parts, $lineKeys, $pinKey] = match ($provider) {
+            GstinProvider::Jamku => [null, [], 'pincode'],
+            GstinProvider::GstVerification => [data_get($d, 'place_of_business_principal.address'), ['door_num', 'floor_num', 'building_name', 'street', 'location'], 'pin_code'],
+            GstinProvider::GstinApi => [$d['address_details'] ?? null, ['building_number', 'floor', 'building_name', 'street', 'landmark', 'locality'], 'pincode'],
+        };
+        $parts = is_array($parts) ? $parts : [];
+        $address = self::text($d['address'] ?? $d['principalPlaceOfBusiness'] ?? null);
         [$line, $city, $pincode] = self::splitAddress($address ?? '', $stateName);
         $detailed = self::join(array_map(
             fn (string $k) => self::text($parts[$k] ?? null),
-            ['building_number', 'floor', 'building_name', 'street', 'landmark', 'locality'],
+            $lineKeys,
         ));
 
         return new self(
             gstin: $gstin,
             legalName: $legal,
             tradeName: $trade,
-            status: self::text($d[$jamku ? 'sts' : 'status'] ?? null),
+            status: self::text($d['status'] ?? $d['registrationStatus'] ?? null),
             address: self::text($detailed ?: $line, 500),
             city: self::text($parts['city'] ?? null, 100) ?? self::text($parts['district'] ?? null, 100) ?? $city,
-            pincode: self::pincode($d['pincode'] ?? null) ?? self::pincode($parts['pincode'] ?? null) ?? $pincode,
+            pincode: self::pincode($d['pincode'] ?? null) ?? self::pincode($parts[$pinKey] ?? null) ?? $pincode,
         );
     }
 

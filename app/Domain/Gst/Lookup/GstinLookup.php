@@ -27,9 +27,9 @@ final class GstinLookup
 
     private const PER_MINUTE = 10;
 
-    private const PER_DAY = 100;
+    private const PER_DAY = 30;
 
-    private const CACHE_HOURS = 24;
+    private const CACHE_DAYS = 7;
 
     public function provider(): GstinProvider
     {
@@ -66,7 +66,7 @@ final class GstinLookup
         if ($details === null) {
             $this->countAgainstLimits($user);
             $details = $this->request($provider, $key, $gstin, $state?->name)->toArray($state?->id);
-            Cache::put($cacheKey, $details, now()->addHours(self::CACHE_HOURS));
+            Cache::put($cacheKey, $details, now()->addDays(self::CACHE_DAYS));
         }
 
         return $details;
@@ -98,6 +98,10 @@ final class GstinLookup
 
         $body = $response->json();
         $status = $response->status();
+        if ($status === 202) {
+            // Jamku has no copy of this business yet and is now collecting it.
+            throw self::fail('The GST lookup service is collecting this business\'s details. Try again in a minute.', 'GSTIN_LOOKUP_NOT_READY');
+        }
         // RapidAPI also answers 404 when the service moved its address: that is not a wrong GSTIN.
         $moved = $status === 404 && is_array($body) && str_contains((string) json_encode($body['message'] ?? ''), 'does not exist');
         if (in_array($status, [400, 404, 422], true) && ! $moved) {

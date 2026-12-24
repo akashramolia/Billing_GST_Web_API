@@ -82,7 +82,7 @@ Every app request should send `X-App-Platform: android|ios` and `X-App-Version: 
 | GET | `/tools/fetch-gstin` | `{available}`: show the Fetch button only when true (the super admin has saved a key) |
 | POST | `/tools/fetch-gstin` | `{gstin}` → `{gstin, name, legal_name, trade_name, status, is_active, address, city, pincode, state_id, pan}`; any field except `gstin`, `is_active` and `pan` can be null. `name` = trade name, else legal name |
 
-Errors are 422 with `code`: `VALIDATION_FAILED` (format or check digit), `GSTIN_NOT_FOUND`, `GSTIN_LOOKUP_OFF` (no key), `GSTIN_LOOKUP_UNAVAILABLE` (service down, key refused or allowance used up), `GSTIN_LOOKUP_LIMIT` (over 10 a minute or 100 a day for the account). Nothing is saved: the user checks the form and saves as usual.
+Errors are 422 with `code`: `VALIDATION_FAILED` (format or check digit), `GSTIN_NOT_FOUND`, `GSTIN_LOOKUP_NOT_READY` (the service is collecting the details; try again in a minute), `GSTIN_LOOKUP_OFF` (no key), `GSTIN_LOOKUP_UNAVAILABLE` (service down, key refused or allowance used up), `GSTIN_LOOKUP_LIMIT` (over 10 a minute or 30 a day for the account). Nothing is saved: the user checks the form and saves as usual.
 
 ### Companies & setup
 | Method | Path |
