@@ -60,7 +60,7 @@
         <td style="width:62%; padding:0" class="br">
             <table>
                 <tr><td class="b sp grey bb" style="font-size:8.5px">@if($company->gstin)GSTIN No.: {{ $company->gstin }}@endif @if($company->pan) &nbsp; PAN : {{ $company->pan }}@endif</td></tr>
-                <tr><td class="bb" style="height:{{ empty($qr) ? 30 : 88 }}px">@if(!empty($qr))<div style="float:right; text-align:center; font-size:7px; margin-left:4px"><img src="{{ $qr }}" style="width:68px; height:68px"><br>Scan to pay</div>@endif@if($company->setting('bank_details')){!! nl2br(e($company->setting('bank_details'))) !!}@endif
+                <tr><td class="bb" style="height:{{ empty($qr) ? 30 : 88 }}px">@if(!empty($qr))<div style="float:right; text-align:center; font-size:7px; margin-left:4px"><img src="{{ $qr }}" style="width:76px; height:76px"><br>Scan to pay</div>@endif@if($company->setting('bank_details')){!! nl2br(e($company->setting('bank_details'))) !!}@endif
                     @if($company->setting('upi_id'))<br>UPI : {{ $company->setting('upi_id') }}@endif</td></tr>
                 <tr><td style="padding-top:4px; padding-bottom:4px">
                     @if($company->setting('invoice_terms'))

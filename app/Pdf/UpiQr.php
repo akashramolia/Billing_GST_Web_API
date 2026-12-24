@@ -34,7 +34,7 @@ final class UpiQr
 
         return (new QRCode(new QROptions([
             'outputType' => QROutputInterface::GDIMAGE_PNG,
-            'eccLevel' => EccLevel::L, // fewest modules: the QR prints about 18 mm wide
+            'eccLevel' => EccLevel::L, // fewest modules: the QR prints about 20 mm wide
             'scale' => 8,
             'quietzoneSize' => 2,
             'outputBase64' => true,
@@ -58,6 +58,7 @@ final class UpiQr
             'pa' => $payee['pa'],
             'pn' => mb_substr($payee['pn'] ?: $company->name, 0, 40),
             'mc' => $payee['mc'],
+            'tr' => $payee['tr'],
             'am' => Money::str($amount),
             'cu' => 'INR',
             'tn' => 'Bill '.$note,
@@ -67,7 +68,7 @@ final class UpiQr
         return 'upi://pay?'.str_replace('%40', '@', http_build_query($params, '', '&', PHP_QUERY_RFC3986));
     }
 
-    /** @return array{pa: string, pn: string, mc: string}|null */
+    /** @return array{pa: string, pn: string, mc: string, tr: string}|null */
     private function payee(Company $company): ?array
     {
         return $this->uploadedPayee($company->invoice_qr_path) ?? self::payeeOf((string) $company->setting('upi_id'));
@@ -76,7 +77,7 @@ final class UpiQr
     /**
      * Payee inside the uploaded QR image. Every upload gets a new file name, so the answer is kept by path.
      *
-     * @return array{pa: string, pn: string, mc: string}|null
+     * @return array{pa: string, pn: string, mc: string, tr: string}|null
      */
     private function uploadedPayee(?string $path): ?array
     {
@@ -119,9 +120,12 @@ final class UpiQr
     }
 
     /**
-     * Payee from the text of a UPI link QR or a Bharat QR (EMV: tag 26 holds the UPI ID).
+     * Payee from the text of a UPI link QR or a Bharat QR (EMV: tag 26 holds the UPI ID, 27 the reference, 54 an amount).
      *
-     * @return array{pa: string, pn: string, mc: string}|null
+     * A business QR can carry a fixed reference (tr) that its bank expects on every payment, so it is kept. When the
+     * uploaded QR has an amount, its reference belongs to that one payment and is dropped.
+     *
+     * @return array{pa: string, pn: string, mc: string, tr: string}|null
      */
     public static function parse(string $text): ?array
     {
@@ -129,26 +133,33 @@ final class UpiQr
             parse_str($m[1], $q);
             $q = array_map(fn ($v) => is_string($v) ? $v : '', array_change_key_case($q));
 
-            return self::payeeOf($q['pa'] ?? '', $q['pn'] ?? '', $q['mc'] ?? '');
+            return self::payeeOf($q['pa'] ?? '', $q['pn'] ?? '', $q['mc'] ?? '', empty($q['am']) ? $q['tr'] ?? '' : '');
         }
         if (str_starts_with($text, '000201')) {
             $tags = self::tlv($text);
 
-            return self::payeeOf(self::tlv($tags['26'] ?? '')['01'] ?? '', $tags['59'] ?? '', $tags['52'] ?? '');
+            $ref = empty($tags['54']) ? self::tlv($tags['27'] ?? '')['01'] ?? '' : '';
+
+            return self::payeeOf(self::tlv($tags['26'] ?? '')['01'] ?? '', $tags['59'] ?? '', $tags['52'] ?? '', $ref);
         }
 
         return null;
     }
 
-    /** @return array{pa: string, pn: string, mc: string}|null */
-    private static function payeeOf(string $upiId, string $name = '', string $category = ''): ?array
+    /** @return array{pa: string, pn: string, mc: string, tr: string}|null */
+    private static function payeeOf(string $upiId, string $name = '', string $category = '', string $ref = ''): ?array
     {
         $upiId = trim($upiId);
         if (! preg_match('/^[A-Za-z0-9._-]{2,}@[A-Za-z0-9.-]{2,}$/', $upiId)) {
             return null;
         }
 
-        return ['pa' => $upiId, 'pn' => trim($name), 'mc' => preg_match('/^\d{4}$/', $category) ? $category : ''];
+        return [
+            'pa' => $upiId,
+            'pn' => trim($name),
+            'mc' => preg_match('/^\d{4}$/', $category) ? $category : '',
+            'tr' => preg_match('/^[A-Za-z0-9._-]{1,35}$/', $ref) ? $ref : '',
+        ];
     }
 
     /** Two-digit tag, two-digit length, value. @return array<array-key, string> */
