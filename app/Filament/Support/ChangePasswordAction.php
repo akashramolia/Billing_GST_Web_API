@@ -29,7 +29,10 @@ final class ChangePasswordAction
             ->modalDescription('You stay signed in here. The mobile app is signed out on every device and you get a confirmation email. Forgot it? Log out and use "Forgot password?" on the login page.')
             ->modalSubmitActionLabel('Change password')
             ->modalWidth('md')
-            ->schema([
+            // Keep this a closure. The panel providers call make() while the app is still booting; building the
+            // fields then loads Filament's form texts before they are registered, and every dropdown and
+            // button shows its raw key ("filament-forms::components.select.placeholder").
+            ->schema(fn (): array => [
                 TextInput::make('current_password')->label('Current password')->password()->revealable()->required()->currentPassword(),
                 TextInput::make('password')->label('New password')->password()->revealable()->required()
                     ->rule(Password::min(8))->different('current_password')->same('password_confirmation')
