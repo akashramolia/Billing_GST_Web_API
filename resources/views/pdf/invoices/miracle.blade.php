@@ -17,14 +17,15 @@
     $memo = $v->cash_bank_ledger_id ? 'Cash Memo' : 'Debit Memo';
     $copyShort = trim(strtok($copy, ' ') ?: '');
     $cols = $showDiscount ? 8 : 7;
-    // Stretch the item box down the page like the Miracle print; long invoices flow onto more pages.
-    $lines = $v->items->sum(fn ($i) => ($i->product && $i->description && $i->description !== $i->product->name) ? 2 : 1);
-    $filler = max(0, 470 - $lines * 12);
+    // Header and footer repeat on every page (T-214): the header is the item table's <thead>, the footer is fixed
+    // to the page bottom, and FixedPagePdf works out the empty item rows that bring the totals down onto it.
+    $f = ($frame ?? []) + ['footer' => 0, 'filler' => 0, 'footer_only' => false];
+    $filler = (float) $f['filler'];
 @endphp
 <!DOCTYPE html>
 <html><head><meta charset="utf-8">
 <style>
-    @page { margin: 30px 34px; }
+    @page { margin: 22.5pt 25.5pt {{ 22.5 + $f['footer'] }}pt 25.5pt; }
     * { font-family: DejaVu Sans, sans-serif; }
     body { font-size: 7.5px; color: #000; margin: 0; }
     table { width: 100%; border-collapse: collapse; }
@@ -41,17 +42,53 @@
     .sp { letter-spacing: 0.8px; }
     .grey { background: #e6e6e6; }
     .items td { border-left: 0.7px solid #000; }
-    .items td:first-child { border-left: none; }
-    .items table td { border-left: none; }
+    .items td:first-child { border-left: 0.7px solid #000; }
+    .items td:last-child { border-right: 0.7px solid #000; }
+    .items table td, .items table td:first-child, .items table td:last-child { border-left: none; border-right: none; }
     .items table td.bl { border-left: 0.7px solid #000; }
+    .items table td.br { border-right: 0.7px solid #000; }
     tr { page-break-inside: avoid; }
+    tr.pdf-filler td { padding: 0; }
+    thead { display: table-header-group; }
+    @unless($f['footer_only']) #pdf-footer { position: fixed; left: 0; right: 0; bottom: -{{ $f['footer'] }}pt; height: {{ $f['footer'] }}pt; } @endunless
     .wm { position: fixed; top: 35%; left: 15%; font-size: 70px; color: rgba(200,0,0,0.18); transform: rotate(-30deg); }
 </style></head>
+@php(ob_start())
+<div id="pdf-footer">
+<table class="box">
+    <tr>
+        <td style="width:62%; padding:0" class="br">
+            <table>
+                <tr><td class="b sp grey bb" style="font-size:8.5px">@if($company->gstin)GSTIN No.: {{ $company->gstin }}@endif @if($company->pan) &nbsp; PAN : {{ $company->pan }}@endif</td></tr>
+                <tr><td class="bb" style="height:30px">@if(!empty($qr) && $v->voucher_type->value === 'sales')<div style="float:right; text-align:center; font-size:7px; margin-left:4px"><img src="{{ $qr }}" style="width:68px; height:68px"><br>Scan to pay</div>@endif@if($company->setting('bank_details')){!! nl2br(e($company->setting('bank_details'))) !!}@endif
+                    @if($company->setting('upi_id'))<br>UPI : {{ $company->setting('upi_id') }}@endif</td></tr>
+                <tr><td style="padding-top:4px; padding-bottom:4px">
+                    @if($company->setting('invoice_terms'))
+                        <span class="b">Terms &amp; Condition :</span><br>
+                        <span class="i" style="font-size:7px">{!! nl2br(e($company->setting('invoice_terms'))) !!}</span>
+                    @endif
+                </td></tr>
+            </table>
+        </td>
+        <td class="num" style="padding-top:4px">
+            For, {{ strtoupper($company->name) }}<br>
+            @if($signature)<img src="{{ $signature }}" style="max-height:40px"><br>@else<br><br><br><br>@endif
+            <span class="i">(Authorised Signatory)</span>
+        </td>
+    </tr>
+</table>
+<div style="height:11pt"></div>
+</div>
+@php($footerHtml = ob_get_clean())
 <body>
+@if($f['footer_only'])
+{!! $footerHtml !!}
+@else
 @if($v->isCancelled())<div class="wm">CANCELLED</div>@endif
+{!! $footerHtml !!}
 
-<table class="items box">
-    <tbody>
+<table id="pdf-items" class="items box">
+    <thead>
     <tr>
         <td colspan="{{ $cols }}" class="c grey bb" style="border-left:none; padding:5px 4px 3px 4px">
             @if($logo)<img src="{{ $logo }}" style="max-height:34px; float:left">@endif
@@ -107,12 +144,14 @@
         <td class="bt bb" style="width:36px">GST %</td>
         <td class="bt bb" style="width:70px">Amount</td>
     </tr>
-    </tbody>
+    </thead>
+    {{-- dompdf runs the first page past its bottom margin when the item rows come straight after <thead>; this empty group stops that. --}}
+    <tbody><tr><td colspan="{{ $cols }}" style="height:0; padding:0; border:none"></td></tr></tbody>
     <tbody>
     @foreach($v->items as $i)
         @php($pname = $i->product?->name)
         <tr>
-            <td class="num" style="border-left:none">{{ $loop->iteration }}</td>
+            <td class="num">{{ $loop->iteration }}</td>
             <td>{{ $pname ?? $i->description }}@if($pname && $i->description && $i->description !== $pname)<br><span style="font-size:90%">{{ $i->description }}</span>@endif</td>
             <td class="c">{{ $i->hsn_sac }}</td>
             <td class="num">{{ $Money::format($i->qty, 3) }}</td>
@@ -123,18 +162,15 @@
         </tr>
     @endforeach
     @if($filler > 0)
-        <tr><td style="height:{{ $filler }}px; border-left:none"></td><td></td><td></td><td></td><td></td>@if($showDiscount)<td></td>@endif<td></td><td></td></tr>
+        <tr class="pdf-filler"><td style="height:{{ $filler }}pt"></td><td></td><td></td><td></td><td></td>@if($showDiscount)<td></td>@endif<td></td><td></td></tr>
     @endif
-    {{-- The totals box and everything under it are one row, so they never split across pages. --}}
-    <tr>
+    {{-- The totals box is one row, so it never splits across pages; it sits on the footer of the last page. --}}
+    <tr id="pdf-end">
         <td colspan="{{ $cols }}" style="padding:0; border-left:none">
             <table class="bt">
                 <tr>
-                    <td style="width:65%; padding:0" class="br">
+                    <td style="width:62%; padding:0" class="br">
                         <table>
-                            <tr><td class="b sp grey bb" style="font-size:8.5px">@if($company->gstin)GSTIN No.: {{ $company->gstin }}@endif @if($company->pan) &nbsp; PAN : {{ $company->pan }}@endif</td></tr>
-                            <tr><td class="bb" style="height:34px">@if(!empty($qr) && $v->voucher_type->value === 'sales')<div style="float:right; text-align:center; font-size:7px; margin-left:4px"><img src="{{ $qr }}" style="width:68px; height:68px"><br>Scan to pay</div>@endif@if($company->setting('bank_details')){!! nl2br(e($company->setting('bank_details'))) !!}@endif
-                                @if($company->setting('upi_id'))<br>UPI : {{ $company->setting('upi_id') }}@endif</td></tr>
                             <tr><td class="bb" style="padding-top:4px; padding-bottom:6px">
                                 <span class="b">Total GST :</span> &nbsp;<span class="i">{{ $plainWords($taxTotal) }}</span><br><br>
                                 <span class="b">Bill Amount :</span> &nbsp;<span class="i">{{ $plainWords($v->grand_total) }}</span>
@@ -145,7 +181,6 @@
                     <td style="padding:0">
                         <table>
                             <tr class="grey b"><td class="bb">Sub Total</td><td class="bb"></td><td class="bb num">{{ $m($v->taxable_total) }}</td></tr>
-                            <tr><td colspan="3" class="bb" style="height:34px"></td></tr>
                             <tr><td class="b" style="padding-top:4px">Taxable Amount</td><td></td><td class="b num" style="padding-top:4px">{{ $m($v->taxable_total) }}</td></tr>
                             @foreach($byRate as $r)
                                 @continue($r['rate']->isZero())
@@ -162,23 +197,9 @@
                     </td>
                 </tr>
             </table>
-            <table class="bt">
-                <tr>
-                    <td style="width:62%; padding-top:4px">
-                        @if($company->setting('invoice_terms'))
-                            <span class="b">Terms &amp; Condition :</span><br>
-                            <span class="i" style="font-size:7px">{!! nl2br(e($company->setting('invoice_terms'))) !!}</span>
-                        @endif
-                    </td>
-                    <td class="num" style="height:66px; padding-top:4px">
-                        For, {{ strtoupper($company->name) }}<br>
-                        @if($signature)<img src="{{ $signature }}" style="max-height:40px"><br>@else<br><br><br><br>@endif
-                        <span class="i">(Authorised Signatory)</span>
-                    </td>
-                </tr>
-            </table>
         </td>
     </tr>
     </tbody>
 </table>
+@endif
 </body></html>

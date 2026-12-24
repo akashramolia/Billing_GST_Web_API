@@ -18,6 +18,7 @@
     .mh td { font-size: 9px; }
     .st { width: 100%; border-collapse: collapse; margin-top: 8px; }
     .st thead { display: table-header-group; }
+    .st th.st-ph { border: none; padding: 0 0 2px; font-weight: normal; text-align: left; }
     .st th { font-size: 8px; font-weight: bold; padding: 5px 4px; border-top: 0.8px solid #111827; border-bottom: 0.8px solid #111827; }
     .st td { padding: 1.6px 4px; vertical-align: top; }
     .st .st-t { text-align: left; }
@@ -39,6 +40,8 @@
 </style>
 </head>
 <body>
+    {{-- Company and title block: repeated at the top of every page (T-214). --}}
+    @php(ob_start())
     <div class="hd">
         @if ($logo)<img src="{{ $logo }}" style="max-height:60px;max-width:240px;margin-bottom:4px"><br>@endif
         <div class="co">{{ $company->name }}</div>
@@ -57,8 +60,9 @@
             <td><b style="font-size:11px">{{ $st['kind'] === 'pl' ? 'Profit & Loss Account' : 'Balance Sheet' }}</b><br>{{ $st['kind'] === 'pl' ? $st['amount_label'] : \App\Domain\Reports\FinalStatement::periodLabel($meta['filters']['from'], $meta['filters']['to'], 'miracle') }}</td>
         </tr></table>
     @endif
+    @php($pageHeader = ob_get_clean())
 
-    @include('reports.statement', ['st' => $st, 'links' => []])
+    @include('reports.statement', ['st' => $st, 'links' => [], 'pageHeader' => $pageHeader])
 
     <div class="sig">For {{ $company->name }}<br><br><br>Authorised signatory</div>
 </body>

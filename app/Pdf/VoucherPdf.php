@@ -10,6 +10,8 @@ use App\Models\Company;
 use App\Models\Voucher;
 use App\Support\Money;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Dompdf\Canvas;
+use Dompdf\FontMetrics;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
@@ -63,14 +65,40 @@ final class VoucherPdf
     {
         $data = $this->viewData($company, $voucher, $copy);
         if (! $voucher->voucher_type->hasItems()) {
-            return Pdf::loadView('pdf.vouchers.ledger_voucher', $data)->setPaper('a5', 'landscape');
+            return self::withPageNumbers(Pdf::loadView('pdf.vouchers.ledger_voucher', $data)->setPaper('a5', 'landscape'));
         }
         // Explicit format → the invoice's own choice → company default (T-076). Designs come from the code
         // list, not the invoice_templates table, which may not have every design seeded on a server.
         $code = $format ?? $voucher->template ?? (string) $company->setting('invoice_template');
         [, , $view, $paper] = InvoiceDesigns::ALL[$code] ?? InvoiceDesigns::ALL['classic'];
 
-        return Pdf::loadView($view, $data)->setPaper($paper, 'portrait');
+        // Header and footer stay fixed on every page (T-214).
+        return FixedPagePdf::render($view, $data, $paper);
+    }
+
+    /** "Page X of Y" on every page and "Continued on next page" on all but the last (T-214). */
+    private static function withPageNumbers(\Barryvdh\DomPDF\PDF $pdf): \Barryvdh\DomPDF\PDF
+    {
+        $pdf->render();
+        $dompdf = $pdf->getDomPDF();
+        $canvas = $dompdf->getCanvas();
+        $font = $dompdf->getFontMetrics()->getFont('DejaVu Sans');
+        $w = $canvas->get_width();
+        $y = $canvas->get_height() - 18;
+        $canvas->page_script(function (int $page, int $count, Canvas $c, FontMetrics $fm) use ($font, $w, $y): void {
+            if ($count < 2) {
+                return;
+            }
+            $grey = [0.39, 0.45, 0.55];
+            $text = 'Page '.$page.' of '.$count;
+            $c->text($w - 20 - $fm->getTextWidth($text, $font, 7), $y, $text, $font, 7, $grey);
+            if ($page < $count) {
+                $more = 'Continued on next page…';
+                $c->text(($w - $fm->getTextWidth($more, $font, 7)) / 2, $y, $more, $font, 7, $grey);
+            }
+        });
+
+        return $pdf;
     }
 
     public function download(Company $company, Voucher $voucher, ?string $format = null, string $copy = 'original'): Response

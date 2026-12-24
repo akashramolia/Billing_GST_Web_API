@@ -1,6 +1,7 @@
 {{--
     Tally / Miracle T-format P&L and Balance Sheet (T-142). Shared by the web page and the PDF.
-    Params: $st (meta.statement), $links (ledger id => url, optional).
+    Params: $st (meta.statement), $links (ledger id => url, optional),
+    $pageHeader (PDF only: HTML of the company / title block, repeated at the top of every page, T-214).
 --}}
 @php($L = \App\Domain\Reports\StatementLayout::class)
 @php($miracle = $st['format'] === 'miracle')
@@ -41,6 +42,9 @@
         @endforeach
     </colgroup>
     <thead>
+        @if (! empty($pageHeader))
+            <tr><th class="st-ph" colspan="{{ $vertical ? $span : 2 * $span }}">{!! $pageHeader !!}</th></tr>
+        @endif
         <tr>
             @foreach ($vertical ? ['Particulars'] : [$st['left_title'], $st['right_title']] as $h)
                 @php($mh = $loop->first ? '' : ' st-mid')
@@ -52,6 +56,10 @@
             @endforeach
         </tr>
     </thead>
+    @if (! empty($pageHeader))
+        {{-- dompdf runs the first page past its bottom margin when rows come straight after a repeated <thead>; this empty group stops that. --}}
+        <tbody><tr><td colspan="{{ $vertical ? $span : 2 * $span }}" style="height:0; padding:0"></td></tr></tbody>
+    @endif
     <tbody>
         @foreach ($L::sections($st) as $s)
             @if ($s['title'])

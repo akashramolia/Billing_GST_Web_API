@@ -1,6 +1,12 @@
-@php($inter = $v->is_interstate)
-<table class="b">
+{{-- Item table. The page header ($headerHtml) and the column titles are its <thead>, so dompdf repeats them on
+     every page; the totals are its last row (#pdf-end), which sits on the page footer of the last page (T-214). --}}
+@php
+    $inter = $v->is_interstate;
+    $ncols = 8 + ($showDiscount ? 1 : 0) + ($inter ? 1 : 2);
+@endphp
+<table id="pdf-items" class="b">
     <thead>
+    <tr><th colspan="{{ $ncols }}" class="pdf-head">{!! $headerHtml !!}</th></tr>
     <tr style="background: {{ $accent ?? '#eee' }}">
         <th class="c" style="width:18px">#</th>
         <th>Description of Goods / Services</th>
@@ -14,6 +20,8 @@
         <th class="num">Amount</th>
     </tr>
     </thead>
+    {{-- dompdf runs the first page past its bottom margin when the item rows come straight after <thead>; this empty group stops that. --}}
+    <tbody><tr><td colspan="{{ $ncols }}" style="height:0; padding:0; border:none"></td></tr></tbody>
     <tbody>
     @foreach($v->items as $i)
         <tr>
@@ -30,5 +38,9 @@
             <td class="num">{{ $m($i->line_total) }}</td>
         </tr>
     @endforeach
+    @if((float) $f['filler'] > 0)
+        <tr class="pdf-filler">@for($c = 0; $c < $ncols; $c++)<td @if($c === 0) style="height:{{ (float) $f['filler'] }}pt" @endif></td>@endfor</tr>
+    @endif
+    <tr id="pdf-end"><td colspan="{{ $ncols }}" class="pdf-end">@include('pdf.invoices._totals')</td></tr>
     </tbody>
 </table>
