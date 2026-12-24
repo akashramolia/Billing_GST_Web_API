@@ -18,6 +18,7 @@ final class GstinPan
     public static function field(TextInput $gstin, string $panField = 'pan'): TextInput
     {
         return $gstin->live(debounce: 500)
+            ->hintAction(GstinFetchAction::make())
             ->afterStateUpdated(function (Set $set, ?string $state, ?string $old) use ($panField) {
                 $pan = self::panFor($state, $old);
                 if ($pan !== null) {
