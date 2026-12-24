@@ -19,8 +19,8 @@ These rules are **non-negotiable**. Every human and AI contributor must follow t
 2. **Only `PostingEngine` writes `ledger_entries` and `stock_movements`.** No other class, seeder, controller, or Livewire component inserts/updates them directly.
 3. All posting happens inside **one DB transaction** with the voucher save. Partial postings must be impossible.
 4. **Billing and accounting are one system.** A sales invoice *is* a sales voucher. Never build a separate invoice table that "syncs" to accounts.
-5. **Unique numbering** per company + financial year + voucher type (+ series). Numbers are allocated with a row lock (`SELECT ... FOR UPDATE` on `voucher_series`). Numbers are never reused, including after cancellation.
-6. Voucher date must be inside an **open (not locked) financial year** of the company.
+5. **Unique numbering** per company + financial year + voucher type (+ series). Numbers are allocated with a row lock (`SELECT ... FOR UPDATE` on `voucher_series`). Numbers are never reused, including after cancellation or deletion. A user may type or change a number (T-226), only through `VoucherNumberService::typed`.
+6. Voucher date must be inside an **open (not locked) financial year** and an **open month** (T-227) of the company.
 7. **Voucher delete only through `VoucherService::delete` (Akash 17 Dec, T-069).** It removes ledger entries, stock and bill references in one transaction, writes a full audit snapshot, and the number is never reused. Refused for a locked FY, or when notes or receipts are adjusted against it. Cancel (status `cancelled`) is still available.
 8. Editing a voucher replaces its postings atomically; the old version is kept in the audit log. Editing a cancelled voucher is not allowed.
 9. **Ledgers/products/groups used in transactions cannot be deleted** (can be deactivated). System groups and system ledgers cannot be deleted or renamed in a way that breaks `system_key`.

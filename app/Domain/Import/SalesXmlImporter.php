@@ -477,7 +477,7 @@ final class SalesXmlImporter
             'main_ledger_id' => $bill['sales_ledger_id'], 'billing_name' => $bill['billing_name'], 'billing_address' => $bill['billing_address'], 'narration' => $bill['narration'] !== null ? mb_substr($bill['narration'], 0, 1000) : null,
             'items' => $items,
         ], fn ($x) => $x !== null));
-        $in = new VoucherInput(...[...get_object_vars($in), 'voucherNumber' => $bill['number'], 'roundOff' => $bill['round_off']]);
+        $in = new VoucherInput(...[...get_object_vars($in), 'voucherNumber' => $bill['number'], 'importedNumber' => true, 'roundOff' => $bill['round_off']]);
         $this->vouchers->create($company, $in, $user);
     }
 

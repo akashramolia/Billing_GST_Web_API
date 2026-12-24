@@ -48,6 +48,15 @@ final class VoucherForm
         };
     }
 
+    /** The bill number can be typed or changed (T-226); left empty on a new voucher it is given automatically. */
+    private static function number(VoucherType $type): TextInput
+    {
+        return TextInput::make('voucher_number')->label($type === VoucherType::Sales ? 'Bill no.' : 'Voucher no.')
+            ->placeholder('Automatic')->maxLength($type->isSalesSide() && $type->hasItems() ? 16 : 40)
+            ->required(fn (string $operation): bool => $operation === 'edit')
+            ->helperText(fn (string $operation): ?string => $operation === 'create' ? 'Leave empty for the next number.' : null);
+    }
+
     // ---------------------------------------------------------------- item vouchers
 
     /** @return array<int, mixed> */
@@ -58,6 +67,7 @@ final class VoucherForm
 
         return [
             Section::make()->columnSpanFull()->columns(4)->schema([
+                self::number($type),
                 DateInput::make('date')->required()->default(now()->toDateString())->live(onBlur: true),
                 QuickCreate::party(Select::make('party_ledger_id')->label($type->isSalesSide() ? 'Customer' : 'Supplier'), $partyType)
                     ->options(fn () => self::parties($partyType))->searchable()->live()
@@ -143,6 +153,7 @@ final class VoucherForm
     {
         return [
             Section::make()->columnSpanFull()->columns(4)->schema([
+                self::number($type),
                 DateInput::make('date')->required()->default(now()->toDateString()),
                 Select::make('cash_bank_ledger_id')->label($type === VoucherType::Receipt ? 'Received in (cash / bank)' : 'Paid from (cash / bank)')
                     ->options(fn () => self::cashBankLedgers())->required()->searchable()->live()->hint(fn ($state) => self::balanceHint($state))->hintColor('info')->columnSpan(2),
@@ -183,6 +194,7 @@ final class VoucherForm
     {
         return [
             Section::make()->columnSpanFull()->columns(4)->schema([
+                self::number(VoucherType::Journal),
                 DateInput::make('date')->required()->default(now()->toDateString()),
             ]),
             Repeater::make('items')->columnSpanFull()->label('Lines')->required()->minItems(2)->defaultItems(2)->reorderable(false)->columns(12)->live(debounce: 500)
@@ -241,6 +253,7 @@ final class VoucherForm
             'party_ledger_id', 'cash_bank_ledger_id', 'reference_no', 'place_of_supply_state_id', 'reverse_charge', 'payment_terms',
             'credit_days', 'original_voucher_id', 'note_type', 'reason', 'cheque_no', 'narration', 'billing_name', 'billing_mobile', 'template',
         ]);
+        $data['voucher_number'] = $voucher->voucher_number;
         $data['date'] = $voucher->date->toDateString();
         $data['reference_date'] = $voucher->reference_date?->toDateString();
         $data['cheque_date'] = $voucher->cheque_date?->toDateString();

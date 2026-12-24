@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\Resources\Accounts;
 
+use App\Domain\Accounting\MonthLockService;
 use App\Domain\Exceptions\DomainException;
 use App\Domain\Saas\SubscriberAdmin;
 use App\Filament\Support\Records;
@@ -11,16 +12,19 @@ use App\Filament\Support\Totals;
 use App\Http\Controllers\Web\ImpersonationController;
 use App\Models\Account;
 use App\Models\Company;
+use App\Models\MonthLock;
 use App\Models\User;
 use App\Models\Voucher;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
+use Filament\Resources\Pages\ViewRecord;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -89,7 +93,18 @@ class AccountResource extends Resource
                     TextEntry::make('state.name')->label('State'), TextEntry::make('created_at')->dateTime('d-m-Y'),
                 ]),
             ]),
+            Section::make('Locked months')->schema([
+                TextEntry::make('month_locks')->hiddenLabel()->listWithLineBreaks()->placeholder('No month is locked')
+                    ->state(fn (Account $record): array => array_values(self::lockedMonths($record))),
+            ]),
         ]);
+    }
+
+    /** Locked months of a subscriber's companies (T-227): lock id => "Company: December 2026". @return array<int, string> */
+    private static function lockedMonths(Account $account): array
+    {
+        return MonthLockService::ofAccount($account)
+            ->mapWithKeys(fn (MonthLock $l) => [$l->id => $l->company?->name.': '.$l->label()])->all();
     }
 
     public static function table(Table $table): Table
@@ -146,6 +161,17 @@ class AccountResource extends Resource
                 ->schema([Select::make('admin_id')->label('Group admin')->placeholder('None (platform admin only)')
                     ->options(fn () => User::query()->where('admin_role', User::ROLE_GROUP)->orderBy('name')->pluck('name', 'id')->all())])
                 ->action(fn (Account $record, array $data) => app(SubscriberAdmin::class)->assignAdmin(Records::as(auth()->user(), User::class), $record, isset($data['admin_id']) ? (int) $data['admin_id'] : null)),
+            Action::make('unlockMonths')->label('Unlock month')->icon('heroicon-o-lock-open')->color('gray')
+                ->visible(fn (Account $record, $livewire) => $livewire instanceof ViewRecord && self::lockedMonths($record) !== [])
+                ->modalDescription('Bills and vouchers of the chosen months can be changed again.')->modalSubmitActionLabel('Unlock')
+                ->schema([CheckboxList::make('locks')->label('Locked months')->required()->options(fn (Account $record) => self::lockedMonths($record))])
+                ->action(function (Account $record, array $data): void {
+                    $locks = MonthLockService::ofAccount($record)->whereIn('id', array_map('intval', $data['locks']));
+                    foreach ($locks as $lock) {
+                        app(MonthLockService::class)->unlockAsAdmin(Records::as(auth()->user(), User::class), $lock);
+                    }
+                    Notification::make()->success()->title($locks->count().' month(s) unlocked')->send();
+                }),
             Action::make('suspend')->color('danger')->icon('heroicon-o-no-symbol')->requiresConfirmation()
                 ->modalDescription('Users of this subscriber are signed out and cannot use the web panel or the app until reactivated.')
                 ->schema([Textarea::make('reason')->maxLength(500)])

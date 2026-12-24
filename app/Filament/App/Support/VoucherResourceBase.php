@@ -69,7 +69,10 @@ abstract class VoucherResourceBase extends Resource
                     ->summarize(Totals::moneyOf(['cgst_total', 'sgst_total', 'igst_total'], 'Total (posted)')->query(fn ($query) => $query->where('status', 'posted'))),
                 TextColumn::make('grand_total')->label('Amount')->alignEnd()->weight('bold')->formatStateUsing(fn ($state) => Money::format($state))
                     ->summarize(Totals::money('Total (posted)')->query(fn ($query) => $query->where('status', 'posted'))),
-                TextColumn::make('status')->badge()->formatStateUsing(fn ($state) => ucfirst($state->value))
+                TextColumn::make('status')->badge()
+                    ->icon(fn (Voucher $r): ?string => $r->isMonthLocked() ? 'heroicon-o-lock-closed' : null)
+                    ->tooltip(fn (Voucher $r): ?string => $r->isMonthLocked() ? 'Month locked' : null)
+                    ->formatStateUsing(fn ($state) => ucfirst($state->value))
                     ->color(fn ($state) => $state === VoucherStatus::Cancelled ? 'danger' : 'success'),
             ])
             ->filters([
@@ -85,7 +88,7 @@ abstract class VoucherResourceBase extends Resource
                     ->when($data['to'] ?? null, fn ($q, $d) => $q->whereDate('date', '<=', $d))),
             ])
             ->recordActions([
-                EditAction::make()->label(fn (Voucher $r) => $r->isCancelled() ? 'View' : 'Edit'),
+                EditAction::make()->label(fn (Voucher $r) => $r->isReadOnly() ? 'View' : 'Edit'),
                 ActionGroup::make(static::recordMenu()),
             ]);
     }
@@ -122,6 +125,7 @@ abstract class VoucherResourceBase extends Resource
             Action::make('duplicate')->label('Duplicate')->icon('heroicon-o-document-duplicate')
                 ->url(fn (Voucher $record) => static::getUrl('create', ['from' => $record->id])),
             Action::make('delete')->label('Delete voucher')->icon('heroicon-o-trash')->color('danger')
+                ->visible(fn (Voucher $record) => ! $record->isMonthLocked())
                 ->requiresConfirmation()->modalHeading(fn (Voucher $record) => 'Delete '.$record->voucher_number.'?')
                 ->modalDescription('The voucher and its accounting and stock entries are removed from books and reports. Its number is not reused. A copy stays in the audit log. This cannot be undone.')
                 ->action(function (Voucher $record, $livewire): void {
@@ -136,7 +140,7 @@ abstract class VoucherResourceBase extends Resource
                     }
                 }),
             Action::make('cancel')->label('Cancel voucher')->icon('heroicon-o-x-circle')->color('danger')
-                ->visible(fn (Voucher $record) => ! $record->isCancelled())
+                ->visible(fn (Voucher $record) => ! $record->isReadOnly())
                 ->requiresConfirmation()->modalDescription('The voucher keeps its number but its accounting and stock effect is removed. This cannot be undone.')
                 ->schema([TextInput::make('reason')->required()->maxLength(255)])
                 ->action(function (Voucher $record, array $data): void {

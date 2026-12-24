@@ -31,6 +31,8 @@ Filament resources: `AccountResource`, `PlanResource`, `AuditResource`; widgets:
 ## API
 Admin API for the app (T-049): see `22-rest-api.md` § Admin. Platform admins (no subscriber account) can log in with `/auth/login`.
 
+**Unlock month** (T-227): the subscriber page lists the locked months of its companies and unlocks the chosen ones.
+
 ## Acceptance criteria
 - Non-admin hitting `/billing/admin` → redirected to login / 403.
 - Suspend → that user's app gets 401 on next call and web shows suspended message.

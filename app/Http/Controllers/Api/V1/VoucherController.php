@@ -43,6 +43,7 @@ final class VoucherController extends Controller
         $rules = [
             'client_uuid' => ['nullable', 'uuid'],
             'series_id' => ['nullable', 'integer'],
+            'voucher_number' => ['nullable', 'string', 'max:40'],
             'date' => ['required', 'date_format:Y-m-d'],
             'narration' => ['nullable', 'string', 'max:1000'],
             'items' => ['required', 'array', 'min:1', 'max:500'],

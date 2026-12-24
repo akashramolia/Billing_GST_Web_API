@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\V1\GroupController;
 use App\Http\Controllers\Api\V1\ImportController;
 use App\Http\Controllers\Api\V1\LedgerController;
 use App\Http\Controllers\Api\V1\LookupController;
+use App\Http\Controllers\Api\V1\MonthLockController;
 use App\Http\Controllers\Api\V1\ProductController;
 use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\TallyExportController;
@@ -57,6 +58,8 @@ Route::name('api.')->group(function () {
         Route::post('accounts/{id}/suspend', [AdminController::class, 'suspend'])->whereNumber('id')->name('accounts.suspend');
         Route::post('accounts/{id}/reactivate', [AdminController::class, 'reactivate'])->whereNumber('id')->name('accounts.reactivate');
         Route::post('accounts/{id}/impersonate', [AdminController::class, 'impersonate'])->whereNumber('id')->name('accounts.impersonate');
+        Route::get('accounts/{id}/month-locks', [MonthLockController::class, 'adminIndex'])->whereNumber('id')->name('accounts.month-locks');
+        Route::delete('accounts/{id}/month-locks/{lock}', [MonthLockController::class, 'adminDestroy'])->whereNumber(['id', 'lock'])->name('accounts.month-locks.unlock');
         // Platform (super) admin only (T-04A).
         Route::middleware('super.admin')->group(function () {
             Route::get('plans', [AdminController::class, 'plans'])->name('plans');
@@ -114,6 +117,9 @@ Route::name('api.')->group(function () {
             Route::post('financial-years', [FinancialYearController::class, 'store']);
             Route::post('financial-years/{financialYear}/lock', [FinancialYearController::class, 'lock']);
             Route::post('financial-years/{financialYear}/unlock', [FinancialYearController::class, 'unlock']);
+            Route::get('month-locks', [MonthLockController::class, 'index']);
+            Route::post('month-locks', [MonthLockController::class, 'store']);
+            Route::delete('month-locks/{month}', [MonthLockController::class, 'destroy']);
             Route::get('voucher-series', [FinancialYearController::class, 'seriesIndex']);
             Route::post('voucher-series', [FinancialYearController::class, 'seriesStore']);
             Route::put('voucher-series/{series}', [FinancialYearController::class, 'seriesUpdate']);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Domain\Accounting\MonthLockService;
 use App\Enums\PaymentMode;
 use App\Enums\VoucherStatus;
 use App\Enums\VoucherType;
@@ -128,6 +129,17 @@ class Voucher extends Model
     public function isCancelled(): bool
     {
         return $this->status === VoucherStatus::Cancelled;
+    }
+
+    /** Its month is locked (T-227). */
+    public function isMonthLocked(): bool
+    {
+        return app(MonthLockService::class)->isLocked($this->company_id, $this->date->toDateString());
+    }
+
+    public function isReadOnly(): bool
+    {
+        return $this->isCancelled() || $this->isMonthLocked();
     }
 
     /** @return Collection<int, Activity> */

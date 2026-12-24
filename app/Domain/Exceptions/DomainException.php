@@ -25,6 +25,11 @@ class DomainException extends \RuntimeException
         return new self("Financial year {$label} is locked.", 'FY_LOCKED');
     }
 
+    public static function monthLocked(string $month, bool $canUnlock = false): self
+    {
+        return new self("{$month} is locked. Bills in this month can't be added or changed until ".($canUnlock ? 'you unlock it.' : 'an admin unlocks it.'), 'MONTH_LOCKED');
+    }
+
     public static function fyNotFound(string $date): self
     {
         return new self("No financial year exists for {$date}. Create it first.", 'FY_NOT_FOUND');
