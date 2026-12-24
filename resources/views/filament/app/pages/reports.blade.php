@@ -23,6 +23,7 @@
     <style>
         .rpt { --p: {{ $t['primary'] }}; --navy: #0B1460; --acc: {{ $t['accent'] }}; --line: #e5e7eb; --soft: #F1F3FA; --mut: #64748b; --card: #fff; --zebra: #FAFBFD; --hover: #EEF0FF; --txt: #0f172a; }
         html.dark .rpt { --p: #8A93FF; --navy: #262626; --line: rgba(255,255,255,.1); --soft: rgba(255,255,255,.05); --mut: #a3a3a3; --card: #171717; --zebra: rgba(255,255,255,.02); --hover: rgba(255,255,255,.06); --txt: #f5f5f5; }
+        .rpt td.one { white-space: nowrap; }
         html.dark .rpt-chip.on { color: #0A0A0A; }
         .rpt { display: flex; flex-direction: column; gap: 16px; color: var(--txt); }
         .rpt-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
@@ -61,6 +62,7 @@
         .rpt-table a.lnk { color: var(--p); font-weight: 600; }
         .rpt-table a.lnk:hover { text-decoration: underline; }
         .rpt-table tfoot td { position: sticky; bottom: 0; background: var(--navy); color: #fff; font-weight: 700; padding: 11px 14px; border: 0; white-space: nowrap; }
+        @media (max-width: 1500px) { .rpt-table th, .rpt-table td, .rpt-table tfoot td { padding-left: 8px; padding-right: 8px; } }
         .rpt-extra { display: flex; flex-wrap: wrap; gap: 24px; padding: 12px 16px; font-size: 13px; border-top: 1px solid var(--line); }
         .rpt-extra span { color: var(--mut); }
         .rpt-pick { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
@@ -183,7 +185,7 @@
                                         @foreach ($meta['columns'] as $c)
                                             @php($val = $row[$c['key']] ?? null)
                                             @php($txt = $fmt($val, $c['type']))
-                                            <td class="{{ $numeric($c['type']) ? 'n' : '' }} {{ $txt === '–' ? 'z' : '' }} {{ $numeric($c['type']) && is_numeric($val) && (float) $val < 0 ? 'neg' : '' }} {{ in_array($c['key'], \App\Domain\Reports\ReportSummary::MAIN, true) && $numeric($c['type']) ? 'b' : '' }}"
+                                            <td class="{{ $numeric($c['type']) ? 'n' : '' }} {{ $c['type'] === 'date' || in_array($c['key'], ['voucher_no', 'voucher_number', 'bill_no'], true) ? 'one' : '' }} {{ $txt === '–' ? 'z' : '' }} {{ $numeric($c['type']) && is_numeric($val) && (float) $val < 0 ? 'neg' : '' }} {{ in_array($c['key'], \App\Domain\Reports\ReportSummary::MAIN, true) && $numeric($c['type']) ? 'b' : '' }}"
                                                 @if ($loop->first && isset($row['level'])) style="padding-left:{{ 14 + 18 * (int) $row['level'] }}px" @endif>
                                                 @if ($loop->first && isset($links[$i]))
                                                     <a class="lnk" href="{{ $links[$i] }}">{{ $txt }}</a>

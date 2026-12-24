@@ -45,7 +45,7 @@ class ImportData extends Page implements HasForms
     public function form(Schema $schema): Schema
     {
         return $schema->statePath('data')->components([
-            Grid::make(4)->schema([
+            Grid::make(2)->schema([
                 Select::make('type')->label('What to import')->required()->live()
                     ->options(['clients' => 'Clients', 'suppliers' => 'Suppliers', 'products' => 'Products', 'ledgers' => 'Ledgers with opening balances']),
                 Select::make('mode')->required()->live()->options(['valid_only' => 'Import valid rows, skip bad ones', 'all_or_nothing' => 'All or nothing']),

@@ -60,6 +60,7 @@ These rules are **non-negotiable**. Every human and AI contributor must follow t
 3. Every Action that changes accounting data has feature tests (see `TESTING.md`). GST and posting logic need unit tests with known-answer cases.
 4. Migrations are forward-only once deployed. Never edit a migration that has run in production; add a new one.
 5. Follow `STANDARDS.md`.
+6. **No raw text keys and no cut-off text on any screen (Akash 24 Dec, T-218, T-228).** Nothing that runs while the app boots (panel providers, `userMenuItems`, `configureUsing`, service providers) may build form fields, call `__()` or read a label; pass a closure, e.g. `->schema(fn (): array => [...])`. Boxes must fit their longest option. `WebTextScanTest` opens every page and must stay green; never weaken it.
 
 ## G. AI-specific rules
 
