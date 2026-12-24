@@ -6,7 +6,7 @@
 @php($accountLabel = $type === 'receipt' ? 'Received in' : ($type === 'payment' ? 'Paid from' : null))
 @php($parties = $v->items->map(fn ($i) => $i->ledger?->name)->filter()->unique()->values())
 <style>
-    @page { margin: 22px 26px 24px; }
+    @page { margin: 22px 26px 34px; }
     * { font-family: DejaVu Sans, sans-serif; }
     body { font-size: 9px; color: #1e293b; margin: 0; }
     table { border-collapse: collapse; }
@@ -25,6 +25,8 @@
     .amt { border: 1px solid #c7ccff; border-left: 3px solid #1B27C1; background: #F5F6FF; padding: 6px 10px; text-align: right; }
     .amt .v { font-size: 15px; font-weight: bold; color: #0B1460; margin-top: 2px; }
     table.d { width: 100%; margin-top: 10px; }
+    table.d thead { display: table-header-group; }
+    table.d th.ph { border-bottom: none; color: inherit; font-size: inherit; text-transform: none; letter-spacing: 0; padding: 0 0 10px; font-weight: normal; }
     table.d th { border-bottom: 1.2px solid #1B27C1; color: #1B27C1; font-size: 7.3px; text-transform: uppercase; letter-spacing: .3px; padding: 4px 5px; text-align: left; }
     table.d td { padding: 5px 5px; border-bottom: 0.5px solid #e5e8f0; vertical-align: top; }
     table.d .n { text-align: right; white-space: nowrap; }
@@ -41,6 +43,8 @@
 </head>
 <body>
 @if($v->isCancelled())<div class="wm">CANCELLED</div>@endif
+{{-- Company, voucher number and party block: repeated at the top of every page with the column titles (T-214). --}}
+@php(ob_start())
 <table class="hdr"><tr>
     <td>
         @if ($logo)<img src="{{ $logo }}" class="logo" style="float:left">@endif
@@ -77,9 +81,16 @@
         </div>
     </td>
 </tr></table>
+@php($pageHeader = ob_get_clean())
 
-<table class="d">
+<table class="d" style="margin-top:0">
+    <thead>
+    <tr><th class="ph" colspan="{{ $journal ? 3 : 2 }}">{!! $pageHeader !!}</th></tr>
     <tr><th>Particulars</th>@if($journal)<th class="n">Debit</th><th class="n">Credit</th>@else<th class="n">Amount (₹)</th>@endif</tr>
+    </thead>
+    {{-- dompdf runs the first page past its bottom margin when rows come straight after a repeated <thead>; this empty group stops that. --}}
+    <tbody><tr><td colspan="{{ $journal ? 3 : 2 }}" style="height:0; padding:0; border:none"></td></tr></tbody>
+    <tbody>
     @foreach($v->items as $i)
         <tr>
             <td>
@@ -100,6 +111,7 @@
         <td>Total</td>
         @if($journal)<td class="n">{{ $m($v->grand_total) }}</td><td class="n">{{ $m($v->grand_total) }}</td>@else<td class="n">₹ {{ $m($v->grand_total) }}</td>@endif
     </tr>
+    </tbody>
 </table>
 
 <div class="words">Amount in words: <b>{{ $words }}</b></div>

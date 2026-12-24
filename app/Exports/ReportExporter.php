@@ -6,6 +6,8 @@ namespace App\Exports;
 
 use App\Models\Company;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Dompdf\Canvas;
+use Dompdf\FontMetrics;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
@@ -59,7 +61,8 @@ final class ReportExporter
             'address' => self::address($company),
         ])->setPaper('a4', $landscape ? 'landscape' : 'portrait');
 
-        // Footer on every page: generated time + "Page x of y" (dompdf fills the page numbers after layout).
+        // Footer on every page: generated time + "Page x of y", and "Continued on next page" on all but the last
+        // (dompdf fills the page numbers after layout). The header repeats through the table's <thead> (T-214).
         $pdf->render();
         $canvas = $pdf->getDomPDF()->getCanvas();
         $metrics = $pdf->getDomPDF()->getFontMetrics();
@@ -69,6 +72,12 @@ final class ReportExporter
         $grey = [0.39, 0.45, 0.55];
         $canvas->page_text(34, $h - 24, 'Generated '.now()->format('d-m-Y H:i').' · Aristo: Billing & GST', $font, 7, $grey);
         $canvas->page_text($w - 90, $h - 24, 'Page {PAGE_NUM} of {PAGE_COUNT}', $font, 7, $grey);
+        $canvas->page_script(function (int $page, int $count, Canvas $c, FontMetrics $fm) use ($font, $w, $h, $grey): void {
+            if ($page < $count) {
+                $more = 'Continued on next page…';
+                $c->text(($w - $fm->getTextWidth($more, $font, 7)) / 2, $h - 24, $more, $font, 7, $grey);
+            }
+        });
 
         return $pdf;
     }

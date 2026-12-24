@@ -31,6 +31,7 @@
     .pd { font-size: 8.5px; color: #334155; margin-top: 2px; }
     table.d { width: 100%; border-collapse: collapse; }
     table.d thead { display: table-header-group; }
+    table.d th.ph { background: none; color: inherit; font-weight: normal; text-transform: none; padding: 0; text-align: left; font-size: 8.5px; }
     table.d th { background: #0B1460; color: #ffffff; font-size: 7.3px; font-weight: bold; text-transform: uppercase; padding: 5px 5px; text-align: left; }
     table.d td { padding: 4px 5px; border-bottom: 0.5px solid #e5e8f0; }
     table.d tr.even td { background: #F5F6FB; }
@@ -53,6 +54,8 @@
 </style>
 </head>
 <body>
+    {{-- Company, report title and filters: repeated at the top of every page with the column titles (T-214). --}}
+    @php(ob_start())
     <table class="hdr"><tr>
         <td>
             @if ($logo)<img src="{{ $logo }}" class="logo" style="float:left">@endif
@@ -81,14 +84,19 @@
         </td></tr></table>
     @endif
     <div style="height:10px"></div>
+    @php($pageHeader = ob_get_clean())
 
     <table class="d">
-        <thead><tr>
+        <thead>
+        <tr><th class="ph" colspan="{{ count($cols) + 1 }}">{!! $pageHeader !!}</th></tr>
+        <tr>
             <th class="c">#</th>
             @foreach ($cols as $c)
                 <th class="{{ $num($c['type']) ? 'n' : '' }}">{{ $c['label'] }}</th>
             @endforeach
         </tr></thead>
+        {{-- dompdf runs the first page past its bottom margin when rows come straight after a repeated <thead>; this empty group stops that. --}}
+        <tbody><tr><td colspan="{{ count($cols) + 1 }}" style="height:0; padding:0; border:none"></td></tr></tbody>
         <tbody>
         @foreach ($rows as $i => $r)
             @php($bold = (isset($r['level']) && $r['level'] === 0) || in_array($r['kind'] ?? null, ['group', 'result'], true))

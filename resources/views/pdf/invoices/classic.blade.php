@@ -1,7 +1,13 @@
+@php($f = ($frame ?? []) + ['footer' => 0, 'filler' => 0, 'footer_only' => false])
 <!DOCTYPE html>
 <html><head><meta charset="utf-8">@include('pdf.invoices._styles')</head>
 <body>
+@if($f['footer_only'])
+@include('pdf.invoices._footer')
+@else
 @if($v->isCancelled())<div class="wm">CANCELLED</div>@endif
+@include('pdf.invoices._footer')
+@php(ob_start())
 <table class="b">
     <tr>
         <td colspan="2" class="c">
@@ -21,6 +27,7 @@
     </tr>
 </table>
 @include('pdf.invoices._parties')
+@php($headerHtml = ob_get_clean())
 @include('pdf.invoices._items', ['accent' => '#e9e9e9'])
-@include('pdf.invoices._totals')
+@endif
 </body></html>

@@ -2,7 +2,9 @@
 <table class="b" style="margin-top:-0.6px">
     <tr>
         <td style="width:60%">
-            <b>Amount in words:</b> {{ $words }}<br><br>
+            <b>Amount in words:</b> {{ $words }}<br>
+            @if($v->narration)<b>Narration:</b> {{ $v->narration }}<br>@endif
+            <br>
             @if(count($hsn) && $v->voucher_type->hasItems() && $company->setting('show_hsn'))
                 <table class="b" style="font-size:7.5px">
                     <tr style="background:#f3f3f3"><th>HSN/SAC</th><th class="num">Rate</th><th class="num">Taxable</th>@if($inter)<th class="num">IGST</th>@else<th class="num">CGST</th><th class="num">SGST</th>@endif</tr>
@@ -26,19 +28,4 @@
             </table>
         </td>
     </tr>
-    <tr>
-        <td>
-            @if(!empty($qr) && $v->voucher_type->value === 'sales')<div style="float:right; text-align:center; font-size:7px; margin-left:4px"><img src="{{ $qr }}" style="width:68px; height:68px"><br>Scan to pay</div>@endif
-            @if($company->setting('bank_details'))<b>Bank Details:</b> {!! nl2br(e($company->setting('bank_details'))) !!}<br>@endif
-            @if($company->setting('upi_id'))<b>UPI:</b> {{ $company->setting('upi_id') }}<br>@endif
-            @if($v->voucher_type->value === 'sales' && $company->setting('invoice_terms'))<b>Terms &amp; Conditions:</b><br>{!! nl2br(e($company->setting('invoice_terms'))) !!}@endif
-            @if($v->narration)<br><b>Narration:</b> {{ $v->narration }}@endif
-        </td>
-        <td class="c" style="height:60px">
-            For <b>{{ $company->name }}</b><br>
-            @if($signature)<img src="{{ $signature }}" style="max-height:40px"><br>@else<br><br><br>@endif
-            Authorised Signatory @if($company->setting('signatory'))<br>({{ $company->setting('signatory') }})@endif
-        </td>
-    </tr>
 </table>
-<div class="muted c" style="margin-top:4px">This is a computer generated document.</div>
