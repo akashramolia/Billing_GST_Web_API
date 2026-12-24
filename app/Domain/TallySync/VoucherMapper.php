@@ -150,7 +150,7 @@ final class VoucherMapper
         foreach ($v['items'] as $item) {
             $amount = Money::of($item['amount'])->multipliedBy($sign);
             $ledger = $this->names->ledger($item['ledger']);
-            $ledgerId = $ledger->id ?? array_key_first($rest);
+            $ledgerId = $ledger !== null ? (int) $ledger->id : array_key_first($rest);
             if ($ledgerId !== null) {
                 $rest[$ledgerId] = ($rest[$ledgerId] ?? BigDecimal::zero())->minus($amount);
             }
