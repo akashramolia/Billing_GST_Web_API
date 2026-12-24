@@ -66,10 +66,11 @@ final class CompanyFields
                 Grid::make(1)->schema([
                     FileUpload::make('qr_upload')->label('Payment QR code image (printed on invoices)')->image()->disk('local')
                         ->directory('tmp-uploads')->maxSize((int) config('billing.logo_max_kb'))->dehydrated(true)
-                        ->helperText(fn ($record) => $record?->invoice_qr_path ? 'A QR code is saved. Upload a new image to replace it.' : 'PNG/JPG, e.g. your UPI QR from the bank app.'),
+                        ->helperText(fn ($record) => $record?->invoice_qr_path ? 'A QR code is saved. Upload a new image to replace it.' : 'PNG/JPG of your UPI QR from the bank app. Each bill prints it with the bill total filled in.'),
                     Toggle::make('remove_qr')->label('Remove saved QR code')->dehydrated(true)
                         ->visible(fn ($record) => (bool) $record?->invoice_qr_path),
-                    TextInput::make('settings.upi_id')->label('UPI ID')->maxLength(100),
+                    TextInput::make('settings.upi_id')->label('UPI ID')->maxLength(100)
+                        ->helperText('Used for the payment QR on bills when no QR image is uploaded.'),
                     TextInput::make('settings.signatory')->label('Authorised signatory name')->maxLength(100),
                 ]),
             ]),

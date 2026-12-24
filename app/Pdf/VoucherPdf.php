@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Pdf;
 
+use App\Enums\VoucherType;
 use App\Exports\ReportExporter;
 use App\Models\BillReference;
 use App\Models\Company;
@@ -19,6 +20,8 @@ use Symfony\Component\HttpFoundation\Response;
 /** Invoice / voucher PDFs (module 19). */
 final class VoucherPdf
 {
+    public function __construct(private readonly UpiQr $upiQr) {}
+
     /** @return array<string, mixed> */
     public function viewData(Company $company, Voucher $voucher, string $copy = 'original'): array
     {
@@ -51,7 +54,7 @@ final class VoucherPdf
             'copy' => ['original' => 'Original for Recipient', 'duplicate' => 'Duplicate for Transporter', 'triplicate' => 'Triplicate for Supplier'][$copy] ?? '',
             'logo' => $this->dataUri($company->logo_path),
             'signature' => $this->dataUri($company->signature_path),
-            'qr' => $this->dataUri($company->invoice_qr_path),
+            'qr' => $this->qr($company, $voucher),
             'hsn' => array_values($hsn),
             'words' => Money::inWords($voucher->grand_total),
             'm' => fn ($v) => Money::format($v),
@@ -122,6 +125,16 @@ final class VoucherPdf
         $ids = $voucher->items->flatMap(fn ($i) => array_column($i->allocations ?? [], 'bill_reference_id'))->filter()->unique()->values()->all();
 
         return $ids === [] ? [] : BillReference::query()->whereIn('id', $ids)->pluck('bill_no', 'id')->map(fn ($n) => (string) $n)->all();
+    }
+
+    /** Payment QR with the bill total filled in; the uploaded image as it is when its payee cannot be read (T-223). */
+    private function qr(Company $company, Voucher $voucher): ?string
+    {
+        if ($voucher->voucher_type !== VoucherType::Sales || $voucher->isCancelled()) {
+            return null;
+        }
+
+        return $this->upiQr->forVoucher($company, $voucher) ?? $this->dataUri($company->invoice_qr_path);
     }
 
     private function dataUri(?string $path): ?string
