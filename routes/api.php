@@ -87,6 +87,8 @@ Route::name('api.')->group(function () {
         });
 
         Route::post('tools/validate-gstin', [LookupController::class, 'validateGstin']);
+        Route::get('tools/fetch-gstin', [LookupController::class, 'gstinLookupStatus']);
+        Route::post('tools/fetch-gstin', [LookupController::class, 'fetchGstin']);
         Route::get('reports', [ReportController::class, 'index']);
         Route::get('exports/{export}', [BackupExportController::class, 'show'])->whereNumber('export');
 

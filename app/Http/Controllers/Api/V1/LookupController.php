@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1;
 
 use App\Domain\Gst\GstinValidator;
+use App\Domain\Gst\Lookup\GstinLookup;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ApiResponse;
 use App\Models\State;
@@ -53,5 +54,18 @@ final class LookupController extends Controller
             'pan' => $errors === [] ? GstinValidator::panFrom($gstin) : null,
             'state_id' => $errors === [] ? State::query()->where('gst_code', substr($gstin, 0, 2))->value('id') : null,
         ]);
+    }
+
+    /** Whether the app should show "Fetch details" beside a GSTIN (T-222). */
+    public function gstinLookupStatus(GstinLookup $lookup): JsonResponse
+    {
+        return ApiResponse::data(['available' => $lookup->isAvailable()]);
+    }
+
+    public function fetchGstin(Request $request, GstinLookup $lookup): JsonResponse
+    {
+        $data = $request->validate(['gstin' => ['required', 'string', 'max:30']]);
+
+        return ApiResponse::data($lookup->fetch($data['gstin'], $request->user()));
     }
 }

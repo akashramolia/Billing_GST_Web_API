@@ -1,0 +1,135 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Gst\Lookup;
+
+use App\Domain\Exceptions\DomainException;
+use App\Domain\Gst\GstinValidator;
+use App\Models\PlatformSetting;
+use App\Models\State;
+use App\Models\User;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
+
+/**
+ * Fetches a business's name and address from its GST number (T-222). The web forms and the API
+ * both use this. The service and its API key are chosen by the super admin (admin → GST lookup).
+ */
+final class GstinLookup
+{
+    public const PROVIDER = 'gstin_lookup.provider';
+
+    public const API_KEY = 'gstin_lookup.api_key';
+
+    private const PER_MINUTE = 10;
+
+    private const PER_DAY = 100;
+
+    private const CACHE_HOURS = 24;
+
+    public function provider(): GstinProvider
+    {
+        return GstinProvider::tryFrom((string) PlatformSetting::read(self::PROVIDER)) ?? GstinProvider::Jamku;
+    }
+
+    /** True once the super admin has saved an API key; the Fetch button shows only then. */
+    public function isAvailable(): bool
+    {
+        return PlatformSetting::read(self::API_KEY) !== null;
+    }
+
+    /** @return array<string, mixed> see GstinDetails::toArray() */
+    public function fetch(?string $gstin, User $user): array
+    {
+        $gstin = GstinValidator::normalize($gstin);
+        if ($gstin === null) {
+            throw self::fail('Enter the GSTIN first.', 'VALIDATION_FAILED');
+        }
+        $errors = GstinValidator::errors($gstin);
+        if ($errors !== []) {
+            throw self::fail($errors[0], 'VALIDATION_FAILED');
+        }
+        $key = PlatformSetting::read(self::API_KEY);
+        if ($key === null) {
+            throw self::fail('Fetching details from a GSTIN is not set up yet. Please fill in the details yourself.', 'GSTIN_LOOKUP_OFF');
+        }
+
+        $state = State::query()->where('gst_code', substr($gstin, 0, 2))->first();
+        $provider = $this->provider();
+        $cacheKey = "gstin-lookup:{$provider->value}:{$gstin}";
+        /** @var array<string, mixed>|null $details */
+        $details = Cache::get($cacheKey);
+        if ($details === null) {
+            $this->countAgainstLimits($user);
+            $details = $this->request($provider, $key, $gstin, $state?->name)->toArray($state?->id);
+            Cache::put($cacheKey, $details, now()->addHours(self::CACHE_HOURS));
+        }
+
+        return $details;
+    }
+
+    /** Keeps one subscriber from using up the platform's shared daily allowance. */
+    private function countAgainstLimits(User $user): void
+    {
+        $who = $user->account_id !== null ? 'account:'.$user->account_id : 'user:'.$user->id;
+        foreach (['minute' => [self::PER_MINUTE, 60], 'day' => [self::PER_DAY, 86400]] as $name => [$max, $seconds]) {
+            if (! RateLimiter::attempt("gstin-lookup:{$name}:{$who}", $max, fn () => true, $seconds)) {
+                throw self::fail($name === 'minute'
+                    ? 'Too many GSTIN lookups. Wait a minute and try again.'
+                    : 'You have reached today\'s limit of GSTIN lookups. Please fill in the details yourself.', 'GSTIN_LOOKUP_LIMIT');
+            }
+        }
+    }
+
+    private function request(GstinProvider $provider, string $key, string $gstin, ?string $stateName): GstinDetails
+    {
+        try {
+            $response = Http::withHeaders($provider->headers($key))->acceptJson()
+                ->connectTimeout(5)->timeout(15)->withoutRedirecting()->get($provider->url($gstin));
+        } catch (ConnectionException) {
+            Log::warning('GSTIN lookup: no connection', ['provider' => $provider->value]);
+
+            throw self::unavailable();
+        }
+
+        $body = $response->json();
+        $status = $response->status();
+        // RapidAPI also answers 404 when the service moved its address: that is not a wrong GSTIN.
+        $moved = $status === 404 && is_array($body) && str_contains((string) json_encode($body['message'] ?? ''), 'does not exist');
+        if (in_array($status, [400, 404, 422], true) && ! $moved) {
+            Log::info('GSTIN lookup: not found', ['provider' => $provider->value, 'status' => $status]);
+
+            throw self::notFound();
+        }
+        if (! $response->successful() || ! is_array($body)) {
+            Log::warning('GSTIN lookup: refused', ['provider' => $provider->value, 'status' => $status]);
+
+            throw match ($status) {
+                401, 403 => self::fail('The GST lookup service did not accept the API key. Please fill in the details yourself.', 'GSTIN_LOOKUP_UNAVAILABLE'),
+                402, 429 => self::fail('The GST lookup allowance is used up for now. Please fill in the details yourself.', 'GSTIN_LOOKUP_UNAVAILABLE'),
+                default => self::unavailable(),
+            };
+        }
+
+        return GstinDetails::fromResponse($provider, $gstin, $body, $stateName) ?? throw self::notFound();
+    }
+
+    private static function notFound(): DomainException
+    {
+        return self::fail('No business was found for this GSTIN. Check the number, or fill in the details yourself.', 'GSTIN_NOT_FOUND');
+    }
+
+    private static function unavailable(): DomainException
+    {
+        return self::fail('The GST lookup service is not responding. Try again later, or fill in the details yourself.', 'GSTIN_LOOKUP_UNAVAILABLE');
+    }
+
+    private static function fail(string $message, string $code): DomainException
+    {
+        return new DomainException($message, $code, ['gstin' => [$message]]);
+    }
+}
