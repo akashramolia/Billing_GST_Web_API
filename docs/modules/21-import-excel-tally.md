@@ -13,7 +13,14 @@ Let businesses move in fast: bring masters (and later transactions) from Excel o
 3. Commit runs in a transaction (all-or-nothing mode) or per row.
 4. Matching: by name (case-insensitive) within company; existing → skip or update (user choice). The choice on screen when **Import now** is pressed is the one used (T-146). When some names already exist, the preview offers **Import and update N existing** or **Import N new only** right there (T-147). A deleted product/ledger with the same name is restored and updated instead of failing.
 5. GSTIN/PAN/state validated same as forms; state accepted as name, 2-digit code or "24-Gujarat" / "Gujarat (24)". A blank State is taken from the GSTIN. Spaces, non-breaking and zero-width characters in a GSTIN (copied from the portal or a PDF) are removed before checking (T-146).
-6. Tally XML: parse with XXE disabled; map Tally groups to our groups by name; unknown parents created as sub-groups; Tally ledgers under Sundry Debtors/Creditors become clients/suppliers.
+6. **Sales bills from XML (T-217, Akash 24 Dec):** web **Tools → Import sales (XML)** (also the **Import sales (XML)** button on Sales invoices) and the app's Sales list menu. Takes a sales voucher export in Tally's "Import Data" layout (what Tally writes and what our **Export sales (XML)** writes): UTF-16 or UTF-8, BOM or not, control characters such as `&#4;` dropped. **Check file** shows every bill: number, date, client (new or existing), items, total in the file, total here, status and notes, plus the list of new clients and products. Rules:
+   - The bill keeps its own number. A number that fits the default series takes that slot and moves the series past it; any other number goes in an **Imported bills** series (prefix `IMP/`, not default) so the default series is not disturbed. A number already used for sales in that financial year = **Already in your books**: skipped, never changed. The same number twice in the file: the second is refused.
+   - Client: same name; else the only client with the same GSTIN; else a new client (name, GSTIN, state from the file or GSTIN, address, pincode). A ledger with that name that is not a client (e.g. a supplier) stops the bill.
+   - Items: product with the same name; else a new product (unit from the quantity, e.g. Nos → NOS, unknown units added for the company; HSN/SAC; GST % from the line's IGST rate; SAC starting 99 = service, else goods; sales rate from the bill).
+   - Line amount in the file wins over qty × rate (rate worked back at 4 dp, as T-214). The file's round-off is kept when under ₹1 so the total matches the bill as issued. Larger differences, and charges in the file that are not tax or round-off (freight etc.), show as notes.
+   - With negative stock off, a goods bill that would take stock below zero on its date (earlier bills in the file counted) is stopped with a note; enter opening stock/purchases first or allow negative stock.
+   - Cancelled, deleted and optional vouchers, other voucher types, bills without items and dates outside a financial year are left out with a note. Max 2,000 bills per file.
+7. Tally XML masters: parse with XXE disabled; map Tally groups to our groups by name; unknown parents created as sub-groups; Tally ledgers under Sundry Debtors/Creditors become clients/suppliers.
 
 ## Templates
 `clients.xlsx`: Firm Name, Address, City, State, Pincode, GSTIN, PAN, Mobile, Email, Opening Balance, Dr/Cr, Credit Days, Credit Limit.
@@ -22,7 +29,7 @@ Let businesses move in fast: bring masters (and later transactions) from Excel o
 `ledgers.xlsx`: Name, Group, Opening Balance, Dr/Cr, GSTIN, State, Mobile.
 
 ## API
-`GET /import-templates/{type}`, `POST /companies/{c}/imports` (multipart), `GET /imports/{id}`, `POST /imports/{id}/commit`.
+`GET /import-templates/{type}`, `POST /companies/{c}/imports` (multipart; `type=sales_xml` with an `.xml` file for sales bills), `GET /imports/{id}`, `POST /imports/{id}/commit`.
 
 ## Acceptance criteria
 - 1,000-row client file imports in < 60 s with error report for bad GSTINs.
