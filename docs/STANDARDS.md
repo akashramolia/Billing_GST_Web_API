@@ -66,6 +66,7 @@ $taxable = BigDecimal::of($qty)->multipliedBy($rate)->toScale(2, RoundingMode::H
 - Writes that create vouchers accept `client_uuid` for idempotency.
 - Document every endpoint in `docs/modules/22-rest-api.md` in the same PR.
 - **Totals rule (Akash 17 Dec, T-106):** every list endpoint returns `meta.totals` computed over the whole filtered result (not only the page): money/qty sums as strings plus `count`.
+- **Text rule (Akash 24 Dec, T-228): every label, dropdown and button shows real, complete text.** Form fields are never built while the panels boot (RULES F6). Check a new form at 1366 px wide: the longest dropdown option and a lakh amount must fit, so give the field more columns rather than let it cut. Give optional filters a clear empty text ("All parties") and repeaters an `addActionLabel` ("Add item").
 
 ## 7. UI (Filament panels)
 

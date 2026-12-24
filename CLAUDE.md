@@ -17,6 +17,7 @@ Laravel backend for a SaaS GST billing + Tally-style double-entry accounting pro
 - Voucher numbers unique per company + FY + type (+ series), allocated under a row lock, never reused.
 - Voucher delete is Tally-style (Akash 17 Dec, T-069): only `VoucherService::delete` may delete; it removes postings/stock/bills, keeps an audit snapshot, and numbers are never reused. Cancel still exists. No delete of masters used in transactions.
 - Every grid and list shows a totals row; list APIs return `meta.totals` (docs/STANDARDS.md).
+- No raw text keys (`filament-forms::…`) or cut-off text on any screen. Never build form fields in code that runs at boot (panel providers, menu items): use closures (docs/RULES.md F6). `WebTextScanTest` must stay green.
 - Every tenant query is scoped by `company_id`; cross-tenant access returns 404; never trust `company_id` from the request body.
 - Business logic in `app/Domain` and `app/Actions` only. Web (Filament/Livewire) and API call the same Actions.
 - Must run on Hostinger shared hosting: pure PHP packages, database queue + cron, no Node/Redis/supervisor at runtime.
