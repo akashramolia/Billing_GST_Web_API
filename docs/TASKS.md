@@ -272,6 +272,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 
 | Date | Change |
 |---|---|
+| 2026-12-24 | T-222: when GST Return Status has no details yet (or is down), the lookup asks GST Verification API with the same RapidAPI key. |
 | 2026-12-24 | T-222 fix: the GST lookup called a wrong address on the GST Return Status service; corrected and checked with a real GSTIN. "GST Verification API" added as a third service; answers kept 7 days; a clear message while the service is still collecting a business. |
 | 2026-12-24 | T-226: bill/voucher number can be typed or changed. T-227: month-wise locking, unlocked by an admin. |
 | 2026-12-24 | T-223: the payment QR on sales bills carries the bill total, so the payment app opens with the amount filled in; also printed when only a UPI ID is saved; not printed on cancelled bills. |

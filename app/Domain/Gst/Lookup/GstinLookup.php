@@ -65,7 +65,7 @@ final class GstinLookup
         $details = Cache::get($cacheKey);
         if ($details === null) {
             $this->countAgainstLimits($user);
-            $details = $this->request($provider, $key, $gstin, $state?->name)->toArray($state?->id);
+            $details = $this->requestWithBackup($provider, $key, $gstin, $state?->name)->toArray($state?->id);
             Cache::put($cacheKey, $details, now()->addDays(self::CACHE_DAYS));
         }
 
@@ -81,6 +81,28 @@ final class GstinLookup
                 throw self::fail($name === 'minute'
                     ? 'Too many GSTIN lookups. Wait a minute and try again.'
                     : 'You have reached today\'s limit of GSTIN lookups. Please fill in the details yourself.', 'GSTIN_LOOKUP_LIMIT');
+            }
+        }
+    }
+
+    /**
+     * GST Return Status often has no copy yet of a business nobody asked about before. The same
+     * RapidAPI key also opens GST Verification API, so that one is asked when the first can't answer.
+     */
+    private function requestWithBackup(GstinProvider $provider, string $key, string $gstin, ?string $stateName): GstinDetails
+    {
+        try {
+            return $this->request($provider, $key, $gstin, $stateName);
+        } catch (DomainException $first) {
+            $backup = $provider->backup();
+            if ($backup === null || $first->errorCode === 'GSTIN_NOT_FOUND') {
+                throw $first;
+            }
+            try {
+                return $this->request($backup, $key, $gstin, $stateName);
+            } catch (DomainException $second) {
+                // The backup knowing there is no such business beats "try again"; its other failures say nothing new.
+                throw $second->errorCode === 'GSTIN_NOT_FOUND' ? $second : $first;
             }
         }
     }

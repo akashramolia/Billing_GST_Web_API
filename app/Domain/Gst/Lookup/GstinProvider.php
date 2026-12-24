@@ -34,6 +34,12 @@ enum GstinProvider: string
         };
     }
 
+    /** The service to ask, with the same key, when this one can't answer. */
+    public function backup(): ?self
+    {
+        return $this === self::Jamku ? self::GstVerification : null;
+    }
+
     public function url(string $gstin): string
     {
         return match ($this) {
