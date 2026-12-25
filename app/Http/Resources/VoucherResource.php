@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Resources;
 
+use App\Enums\VoucherType;
 use App\Models\BillReference;
 use App\Models\Voucher;
 use App\Support\Money;
@@ -16,7 +17,7 @@ class VoucherResource extends JsonResource
     /** Relations the detail endpoints load so the app can show names, not just ids. */
     public const DETAIL_RELATIONS = [
         'items.product', 'items.ledger', 'items.unit', 'party.state', 'cashBankLedger', 'mainLedger',
-        'placeOfSupply', 'originalVoucher', 'entries.ledger', 'tallyLink',
+        'placeOfSupply', 'originalVoucher', 'entries.ledger', 'tallyLink', 'salesman', 'billedIn', 'sources',
     ];
 
     public function toArray(Request $request): array
@@ -47,6 +48,11 @@ class VoucherResource extends JsonResource
             'main_ledger' => $this->whenLoaded('mainLedger', fn () => $this->mainLedger === null ? null : ['id' => $this->mainLedger->id, 'name' => $this->mainLedger->name]),
             'place_of_supply' => $this->whenLoaded('placeOfSupply', fn () => $this->placeOfSupply === null ? null : ['id' => $this->placeOfSupply->id, 'name' => $this->placeOfSupply->name, 'code' => $this->placeOfSupply->gst_code]),
             'original_voucher' => $this->whenLoaded('originalVoucher', fn () => $this->originalVoucher === null ? null : ['id' => $this->originalVoucher->id, 'voucher_number' => $this->originalVoucher->voucher_number, 'date' => $this->originalVoucher->date->toDateString()]),
+            'salesman_id' => $this->salesman_id,
+            'salesman' => $this->whenLoaded('salesman', fn () => $this->salesman === null ? null : ['id' => $this->salesman->id, 'name' => $this->salesman->name]),
+            // The bill made from this challan or proforma, and the challans a bill was made from (module 26).
+            'billed_in' => $this->whenLoaded('billedIn', fn () => $this->billedIn === null ? null : self::brief($this->billedIn)),
+            'sources' => $this->whenLoaded('sources', fn () => $this->sources->map(self::brief(...))->all()),
             'billing_name' => $this->billing_name,
             'billing_address' => $this->billing_address,
             'billing_gstin' => $this->billing_gstin,
@@ -58,6 +64,7 @@ class VoucherResource extends JsonResource
             'place_of_supply_state_id' => $this->place_of_supply_state_id,
             'is_interstate' => $this->is_interstate,
             'reverse_charge' => $this->reverse_charge,
+            'itc_eligible' => $this->itc_eligible,
             'payment_terms' => $this->payment_terms,
             'credit_days' => $this->credit_days,
             'due_date' => $this->due_date?->toDateString(),
@@ -105,6 +112,8 @@ class VoucherResource extends JsonResource
                 'is_other_charge' => $i->isOtherCharge($this->resource),
                 'amount' => $i->line_total,
                 'dr_cr' => $i->dr_cr,
+                // Stock voucher lines: in or out of stock.
+                'direction' => $this->voucher_type === VoucherType::StockJournal ? ($i->dr_cr === 'dr' ? 'in' : 'out') : null,
                 'narration' => $i->narration,
                 'allocations' => $this->allocationsWithBillNo($i->allocations ?? []),
             ])->all()),
@@ -116,6 +125,12 @@ class VoucherResource extends JsonResource
                 'credit' => $e->credit,
             ])->all()),
         ];
+    }
+
+    /** @return array{id: int, voucher_type: string, voucher_number: string, date: string} */
+    private static function brief(Voucher $v): array
+    {
+        return ['id' => $v->id, 'voucher_type' => $v->voucher_type->value, 'voucher_number' => $v->voucher_number, 'date' => $v->date->toDateString()];
     }
 
     /**

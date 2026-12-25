@@ -112,7 +112,7 @@ final class TallyOutbox
 
     public static function sends(TallyConnection $connection, VoucherType $type): bool
     {
-        return (bool) $connection->setting('send.'.$type->value, true);
+        return $type->tallyParent() !== null && (bool) $connection->setting('send.'.$type->value, true);
     }
 
     public static function queue(TallyConnection $connection, Voucher $voucher, ?TallyLink $link = null): TallyLink

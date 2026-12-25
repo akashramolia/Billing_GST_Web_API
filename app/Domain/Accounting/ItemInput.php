@@ -44,7 +44,10 @@ final readonly class ItemInput
             discountPct: $s('discount_pct') ?? '0',
             gstRate: $s('gst_rate'),
             amount: $s('amount'),
-            drCr: $s('dr_cr'),
+            // Stock vouchers say in / out; it is kept as Dr / Cr.
+            drCr: match ($a['direction'] ?? null) {
+                'in' => 'dr', 'out' => 'cr', default => $s('dr_cr')
+            },
             narration: $s('narration'),
             hsnSac: $s('hsn_sac'),
             allocations: array_values($a['allocations'] ?? []),

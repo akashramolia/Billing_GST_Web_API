@@ -11,6 +11,7 @@ use App\Domain\Accounting\PostingEngine;
 use App\Domain\Reports\LedgerStatement;
 use App\Enums\BillRefType;
 use App\Enums\PartyType;
+use App\Enums\VoucherType;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ApiResponse;
 use App\Http\Resources\LedgerResource;
@@ -169,8 +170,8 @@ final class LedgerController extends Controller
     public function history(Request $request, Company $company, Ledger $ledger): JsonResponse
     {
         $this->assertParty($request, $ledger);
-        $page = Voucher::query()->with('party')->where('party_ledger_id', $ledger->id)
-            ->orWhereHas('items', fn ($q) => $q->where('ledger_id', $ledger->id))
+        $page = Voucher::query()->with('party')->whereNotIn('voucher_type', VoucherType::memoValues())
+            ->where(fn ($w) => $w->where('party_ledger_id', $ledger->id)->orWhereHas('items', fn ($q) => $q->where('ledger_id', $ledger->id)))
             ->orderByDesc('date')->orderByDesc('id')->paginate(ApiResponse::perPage());
 
         return ApiResponse::paginated($page, VoucherResource::class);

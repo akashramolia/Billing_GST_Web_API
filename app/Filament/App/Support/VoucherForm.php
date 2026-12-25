@@ -11,6 +11,7 @@ use App\Domain\Accounting\VoucherService;
 use App\Domain\Gst\GstCalculator;
 use App\Domain\Gst\LineInput;
 use App\Enums\BillRefType;
+use App\Enums\GroupNature;
 use App\Enums\PartyType;
 use App\Enums\PaymentMode;
 use App\Enums\SystemLedger;
@@ -19,6 +20,7 @@ use App\Models\AccountGroup;
 use App\Models\BillReference;
 use App\Models\Ledger;
 use App\Models\Product;
+use App\Models\Salesman;
 use App\Models\Voucher;
 use App\Pdf\InvoiceDesigns;
 use App\Support\Money;
@@ -35,9 +37,10 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Illuminate\Support\HtmlString;
+use Illuminate\Support\Str;
 use Throwable;
 
-/** Voucher entry forms for the 7 voucher types (modules 11-15). */
+/** Voucher entry forms of every voucher type (modules 11-15, 26). */
 final class VoucherForm
 {
     /** @return array<int, mixed> */
@@ -45,6 +48,8 @@ final class VoucherForm
     {
         return match (true) {
             $withoutStock => self::ledgerNote($type),
+            $type->hasLedgerLines() => self::expense($type),
+            $type === VoucherType::StockJournal => self::stock(),
             $type->hasItems() => self::itemVoucher($type),
             $type === VoucherType::Journal => self::journal(),
             default => self::cashVoucher($type),
@@ -54,7 +59,14 @@ final class VoucherForm
     /** The bill number can be typed or changed (T-226); left empty on a new voucher it is given automatically. */
     private static function number(VoucherType $type): TextInput
     {
-        return TextInput::make('voucher_number')->label($type === VoucherType::Sales ? 'Bill no.' : 'Voucher no.')
+        $label = match ($type) {
+            VoucherType::Sales => 'Bill no.',
+            VoucherType::DeliveryChallan, VoucherType::PurchaseChallan => 'Challan no.',
+            VoucherType::Proforma => 'Proforma no.',
+            default => 'Voucher no.',
+        };
+
+        return TextInput::make('voucher_number')->label($label)
             ->placeholder('Automatic')->maxLength($type->isSalesSide() && $type->hasItems() ? 16 : 40)
             ->required(fn (string $operation): bool => $operation === 'edit')
             ->helperText(fn (string $operation): ?string => $operation === 'create' ? 'Leave empty for the next number.' : null);
@@ -135,15 +147,21 @@ final class VoucherForm
                 DateInput::make('date')->required()->default(now()->toDateString())->live(onBlur: true),
                 self::partyField($type, $partyType),
                 Select::make('place_of_supply_state_id')->label('Place of supply')->options(fn () => CompanyFields::states())->searchable()->live(),
-                TextInput::make('reference_no')->label($type === VoucherType::Purchase ? 'Supplier bill no.' : 'Reference no.')
+                TextInput::make('reference_no')->label(match ($type) {
+                    VoucherType::Purchase => 'Supplier bill no.', VoucherType::PurchaseChallan => 'Supplier challan no.', default => 'Reference no.'
+                })
                     ->required($type === VoucherType::Purchase)->maxLength(50),
-                DateInput::make('reference_date')->label($type === VoucherType::Purchase ? 'Bill date' : 'Reference date'),
-                TextInput::make('credit_days')->numeric()->minValue(0)->visible(! $isNote),
+                DateInput::make('reference_date')->label(match ($type) {
+                    VoucherType::Purchase => 'Bill date', VoucherType::PurchaseChallan => 'Challan date', default => 'Reference date'
+                }),
+                TextInput::make('credit_days')->numeric()->minValue(0)->visible(in_array($type, [VoucherType::Sales, VoucherType::Purchase], true)),
+                ...($type->isSalesSide() ? [self::salesman()] : []),
                 Select::make('template')->label('Invoice design')->visible($type === VoucherType::Sales)
                     ->options(InvoiceDesigns::options())
                     ->placeholder(fn () => 'Company default ('.(InvoiceDesigns::options()[app(CurrentCompany::class)->get()?->setting('invoice_template') ?? 'classic'] ?? 'Classic').')')
                     ->helperText('Leave on company default to follow Settings → Default invoice design.')->columnSpan(2),
                 Toggle::make('reverse_charge')->inline(false)->visible($type === VoucherType::Purchase),
+                ...($type->sources() !== [] ? [self::sources($type)] : []),
                 ...($isNote ? [...self::noteHeader($type), Hidden::make('note_type')->default('item')] : []),
             ]),
             Repeater::make('items')->columnSpanFull()->label('Items')->required()->minItems(1)->defaultItems(1)->reorderable(false)
@@ -184,6 +202,7 @@ final class VoucherForm
                             }
                             $set('line_amount', self::lineAmount($get, $type));
                         }),
+                    Hidden::make('source_id')->dehydrated(false),
                     TextInput::make('description')->label('Description')->placeholder('Shown under the item name on the invoice')->maxLength(255)->columnSpanFull(),
                 ]),
             Grid::make(3)->columnSpanFull()->schema([
@@ -192,6 +211,103 @@ final class VoucherForm
             ]),
         ];
     }
+
+    private static function salesman(): Select
+    {
+        return QuickCreate::salesman(Select::make('salesman_id')->label('Salesman'))->searchable()->placeholder('None')
+            ->options(fn ($state) => Salesman::query()->where(fn ($q) => $q->where('is_active', true)->when($state, fn ($w, $id) => $w->orWhere('id', $id)))->orderBy('name')->pluck('name', 'id'));
+    }
+
+    /** Open challans and proformas of the party. Choosing one brings its items into the bill (module 26). */
+    private static function sources(VoucherType $type): Select
+    {
+        return Select::make('source_voucher_ids')->multiple()->live()->columnSpan(2)
+            ->label($type === VoucherType::Sales ? 'Delivery challan / proforma' : 'Purchase challan')
+            ->placeholder(fn (Get $get, string $operation) => $operation === 'edit' ? 'None' : (filled($get('party_ledger_id')) ? 'Bill open ones' : 'Choose the party first'))
+            // Which challans a saved bill carries is changed by cancelling it and billing again.
+            ->disabled(fn (Get $get, string $operation): bool => $operation === 'edit' || blank($get('party_ledger_id')))
+            ->options(fn (Get $get, string $operation) => Voucher::query()->posted()
+                ->whereIn('voucher_type', array_map(fn (VoucherType $t) => $t->value, $type->sources()))
+                ->where('party_ledger_id', $get('party_ledger_id'))
+                ->when($operation === 'edit', fn ($q) => $q->whereIn('id', (array) $get('source_voucher_ids')), fn ($q) => $q->whereNull('billed_in_id'))
+                ->orderBy('date')->get()->mapWithKeys(fn (Voucher $v) => [$v->id => $v->voucher_number.' · '.$v->date->format('d-m-Y').' · ₹ '.Money::format($v->grand_total)]))
+            ->afterStateUpdated(function (Get $get, Set $set, ?array $state): void {
+                // Rows typed by hand stay; rows of challans no longer chosen go.
+                $rows = array_filter($get('items') ?? [], fn ($r) => ! empty($r['product_id']) && empty($r['source_id']));
+                foreach (Voucher::query()->with('items')->whereIn('id', $state ?? [])->orderBy('date')->get() as $v) {
+                    foreach (self::fill($v)['items'] as $row) {
+                        $rows[(string) Str::uuid()] = $row + ['source_id' => $v->id];
+                    }
+                }
+                $set('items', $rows);
+            });
+    }
+
+    // ---------------------------------------------------------------- GST expense / fixed asset
+
+    /** Ledgers with an amount before GST, bought from a supplier or paid on the spot. @return array<int, mixed> */
+    private static function expense(VoucherType $type): array
+    {
+        $asset = $type === VoucherType::AssetPurchase;
+
+        return [
+            Section::make()->columnSpanFull()->columns(4)->schema([
+                self::number($type),
+                DateInput::make('date')->required()->default(now()->toDateString())->live(onBlur: true),
+                self::partyField($type, PartyType::Supplier)->required(fn (Get $get): bool => blank($get('cash_bank_ledger_id'))),
+                Select::make('cash_bank_ledger_id')->label('Paid from (cash / bank)')->options(fn () => self::cashBankLedgers())->searchable()->live()
+                    ->placeholder('Not paid yet')->helperText('Leave empty to pay the supplier later.')->columnSpan(2),
+                TextInput::make('reference_no')->label('Supplier bill no.')->maxLength(50),
+                DateInput::make('reference_date')->label('Bill date'),
+                Select::make('place_of_supply_state_id')->label('Supplier state')->options(fn () => CompanyFields::states())->searchable()->live()
+                    ->helperText('Another state means IGST.'),
+                Toggle::make('itc_eligible')->label('Claim input tax credit')->default(true)->inline(false)->live()
+                    ->helperText('Off: the GST is added to the cost.'),
+            ]),
+            Repeater::make('items')->columnSpanFull()->label($asset ? 'Assets' : 'Expenses')->required()->minItems(1)->defaultItems(1)->reorderable(false)
+                ->addActionLabel($asset ? 'Add asset' : 'Add expense')->columns(14)->live(debounce: 500)
+                ->schema([
+                    QuickCreate::ledger(Select::make('ledger_id')->label($asset ? 'Fixed asset ledger' : 'Expense ledger'))->options(fn () => self::costLedgers($type))->searchable()->required()->live()->columnSpan(4),
+                    TextInput::make('hsn_sac')->label('HSN / SAC')->regex('/^\d{4}(\d{2}(\d{2})?)?$/')->maxLength(8)->columnSpan(2),
+                    TextInput::make('amount')->label('Amount before GST')->numeric()->minValue(0.01)->required()->prefix('₹')->columnSpan(3),
+                    Select::make('gst_rate')->label('GST %')->options(self::gstRates())->default('18')->required()->columnSpan(2),
+                    TextInput::make('description')->label('Description')->maxLength(255)->columnSpan(3),
+                ]),
+            Grid::make(3)->columnSpanFull()->schema([
+                Textarea::make('narration')->rows(3)->columnSpan(2),
+                Placeholder::make('totals')->label('Totals')->content(fn (Get $get) => self::totalsHtml($type, $get)),
+            ]),
+        ];
+    }
+
+    // ---------------------------------------------------------------- stock voucher
+
+    /** @return array<int, mixed> */
+    private static function stock(): array
+    {
+        return [
+            Section::make()->columnSpanFull()->columns(4)->schema([
+                self::number(VoucherType::StockJournal),
+                DateInput::make('date')->required()->default(now()->toDateString()),
+                TextInput::make('reason')->required()->maxLength(255)->datalist(self::STOCK_REASONS)->columnSpan(2),
+            ]),
+            Repeater::make('items')->columnSpanFull()->label('Items')->required()->minItems(1)->defaultItems(1)->reorderable(false)
+                ->addActionLabel('Add item')->columns(14)->live(debounce: 500)
+                ->schema([
+                    Select::make('dr_cr')->label('In / out')->options(['cr' => 'Stock out', 'dr' => 'Stock in'])->default('cr')->required()->selectablePlaceholder(false)->live()->columnSpan(3),
+                    QuickCreate::product(Select::make('product_id')->label('Product'))->options(fn () => Product::query()->where('is_active', true)->where('type', 'goods')->orderBy('name')->pluck('name', 'id'))
+                        ->searchable()->required()->live()->columnSpan(5)
+                        ->afterStateUpdated(fn (Set $set, $state) => $set('rate', $state ? (string) Product::query()->whereKey($state)->value('purchase_rate') : null)),
+                    TextInput::make('qty')->numeric()->minValue(0.001)->required()->columnSpan(2),
+                    TextInput::make('rate')->label('Cost rate')->numeric()->minValue(0)->prefix('₹')->columnSpan(4)
+                        ->visible(fn (Get $get): bool => $get('dr_cr') === 'dr')->helperText('Empty: the last cost of the product.'),
+                    TextInput::make('narration')->label('Note')->maxLength(255)->columnSpanFull(),
+                ]),
+            Textarea::make('narration')->rows(3)->columnSpanFull(),
+        ];
+    }
+
+    private const STOCK_REASONS = ['Damaged', 'Expired', 'Free sample', 'Own use', 'Stock count difference', 'Production', 'Moved to another branch'];
 
     // ---------------------------------------------------------------- receipt / payment
 
@@ -295,8 +411,9 @@ final class VoucherForm
     /** Form state from a saved voucher (edit / duplicate). @return array<string, mixed> */
     public static function fill(Voucher $voucher): array
     {
-        $voucher->loadMissing('items');
+        $voucher->loadMissing(['items', 'sources']);
         $data = $voucher->only([
+            'salesman_id', 'itc_eligible',
             'party_ledger_id', 'cash_bank_ledger_id', 'reference_no', 'place_of_supply_state_id', 'reverse_charge', 'payment_terms',
             'credit_days', 'original_voucher_id', 'note_type', 'reason', 'cheque_no', 'narration', 'billing_name', 'billing_mobile', 'template',
         ]);
@@ -306,12 +423,14 @@ final class VoucherForm
         $data['cheque_date'] = $voucher->cheque_date?->toDateString();
         $data['payment_mode'] = $voucher->payment_mode?->value;
         $data['items'] = $voucher->items->reject(fn ($i) => $i->isOtherCharge($voucher))->values()->map(fn ($i) => [
-            'product_id' => $i->product_id, 'ledger_id' => $i->ledger_id, 'description' => $i->description,
+            'product_id' => $i->product_id, 'ledger_id' => $i->ledger_id, 'hsn_sac' => $i->hsn_sac, 'description' => $i->description,
             'qty' => (string) $i->qty, 'rate' => (string) $i->rate, 'discount_pct' => (string) $i->discount_pct, 'gst_rate' => $i->gst_rate !== null ? self::rateKey((string) $i->gst_rate) : null,
             // A line without a product (note without stock) is typed before GST.
-            'amount' => (string) ($voucher->note_type === 'financial' ? $i->taxable_amount : $i->line_total), 'dr_cr' => $i->dr_cr, 'narration' => $i->narration,
+            'amount' => (string) ($voucher->hasLedgerLines() ? $i->taxable_amount : $i->line_total), 'dr_cr' => $i->dr_cr, 'narration' => $i->narration,
             'allocations' => $i->allocations ?? [],
         ])->all();
+
+        $data['source_voucher_ids'] = $voucher->sources->pluck('id')->all();
 
         return $data;
     }
@@ -371,7 +490,7 @@ final class VoucherForm
         try {
             $state = self::payload(['date' => $get('date') ?: now()->toDateString(), 'items' => $items,
                 'party_ledger_id' => $get('party_ledger_id'), 'place_of_supply_state_id' => $get('place_of_supply_state_id'),
-                'note_type' => $get('note_type'), 'reverse_charge' => (bool) $get('reverse_charge')]);
+                'note_type' => $get('note_type'), 'cash_bank_ledger_id' => $get('cash_bank_ledger_id'), 'reverse_charge' => (bool) $get('reverse_charge')]);
             $calc = app(VoucherService::class)->calculate($company, VoucherInput::fromArray($type, $state));
         } catch (Throwable $e) {
             return new HtmlString('<span style="color:#dc2626">'.e($e->getMessage()).'</span>');
@@ -462,6 +581,22 @@ final class VoucherForm
     {
         return Ledger::query()->where('is_active', true)->whereNull('party_type')->whereNotIn('id', array_keys(self::cashBankLedgers()))
             ->orderBy('name')->pluck('name', 'id')->all();
+    }
+
+    /** Ledgers an expense or fixed asset voucher can post to. @return array<int, string> */
+    private static function costLedgers(VoucherType $type): array
+    {
+        $groups = $type === VoucherType::AssetPurchase
+            ? AccountGroup::query()->where('system_key', 'fixed_assets')->first()?->descendantIds() ?? []
+            : AccountGroup::query()->where('nature', GroupNature::Expense->value)->pluck('id')->all();
+
+        return Ledger::query()->where('is_active', true)->whereIn('group_id', $groups)->orderBy('name')->pluck('name', 'id')->all();
+    }
+
+    /** @return array<string, string> */
+    private static function gstRates(): array
+    {
+        return collect(config('billing.gst_rates'))->mapWithKeys(fn ($r) => [$r => (string) $r])->all();
     }
 
     /** @return array<int, string> */

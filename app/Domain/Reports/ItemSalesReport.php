@@ -10,7 +10,7 @@ use App\Support\Tenancy\CurrentCompany;
 use Carbon\CarbonImmutable;
 
 /**
- * Item-level sales analysis. mode: product | customer | category | month | hsn | total.
+ * Item-level sales analysis. mode: product | customer | salesman | category | month | hsn | total.
  * With $purchase the same analysis runs on purchases less debit notes.
  * Quantity is net of credit-note returns (returned shown separately).
  */
@@ -26,6 +26,7 @@ class ItemSalesReport extends Report
 
         return match ($this->mode) {
             'customer' => 'sales-register-customer',
+            'salesman' => 'sales-register-salesman',
             'category' => 'quantity-category',
             'month' => 'quantity-monthly',
             'hsn' => 'hsn-summary',
@@ -43,6 +44,7 @@ class ItemSalesReport extends Report
 
         return match ($this->mode) {
             'customer' => 'Customer-wise Sales Register',
+            'salesman' => 'Salesman-wise Sales Report',
             'category' => 'Category-wise Quantity Sold',
             'month' => 'Monthly Quantity Sold',
             'hsn' => 'HSN Summary',
@@ -55,7 +57,7 @@ class ItemSalesReport extends Report
     public function columns(array $filters): array
     {
         $label = match ($this->mode) {
-            'customer' => $this->purchase ? 'Supplier' : 'Customer', 'category' => 'Category', 'month' => 'Month', 'hsn' => 'HSN/SAC', 'total' => 'Unit', default => 'Product',
+            'customer' => $this->purchase ? 'Supplier' : 'Customer', 'salesman' => 'Salesman', 'category' => 'Category', 'month' => 'Month', 'hsn' => 'HSN/SAC', 'total' => 'Unit', default => 'Product',
         };
         $cols = [['key' => 'name', 'label' => $label, 'type' => 'text']];
         if ($this->mode === 'product' || $this->mode === 'product_qty') {
@@ -82,6 +84,7 @@ class ItemSalesReport extends Report
     {
         $group = match ($this->mode) {
             'customer' => ["COALESCE(ledgers.name, 'Cash')"],
+            'salesman' => ["COALESCE(salesmen.name, 'No salesman')"],
             'category' => ["COALESCE(product_categories.name, 'Uncategorised')"],
             'month' => ["DATE_FORMAT(vouchers.date, '%Y-%m')"],
             'hsn' => ["COALESCE(voucher_items.hsn_sac, '')", "COALESCE(units.uqc, 'OTH')"],
@@ -97,6 +100,7 @@ class ItemSalesReport extends Report
             ->leftJoin('product_categories', 'product_categories.id', '=', 'products.category_id')
             ->leftJoin('units', 'units.id', '=', 'voucher_items.unit_id')
             ->leftJoin('ledgers', 'ledgers.id', '=', 'vouchers.party_ledger_id')
+            ->leftJoin('salesmen', 'salesmen.id', '=', 'vouchers.salesman_id')
             ->where('vouchers.company_id', app(CurrentCompany::class)->id())
             ->where('vouchers.status', 'posted')
             ->whereIn('vouchers.voucher_type', [$main, $note])
@@ -104,6 +108,7 @@ class ItemSalesReport extends Report
             ->when(! empty($f['product_id']), fn ($q) => $q->where('voucher_items.product_id', (int) $f['product_id']))
             ->when(! empty($f['category_id']), fn ($q) => $q->where('products.category_id', (int) $f['category_id']))
             ->when(! empty($f['party_id']), fn ($q) => $q->where('vouchers.party_ledger_id', (int) $f['party_id']))
+            ->when(! empty($f['salesman_id']), fn ($q) => $q->where('vouchers.salesman_id', (int) $f['salesman_id']))
             ->groupByRaw(implode(', ', $group))
             ->orderByRaw($group[0])
             ->selectRaw("{$select}, MIN(vouchers.party_ledger_id) as lid,

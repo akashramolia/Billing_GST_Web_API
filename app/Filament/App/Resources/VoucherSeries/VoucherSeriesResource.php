@@ -76,7 +76,7 @@ class VoucherSeriesResource extends Resource
 
     public static function table(Table $table): Table
     {
-        return $table->defaultSort('voucher_type')
+        return $table->defaultSort('voucher_type')->defaultPaginationPageOption(25)
             ->description('Numbers are unique per company, financial year and series, and are given when a voucher is saved. A new financial year starts again from 1.')
             ->columns([
                 TextColumn::make('voucher_type')->label('Voucher type')->formatStateUsing(fn (VoucherType $state) => $state->label())->sortable(),

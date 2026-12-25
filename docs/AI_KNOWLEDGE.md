@@ -39,6 +39,7 @@
 | [`modules/23-future-features.md`](modules/23-future-features.md) | Scope questions | What is deliberately NOT in v1 |
 | [`modules/24-tally-sync.md`](modules/24-tally-sync.md) | Tally sync, connector | Two-way sync rules, connector API, what is still to be checked on a real Tally |
 | [`modules/25-bank-book-statement-import.md`](modules/25-bank-book-statement-import.md) | Bank Book, statement PDFs, password patterns | Who may import, how PDFs are opened and read, rules for saving entries |
+| [`modules/26-challans-stock-expense-vouchers.md`](modules/26-challans-stock-expense-vouchers.md) | Challans, proforma, stock voucher, GST expense, fixed asset, salesmen | How a challan becomes a bill, who moves the stock, what posts to the accounts |
 
 ## 2. Product facts
 

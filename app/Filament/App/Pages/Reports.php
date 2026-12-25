@@ -141,7 +141,7 @@ class Reports extends Page implements HasForms
             'Quantity sold' => ['quantity-product', 'quantity-monthly', 'quantity-category', 'quantity-total'],
         ]],
         'admin' => ['menu' => 'Admin report', 'label' => 'Admin report', 'groups' => [
-            'Sales' => ['sales-register-customer', 'sales-register-product', 'sales-summary-monthly'],
+            'Sales' => ['sales-register-customer', 'sales-register-product', 'sales-summary-monthly', 'sales-register-salesman'],
             'Purchase' => ['purchase-register-supplier', 'purchase-register-product', 'purchase-summary-monthly'],
             'Outstanding' => ['outstanding-customer', 'outstanding-supplier', 'bill-wise'],
         ]],

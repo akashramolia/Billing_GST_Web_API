@@ -23,8 +23,7 @@ use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * All 7 voucher types. The type comes from the route default `type`
- * (/sales-invoices, /purchases, /receipts, /payments, /journals, /credit-notes, /debit-notes).
+ * Every voucher type. The type comes from the route default `type` (/sales-invoices, /delivery-challans, …).
  */
 final class VoucherController extends Controller
 {
@@ -52,7 +51,7 @@ final class VoucherController extends Controller
 
         if ($type->hasItems()) {
             $rules += [
-                'party_ledger_id' => [$type === VoucherType::Sales || $type === VoucherType::Purchase ? 'nullable' : 'required', 'integer'],
+                'party_ledger_id' => [$type === VoucherType::Sales || $type === VoucherType::Purchase || $type->hasLedgerLines() ? 'nullable' : 'required', 'integer'],
                 'main_ledger_id' => ['nullable', 'integer'],
                 'sales_ledger_id' => ['nullable', 'integer'],
                 'purchase_ledger_id' => ['nullable', 'integer'],
@@ -74,7 +73,17 @@ final class VoucherController extends Controller
                 'items.*.amount' => ['nullable', 'numeric', 'min:0'],
                 'items.*.discount_pct' => ['nullable', 'numeric', 'min:0', 'max:100'],
                 'items.*.gst_rate' => ['nullable', 'numeric'],
+                'items.*.hsn_sac' => ['nullable', 'regex:/^\d{4}(\d{2}(\d{2})?)?$/'],
             ];
+            if ($type->isSalesSide()) {
+                $rules += ['salesman_id' => ['nullable', 'integer']];
+            }
+            if ($type->sources() !== []) {
+                $rules += ['source_voucher_ids' => ['sometimes', 'array', 'max:100'], 'source_voucher_ids.*' => ['integer']];
+            }
+            if ($type->hasLedgerLines()) {
+                $rules += ['cash_bank_ledger_id' => ['nullable', 'integer'], 'itc_eligible' => ['nullable', 'boolean']];
+            }
             if ($type === VoucherType::CreditNote || $type === VoucherType::DebitNote) {
                 $rules += [
                     'original_voucher_id' => ['nullable', 'integer'],
@@ -82,6 +91,14 @@ final class VoucherController extends Controller
                     'reason' => ['required', 'string', 'max:255'],
                 ];
             }
+        } elseif ($type === VoucherType::StockJournal) {
+            $rules += [
+                'reason' => ['required', 'string', 'max:255'],
+                'items.*.product_id' => ['required', 'integer'],
+                'items.*.direction' => ['required', 'in:in,out'],
+                'items.*.qty' => ['required', 'numeric', 'gt:0', 'max:999999999'],
+                'items.*.rate' => ['nullable', 'numeric', 'min:0', 'max:99999999999'],
+            ];
         } elseif ($type === VoucherType::Journal) {
             $rules += [
                 'items' => ['required', 'array', 'min:2', 'max:500'],
@@ -141,7 +158,7 @@ final class VoucherController extends Controller
     public function index(Request $request, Company $company): JsonResponse
     {
         $type = $this->type($request);
-        $q = Voucher::query()->with('party')
+        $q = Voucher::query()->with(['party', 'billedIn'])
             ->when($type, fn ($q) => $q->where('voucher_type', $type->value))
             ->when($request->filled('from'), fn ($q) => $q->where('date', '>=', $request->string('from')->toString()))
             ->when($request->filled('to'), fn ($q) => $q->where('date', '<=', $request->string('to')->toString()))
@@ -149,6 +166,8 @@ final class VoucherController extends Controller
             ->when($request->filled('financial_year_id'), fn ($q) => $q->where('financial_year_id', $request->integer('financial_year_id')))
             ->when($request->filled('party_id'), fn ($q) => $q->where('party_ledger_id', $request->integer('party_id')))
             ->when($request->filled('note_type'), fn ($q) => $q->where('note_type', $request->string('note_type')->toString()))
+            // Challans and proformas still to be billed.
+            ->when($request->boolean('open'), fn ($q) => $q->posted()->whereNull('billed_in_id'))
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')->toString()))
             ->when($request->filled('search'), function ($q) use ($request) {
                 $s = '%'.$request->string('search')->toString().'%';
@@ -227,6 +246,16 @@ final class VoucherController extends Controller
         $this->assertType($request, $voucher);
 
         return ApiResponse::data($this->service->duplicatePayload($voucher));
+    }
+
+    /** An unsaved sales or purchase bill made from the chosen challans / proformas of one party (module 26). */
+    public function billPayload(Request $request, Company $company): JsonResponse
+    {
+        $ids = $request->validate(['voucher_ids' => ['required', 'array', 'min:1', 'max:100'], 'voucher_ids.*' => ['integer']])['voucher_ids'];
+        $vouchers = Voucher::query()->whereIn('id', $ids)->orderBy('date')->orderBy('id')->get()->all();
+        abort_if($vouchers === [] || count($vouchers) !== count(array_unique($ids)), 404);
+
+        return ApiResponse::data($this->service->billPayload($vouchers));
     }
 
     /** Who created, edited, cancelled or deleted it, with each changed field (T-140). */

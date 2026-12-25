@@ -37,7 +37,7 @@ it('provisions a company with groups, system ledgers, FY and series', function (
     expect(AccountGroup::count())->toBe(21)
         ->and(Ledger::query()->whereNotNull('system_key')->count())->toBe(count(SystemLedger::cases()))
         ->and(FinancialYear::first()->label)->toBe('2026-27')
-        ->and(VoucherSeries::count())->toBe(7)
+        ->and(VoucherSeries::count())->toBe(13)
         ->and(VoucherSeries::query()->where('voucher_type', 'sales')->first()->preview())->toBe('INV/26-27/0001');
 });
 

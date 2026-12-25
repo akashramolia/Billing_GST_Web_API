@@ -139,6 +139,11 @@ Per-type endpoints (preferred by the app):
 | Journal | `/journals` | cancel, pdf |
 | Credit note | `/credit-notes` | calculate, cancel, pdf, share-link |
 | Debit note | `/debit-notes` | calculate, cancel, pdf |
+| Delivery challan, proforma, purchase challan | `/delivery-challans`, `/proforma-invoices`, `/purchase-challans` | calculate, cancel, pdf, share-link; list filter `open=1` (not billed yet); `billed_in` in the answer |
+| Stock voucher | `/stock-vouchers` | cancel, pdf; `reason` and items `{product_id, direction: in\|out, qty, rate?}` |
+| GST expense, fixed asset | `/gst-expenses`, `/fixed-assets` | calculate, cancel, pdf; items `{ledger_id, amount (before GST), gst_rate, hsn_sac?, description?}`, `party_ledger_id` or `cash_bank_ledger_id`, `itc_eligible` |
+| Bill from challans | `POST /vouchers/bill-payload` `{voucher_ids: []}` | unsaved sales or purchase bill with `source_voucher_ids`; send it to `/sales-invoices` or `/purchases` |
+| Salesmen | `/salesmen` GET (`active=1`, `search`), POST, PUT, DELETE | `{name, mobile, is_active}`; `salesman_id` on sales bills, challans, proformas |
 
 Each base path: `GET` (list; filters `from`, `to`, `fy`, `party_id`, `status`, `search`), `POST` (create), `GET /{id}`, `PUT /{id}` (edit). **No DELETE.**
 Generic: `GET /vouchers?type=&from=&to=` (Day-Book style list), `GET /vouchers/{id}/history` (audit).

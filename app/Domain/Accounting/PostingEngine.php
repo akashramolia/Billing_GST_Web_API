@@ -36,6 +36,12 @@ final class PostingEngine
     public function post(Voucher $voucher): void
     {
         $voucher->loadMissing('items', 'party');
+        // Challans, proformas and stock vouchers never touch the accounts (module 26).
+        if ($voucher->voucher_type->isMemo()) {
+            $this->postStock($voucher);
+
+            return;
+        }
         $lines = $this->buildEntries($voucher);
 
         $dr = Money::sum(array_map(fn ($l) => $l[1], array_filter($lines, fn ($l) => $l[2] === DrCr::Dr)));
@@ -74,11 +80,7 @@ final class PostingEngine
     {
         LedgerEntry::query()->where('voucher_id', $voucher->id)->delete();
 
-        $productIds = StockMovement::query()->where('voucher_id', $voucher->id)->pluck('product_id')->unique()->all();
-        StockMovement::query()->where('voucher_id', $voucher->id)->delete();
-        foreach (Product::withTrashed()->whereIn('id', $productIds)->get() as $product) {
-            $this->fifo->rebuild($product, true);
-        }
+        $this->unpostStock($voucher);
 
         $own = BillReference::query()->where('voucher_id', $voucher->id);
         if ($keepBills) {
@@ -93,6 +95,16 @@ final class PostingEngine
         }
         (clone $own)->whereNotNull('against_id')->delete();
         (clone $own)->delete();
+    }
+
+    /** Takes back only the stock movements of a voucher: a challan whose goods are now moved by its invoice. */
+    public function unpostStock(Voucher $voucher): void
+    {
+        $productIds = StockMovement::query()->where('voucher_id', $voucher->id)->pluck('product_id')->unique()->all();
+        StockMovement::query()->where('voucher_id', $voucher->id)->delete();
+        foreach (Product::withTrashed()->whereIn('id', $productIds)->get() as $product) {
+            $this->fifo->rebuild($product, true);
+        }
     }
 
     /** @return list<array{0: int, 1: BigDecimal, 2: DrCr}> */
@@ -143,6 +155,21 @@ final class PostingEngine
                 $add($party, $grand, DrCr::Cr);
                 break;
 
+            case VoucherType::GstExpense:
+            case VoucherType::AssetPurchase:
+                // GST that can not be claimed is part of the cost (groupTaxableByLedger adds it to each line).
+                foreach ($this->groupTaxableByLedger($v, SystemLedger::Purchase) as $ledgerId => $amount) {
+                    $add($ledgerId, $amount, DrCr::Dr);
+                }
+                if ($v->itc_eligible) {
+                    $add($this->sys(SystemLedger::InputCgst), $cgst, DrCr::Dr);
+                    $add($this->sys(SystemLedger::InputSgst), $sgst, DrCr::Dr);
+                    $add($this->sys(SystemLedger::InputIgst), $igst, DrCr::Dr);
+                }
+                $add($this->sys(SystemLedger::RoundOff), $roundOff, DrCr::Dr);
+                $add($v->cash_bank_ledger_id ?? $party, $grand, DrCr::Cr);
+                break;
+
             case VoucherType::Receipt:
             case VoucherType::Payment:
                 $total = BigDecimal::zero();
@@ -159,6 +186,10 @@ final class PostingEngine
                     $add((int) $item->ledger_id, Money::of($item->line_total), DrCr::from((string) $item->dr_cr));
                 }
                 break;
+
+            default:
+                // Memo documents have no ledger entries.
+                break;
         }
 
         return $lines;
@@ -172,23 +203,27 @@ final class PostingEngine
         foreach ($v->items as $item) {
             // A line has its own ledger on notes without items and on bills brought from Tally.
             $ledgerId = $item->ledger_id ? (int) $item->ledger_id : $defaultId;
-            $amount = $item->isOtherCharge($v) ? $item->line_total : $item->taxable_amount;
+            $whole = $item->isOtherCharge($v) || ($v->voucher_type->hasLedgerLines() && ! $v->itc_eligible);
+            $amount = $whole ? $item->line_total : $item->taxable_amount;
             $out[$ledgerId] = ($out[$ledgerId] ?? BigDecimal::zero())->plus(Money::of($amount));
         }
 
         return $out;
     }
 
-    private function postStock(Voucher $v): void
+    /** Stock movements of a voucher. A challan already billed moves nothing: its invoice does. */
+    public function postStock(Voucher $v): void
     {
         $type = $v->voucher_type;
-        if (! $type->hasItems() || $v->note_type === 'financial') {
+        $moves = in_array($type, [
+            VoucherType::Sales, VoucherType::Purchase, VoucherType::CreditNote, VoucherType::DebitNote,
+            VoucherType::DeliveryChallan, VoucherType::PurchaseChallan, VoucherType::StockJournal,
+        ], true);
+        if (! $moves || $v->note_type === 'financial' || $v->billed_in_id !== null) {
             return;
         }
-        $direction = match ($type) {
-            VoucherType::Purchase, VoucherType::CreditNote => 'in',
-            default => 'out',
-        };
+        $bought = $type === VoucherType::Purchase || $type === VoucherType::PurchaseChallan;
+        $challans = $this->challanQty($v);
 
         $products = Product::withTrashed()->whereIn('id', $v->items->pluck('product_id')->filter())->get()->keyBy('id');
         $touched = [];
@@ -201,21 +236,31 @@ final class PostingEngine
             if (! $qty->isPositive()) {
                 continue;
             }
-            $rate = '0';
-            if ($type === VoucherType::Purchase) {
-                $rate = (string) Money::of($item->taxable_amount)->dividedBy($qty, 4, RoundingMode::HalfUp);
+            $in = $type === VoucherType::StockJournal ? $item->dr_cr === DrCr::Dr->value : $bought || $type === VoucherType::CreditNote;
+            $rate = match (true) {
+                $bought => Money::of($item->taxable_amount)->dividedBy($qty, 4, RoundingMode::HalfUp),
+                $type === VoucherType::StockJournal && $in => Money::of($item->rate),
+                default => BigDecimal::zero(),
+            };
+            $value = $bought ? Money::of($item->taxable_amount) : $qty->multipliedBy($rate);
+            $challans[$product->id] ??= [];
+            $parts = $this->splitByChallan($challans[$product->id], $qty, $v->date->toDateString());
+            foreach ($parts as $n => [$date, $partQty]) {
+                // The last part takes what is left of the value, so the parts add up to the bill.
+                $partValue = $n === array_key_last($parts) ? $value : Money::round2($partQty->multipliedBy($rate));
+                $value = $value->minus($partValue);
+                StockMovement::query()->create([
+                    'product_id' => $product->id,
+                    'voucher_id' => $v->id,
+                    'voucher_item_id' => $item->id,
+                    'date' => $date,
+                    'direction' => $in ? 'in' : 'out',
+                    'qty' => (string) $partQty,
+                    'rate' => (string) $rate,
+                    'value' => Money::str($partValue),
+                    'source' => $type->value,
+                ]);
             }
-            StockMovement::query()->create([
-                'product_id' => $product->id,
-                'voucher_id' => $v->id,
-                'voucher_item_id' => $item->id,
-                'date' => $v->date->toDateString(),
-                'direction' => $direction,
-                'qty' => (string) $qty,
-                'rate' => $rate,
-                'value' => $type === VoucherType::Purchase ? Money::str($item->taxable_amount) : '0',
-                'source' => $type->value,
-            ]);
             $touched[$product->id] = $product;
         }
 
@@ -225,13 +270,61 @@ final class PostingEngine
         }
     }
 
+    /**
+     * Goods billed from challans left (or came in) on the challan's date, not on the bill's date.
+     *
+     * @return array<int, list<array{0: string, 1: BigDecimal}>> product id => [date, qty] of the challans billed in $v
+     */
+    private function challanQty(Voucher $v): array
+    {
+        if ($v->voucher_type->sources() === []) {
+            return [];
+        }
+        $out = [];
+        foreach ($v->sources()->with('items')->where('voucher_type', '!=', VoucherType::Proforma->value)->get() as $challan) {
+            foreach ($challan->items as $item) {
+                if ($item->product_id !== null) {
+                    $out[$item->product_id][] = [$challan->date->toDateString(), Money::of($item->qty)];
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Takes $qty from the challan quantities (oldest first); anything more moves on the bill's own date.
+     *
+     * @param  list<array{0: string, 1: BigDecimal}>  $challans  what is left of them, updated
+     * @return non-empty-list<array{0: string, 1: BigDecimal}>
+     */
+    private function splitByChallan(array &$challans, BigDecimal $qty, string $billDate): array
+    {
+        $parts = [];
+        foreach ($challans as $n => [$date, $left]) {
+            $take = $left->isLessThan($qty) ? $left : $qty;
+            if (! $take->isPositive()) {
+                continue;
+            }
+            $parts[] = [$date, $take];
+            $challans[$n][1] = $left->minus($take);
+            $qty = $qty->minus($take);
+        }
+        if ($qty->isPositive() || $parts === []) {
+            $parts[] = [$billDate, $qty];
+        }
+
+        return $parts;
+    }
+
     private function postBills(Voucher $v): void
     {
         $type = $v->voucher_type;
         $party = $v->party;
 
-        if (in_array($type, [VoucherType::Sales, VoucherType::Purchase], true)) {
-            if ($party === null || ! $party->maintain_bill_by_bill) {
+        if (in_array($type, [VoucherType::Sales, VoucherType::Purchase, VoucherType::GstExpense, VoucherType::AssetPurchase], true)) {
+            // An expense paid from cash or bank leaves nothing to pay.
+            if ($party === null || ! $party->maintain_bill_by_bill || ($type->hasLedgerLines() && $v->cash_bank_ledger_id !== null)) {
                 return;
             }
             $side = $type === VoucherType::Sales ? DrCr::Dr : DrCr::Cr;

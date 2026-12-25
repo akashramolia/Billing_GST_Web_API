@@ -26,7 +26,7 @@ final class VoucherPdf
     /** @return array<string, mixed> */
     public function viewData(Company $company, Voucher $voucher, string $copy = 'original'): array
     {
-        $voucher->loadMissing(['items.unit', 'items.ledger', 'items.product', 'party.state', 'placeOfSupply', 'originalVoucher', 'cashBankLedger']);
+        $voucher->loadMissing(['items.unit', 'items.ledger', 'items.product', 'party.state', 'placeOfSupply', 'originalVoucher', 'sources', 'cashBankLedger']);
         $company->loadMissing('state');
         // Charges after tax on a bill from Tally are printed under the tax, not as items (module 24).
         [$charges, $items] = $voucher->items->partition(fn (VoucherItem $i) => $i->isOtherCharge($voucher));
@@ -43,6 +43,16 @@ final class VoucherPdf
             }
         }
 
+        // Expense and asset lines are named by their ledger.
+        if ($voucher->hasLedgerLines()) {
+            $voucher = (clone $voucher)->setRelation('items', $voucher->items->map(function (VoucherItem $i): VoucherItem {
+                $line = clone $i;
+                $line->description ??= $i->ledger?->name;
+
+                return $line;
+            }));
+        }
+
         $title = match ($voucher->voucher_type->value) {
             'sales' => $company->isGstRegistered() ? 'TAX INVOICE' : 'BILL OF SUPPLY',
             'purchase' => 'PURCHASE VOUCHER',
@@ -50,6 +60,12 @@ final class VoucherPdf
             'debit_note' => 'DEBIT NOTE',
             'receipt' => 'RECEIPT',
             'payment' => 'PAYMENT VOUCHER',
+            'delivery_challan' => 'DELIVERY CHALLAN',
+            'proforma' => 'PROFORMA INVOICE',
+            'purchase_challan' => 'PURCHASE CHALLAN',
+            'stock_journal' => 'STOCK VOUCHER',
+            'gst_expense' => 'GST EXPENSE VOUCHER',
+            'asset_purchase' => 'FIXED ASSET VOUCHER',
             default => 'JOURNAL VOUCHER',
         };
 
@@ -58,7 +74,13 @@ final class VoucherPdf
             'v' => $voucher,
             'charges' => $charges,
             'title' => $title,
-            'copy' => ['original' => 'Original for Recipient', 'duplicate' => 'Duplicate for Transporter', 'triplicate' => 'Triplicate for Supplier'][$copy] ?? '',
+            'copy' => match (true) {
+                $voucher->voucher_type === VoucherType::Proforma => 'This is not a tax invoice',
+                // CGST Rule 55: copies of a delivery challan.
+                $voucher->voucher_type === VoucherType::DeliveryChallan => ['original' => 'Original for Consignee', 'duplicate' => 'Duplicate for Transporter', 'triplicate' => 'Triplicate for Consigner'][$copy] ?? '',
+                $voucher->voucher_type->hasLedgerLines() || $voucher->voucher_type === VoucherType::PurchaseChallan => '',
+                default => ['original' => 'Original for Recipient', 'duplicate' => 'Duplicate for Transporter', 'triplicate' => 'Triplicate for Supplier'][$copy] ?? '',
+            },
             'logo' => $this->dataUri($company->logo_path),
             'signature' => $this->dataUri($company->signature_path),
             'qr' => $this->qr($company, $voucher),

@@ -40,6 +40,7 @@ class Voucher extends Model
             'cancelled_at' => 'datetime',
             'is_interstate' => 'boolean',
             'reverse_charge' => 'boolean',
+            'itc_eligible' => 'boolean',
             'taxable_total' => 'decimal:2',
             'cgst_total' => 'decimal:2',
             'sgst_total' => 'decimal:2',
@@ -109,6 +110,38 @@ class Voucher extends Model
         return $this->belongsTo(Voucher::class, 'original_voucher_id');
     }
 
+    /** @return BelongsTo<Salesman, $this> */
+    public function salesman(): BelongsTo
+    {
+        return $this->belongsTo(Salesman::class);
+    }
+
+    /**
+     * The invoice that billed this challan or proforma.
+     *
+     * @return BelongsTo<Voucher, $this>
+     */
+    public function billedIn(): BelongsTo
+    {
+        return $this->belongsTo(Voucher::class, 'billed_in_id');
+    }
+
+    /**
+     * Challans and proformas billed in this invoice.
+     *
+     * @return HasMany<Voucher, $this>
+     */
+    public function sources(): HasMany
+    {
+        return $this->hasMany(Voucher::class, 'billed_in_id')->orderBy('date')->orderBy('id');
+    }
+
+    /** Lines are ledgers with an amount before GST: notes without stock, GST expenses and fixed assets. */
+    public function hasLedgerLines(): bool
+    {
+        return $this->note_type === 'financial' || $this->voucher_type->hasLedgerLines();
+    }
+
     /** @return BelongsTo<User, $this> */
     public function creator(): BelongsTo
     {
@@ -156,7 +189,7 @@ class Voucher extends Model
 
     public function isReadOnly(): bool
     {
-        return $this->isCancelled() || $this->isMonthLocked() || $this->isManagedInTally();
+        return $this->isCancelled() || $this->billed_in_id !== null || $this->isMonthLocked() || $this->isManagedInTally();
     }
 
     /** @return Collection<int, Activity> */

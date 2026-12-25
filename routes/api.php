@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\V1\LookupController;
 use App\Http\Controllers\Api\V1\MonthLockController;
 use App\Http\Controllers\Api\V1\ProductController;
 use App\Http\Controllers\Api\V1\ReportController;
+use App\Http\Controllers\Api\V1\SalesmanController;
 use App\Http\Controllers\Api\V1\TallyConnectorController;
 use App\Http\Controllers\Api\V1\TallyExportController;
 use App\Http\Controllers\Api\V1\VoucherController;
@@ -169,9 +170,16 @@ Route::name('api.')->group(function () {
             Route::get('products/{product}/audit', fn (Company $company, Product $product) => ApiResponse::data(AuditTrail::present($product)));
             Route::get('stock', [ProductController::class, 'stock']);
 
+            Route::get('salesmen', [SalesmanController::class, 'index']);
+            Route::post('salesmen', [SalesmanController::class, 'store']);
+            Route::put('salesmen/{salesman}', [SalesmanController::class, 'update']);
+            Route::delete('salesmen/{salesman}', [SalesmanController::class, 'destroy']);
+
             $types = [
                 'sales-invoices' => 'sales', 'purchases' => 'purchase', 'receipts' => 'receipt', 'payments' => 'payment',
                 'journals' => 'journal', 'credit-notes' => 'credit_note', 'debit-notes' => 'debit_note',
+                'delivery-challans' => 'delivery_challan', 'proforma-invoices' => 'proforma', 'purchase-challans' => 'purchase_challan',
+                'stock-vouchers' => 'stock_journal', 'gst-expenses' => 'gst_expense', 'fixed-assets' => 'asset_purchase',
             ];
             foreach ($types as $path => $type) {
                 Route::get($path, [VoucherController::class, 'index'])->defaults('type', $type);
@@ -185,6 +193,8 @@ Route::name('api.')->group(function () {
                 Route::get("{$path}/{voucher}/pdf", [VoucherController::class, 'pdf'])->defaults('type', $type)->middleware('throttle:exports');
                 Route::post("{$path}/{voucher}/share-link", [VoucherController::class, 'shareLink'])->defaults('type', $type);
             }
+            // Challans or proformas of one party as an unsaved bill (module 26).
+            Route::post('vouchers/bill-payload', [VoucherController::class, 'billPayload']);
             Route::get('vouchers', [VoucherController::class, 'index']);
             Route::get('vouchers/{voucher}', [VoucherController::class, 'show']);
             Route::delete('vouchers/{voucher}', [VoucherController::class, 'destroy']);

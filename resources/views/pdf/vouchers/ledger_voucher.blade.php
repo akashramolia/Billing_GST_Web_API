@@ -2,6 +2,8 @@
 <html><head><meta charset="utf-8">
 @php($type = $v->voucher_type->value)
 @php($journal = in_array($type, ['journal', 'contra'], true))
+@php($stock = $type === 'stock_journal')
+@php($cols = $stock ? 4 : ($journal ? 3 : 2))
 @php($partyLabel = $type === 'receipt' ? 'Received from' : ($type === 'payment' ? 'Paid to' : null))
 @php($accountLabel = $type === 'receipt' ? 'Received in' : ($type === 'payment' ? 'Paid from' : null))
 @php($parties = $v->items->map(fn ($i) => $i->ledger?->name)->filter()->unique()->values())
@@ -69,6 +71,7 @@
         @endif
         <table class="info">
             @if ($accountLabel && $v->cashBankLedger)<tr><td class="k">{{ $accountLabel }}</td><td><b>{{ $v->cashBankLedger->name }}</b></td></tr>@endif
+            @if ($stock && $v->reason)<tr><td class="k">Reason</td><td><b>{{ $v->reason }}</b></td></tr>@endif
             @if ($v->payment_mode)<tr><td class="k">Mode</td><td>{{ $v->payment_mode->label() }}</td></tr>@endif
             @if ($v->reference_no)<tr><td class="k">Ref / UTR</td><td>{{ $v->reference_no }}</td></tr>@endif
             @if ($v->cheque_no)<tr><td class="k">Cheque</td><td>{{ $v->cheque_no }}@if($v->cheque_date) dt. {{ $v->cheque_date->format('d-m-Y') }}@endif</td></tr>@endif
@@ -76,7 +79,7 @@
     </td>
     <td style="width:38%">
         <div class="amt">
-            <div class="lbl">Amount</div>
+            <div class="lbl">{{ $stock ? 'Stock value' : 'Amount' }}</div>
             <div class="v">₹ {{ $m($v->grand_total) }}</div>
         </div>
     </td>
@@ -85,22 +88,25 @@
 
 <table class="d" style="margin-top:0">
     <thead>
-    <tr><th class="ph" colspan="{{ $journal ? 3 : 2 }}">{!! $pageHeader !!}</th></tr>
-    <tr><th>Particulars</th>@if($journal)<th class="n">Debit</th><th class="n">Credit</th>@else<th class="n">Amount (₹)</th>@endif</tr>
+    <tr><th class="ph" colspan="{{ $cols }}">{!! $pageHeader !!}</th></tr>
+    <tr><th>Particulars</th>@if($stock)<th class="n">In</th><th class="n">Out</th><th class="n">Value (₹)</th>@elseif($journal)<th class="n">Debit</th><th class="n">Credit</th>@else<th class="n">Amount (₹)</th>@endif</tr>
     </thead>
     {{-- dompdf runs the first page past its bottom margin when rows come straight after a repeated <thead>; this empty group stops that. --}}
-    <tbody><tr><td colspan="{{ $journal ? 3 : 2 }}" style="height:0; padding:0; border:none"></td></tr></tbody>
+    <tbody><tr><td colspan="{{ $cols }}" style="height:0; padding:0; border:none"></td></tr></tbody>
     <tbody>
     @foreach($v->items as $i)
         <tr>
             <td>
-                <b>{{ $i->ledger?->name }}</b>
+                <b>{{ $stock ? $i->product?->name : $i->ledger?->name }}</b>
                 @if(!empty($i->allocations))
                     <br><span class="muted">@foreach($i->allocations as $a){{ $a['type'] === 'against' ? 'Against '.($billNos[$a['bill_reference_id'] ?? 0] ?? 'bill') : ($a['type'] === 'advance' ? 'Advance' : 'On account') }}: {{ $m($a['amount']) }}@if(!$loop->last) · @endif @endforeach</span>
                 @endif
                 @if($i->narration)<br><span class="muted">{{ $i->narration }}</span>@endif
             </td>
-            @if($journal)
+            @if($stock)
+                @php($q = rtrim(rtrim((string) $i->qty, '0'), '.').' '.$i->unit?->code)
+                <td class="n">{{ $i->dr_cr === 'dr' ? $q : '' }}</td><td class="n">{{ $i->dr_cr === 'cr' ? $q : '' }}</td><td class="n">{{ $m($i->line_total) }}</td>
+            @elseif($journal)
                 <td class="n">{{ $i->dr_cr === 'dr' ? $m($i->line_total) : '' }}</td><td class="n">{{ $i->dr_cr === 'cr' ? $m($i->line_total) : '' }}</td>
             @else
                 <td class="n">{{ $m($i->line_total) }}</td>
@@ -109,12 +115,12 @@
     @endforeach
     <tr class="tot">
         <td>Total</td>
-        @if($journal)<td class="n">{{ $m($v->grand_total) }}</td><td class="n">{{ $m($v->grand_total) }}</td>@else<td class="n">₹ {{ $m($v->grand_total) }}</td>@endif
+        @if($stock)<td></td><td></td><td class="n">{{ $m($v->grand_total) }}</td>@elseif($journal)<td class="n">{{ $m($v->grand_total) }}</td><td class="n">{{ $m($v->grand_total) }}</td>@else<td class="n">₹ {{ $m($v->grand_total) }}</td>@endif
     </tr>
     </tbody>
 </table>
 
-<div class="words">Amount in words: <b>{{ $words }}</b></div>
+@unless($stock)<div class="words">Amount in words: <b>{{ $words }}</b></div>@endunless
 @if($v->narration)<div style="margin-top:5px"><span class="muted">Narration:</span> {{ $v->narration }}</div>@endif
 
 <table class="sig"><tr>
