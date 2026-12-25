@@ -65,6 +65,9 @@ Every app request should send `X-App-Platform: android|ios` and `X-App-Version: 
 - Voucher lines: `is_other_charge` (bool): a charge after tax on a bill from Tally (freight, TDS). No product, `taxable_amount` 0, the amount (can be negative) is in `line_total`, the name in `description` / `ledger_name`.
 - `/tally-connector/*` is for the Windows connector only (module 24).
 
+### GST tax masters (T-246), under `/companies/{company}/gst-rates`
+`GET ?active=1` → `[{id, rate: "18.00", name, is_active}]`; `POST` / `PUT /{id}` `{rate, name, is_active}`; `DELETE /{id}` (422 `GST_RATE_IN_USE` when used). Use this list for GST % pickers; the old `GET /gst-rates` only gives the list a new company starts with.
+
 ### Backup and restore (T-244, module 20), under `/companies/{company}`
 `POST /backup-export` takes an optional `financial_year_id` for a yearly backup. `POST /restores` multipart `file` (ZIP) → `{id, status: checked, kind: company|year, year, company, gstin, name (suggested), made_at, vouchers, ledgers, products}`. `POST /restores/{id}/start {name}` → 202. `GET /restores/{id}` until `status` is `done` (`company_id`) or `failed` (`error`).
 

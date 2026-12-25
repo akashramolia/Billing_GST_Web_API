@@ -145,7 +145,7 @@ final class PurchaseBillImporter
                 $problems[] = $at.'choose the GST %.';
                 $rate = '0';
             } elseif (! self::isNumber($rate) || ! VoucherService::isAllowedRate($rate)) {
-                $problems[] = $at.'GST '.$rate.'% is not in your list of GST rates.';
+                $problems[] = $at.'GST '.$rate.'% is not in your GST tax masters. Add it there, or choose another rate.';
                 $rate = '0';
             }
             $r = $this->gst->line(new LineInput($item['qty'], $item['rate'], $item['discount_pct'], $rate), $interstate);

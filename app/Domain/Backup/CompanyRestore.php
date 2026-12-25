@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Backup;
 
+use App\Domain\Accounting\CompanyProvisioner;
 use App\Domain\Exceptions\DomainException;
 use App\Domain\Inventory\FifoStockService;
 use App\Models\Company;
@@ -109,6 +110,11 @@ final class CompanyRestore
                 $company->save();
 
                 foreach (BackupData::TABLES as $table) {
+                    if ($table === 'gst_rates' && ! isset($manifest['files']['data/gst_rates.ndjson'])) {
+                        $this->current->runAs($company, CompanyProvisioner::createGstRates(...)); // backup from before the GST tax masters
+
+                        continue;
+                    }
                     $this->table($zip, $table, $company, $user);
                 }
                 $settings = is_string($manifest['company']['settings'] ?? null) ? (array) json_decode($manifest['company']['settings'], true) : [];

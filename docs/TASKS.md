@@ -251,7 +251,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | T-243 | GSTR-1 monthly and IFF, GSTR-3B, GSTR-2A / 2B matching | 27 | P1 | Review | 100% | Replaces T-202. JSON files not yet tried on the GST portal |
 | T-244 | Yearly backup, company restore, yearly restore | 20 | P1 | Review | 100% | Replaces T-210. Restore makes a new company, never overwrites |
 | T-245 | E-way bill and e-invoice: generate, cancel, register, print, login details | 23 | P1 | Todo | 0% | Replaces T-203, T-204 |
-| T-246 | GST tax masters: company can choose its GST rates, including 40% | 09 | P1 | Todo | 0% | |
+| T-246 | GST tax masters: company can choose its GST rates, including 40% | 09 | P1 | Review | 100% | Rates used in old data are added per company by the migration |
 | T-247 | Purchase bill from the supplier's PDF: read, check, save (web + API) | 28 | P1 | Review | 100% | Akash 25 Dec. Any layout with text; scans are refused |
 | T-248 | Purchase bill from PDF in the app | 28 | P1 | Todo | 0% | API ready with T-247 |
 | T-200 | Paid plans + Razorpay + trials + limit enforcement | 02, 23 | P2 | Todo | 0% | |
@@ -289,6 +289,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 
 | Date | Change |
 |---|---|
+| 2026-12-25 | T-246: GST tax masters, 40% included (RULES C3, module 09). |
 | 2026-12-25 | T-247: purchase bill from the supplier's PDF (module 28), web + API. |
 | 2026-12-25 | T-244: yearly backup, company restore and yearly restore (module 20). |
 | 2026-12-25 | T-243: GSTR-1 (monthly, IFF, quarterly), GSTR-3B, GSTR-2A / 2B matching, files for the GST portal (module 27). |

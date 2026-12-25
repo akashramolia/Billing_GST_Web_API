@@ -8,9 +8,11 @@ use App\Domain\Accounting\Audit;
 use App\Domain\Accounting\VoucherService;
 use App\Domain\Exceptions\DomainException;
 use App\Domain\Inventory\FifoStockService;
+use App\Models\GstRate;
 use App\Models\Product;
 use App\Models\StockFifoLayer;
 use App\Models\StockMovement;
+use App\Support\Money;
 use App\Support\Tenancy\CurrentCompany;
 use Illuminate\Support\Facades\DB;
 
@@ -21,14 +23,17 @@ final class ProductActions
 
     /**
      * @param  array<string, mixed>  $data
-     * @param  bool  $anyRate  keep a GST rate outside our list (3% on gold); only for items read from Tally
+     * @param  bool  $anyRate  a GST rate that is not in the GST tax masters yet (3% on gold) is added there; only for items read from Tally
      */
     public function save(array $data, ?Product $product = null, bool $anyRate = false): Product
     {
         $product ??= new Product;
         $before = $product->exists ? Audit::snapshot($product) : null;
+        if ($anyRate && isset($data['gst_rate'])) {
+            GstRate::query()->firstOrCreate(['rate' => Money::str($data['gst_rate'])]);
+        }
         if (! $anyRate && isset($data['gst_rate']) && ! VoucherService::isAllowedRate((string) $data['gst_rate'])) {
-            throw new DomainException('GST rate is not allowed.', 'VALIDATION_FAILED', ['gst_rate' => ['Choose 0, 5, 12, 18 or 28.']]);
+            throw new DomainException('GST rate is not allowed.', 'VALIDATION_FAILED', ['gst_rate' => ['Choose '.implode(', ', array_keys(GstRate::options())).', or add the rate in GST tax masters.']]);
         }
         if (! empty($data['hsn_sac']) && ! preg_match('/^\d{4}(\d{2}(\d{2})?)?$/', (string) $data['hsn_sac'])) {
             throw new DomainException('HSN/SAC must be 4, 6 or 8 digits.', 'VALIDATION_FAILED', ['hsn_sac' => ['HSN/SAC must be 4, 6 or 8 digits.']]);

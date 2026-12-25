@@ -11,6 +11,7 @@ use App\Models\Account;
 use App\Models\AccountGroup;
 use App\Models\Company;
 use App\Models\FinancialYear;
+use App\Models\GstRate;
 use App\Models\Ledger;
 use App\Models\VoucherSeries;
 use App\Support\Tenancy\CurrentCompany;
@@ -67,6 +68,7 @@ final class CompanyProvisioner
             $this->current->runAs($company, function () use ($company, $booksBegin): void {
                 $this->createGroups();
                 $this->createSystemLedgers();
+                self::createGstRates();
                 $this->createFinancialYear($company, self::fyStart($booksBegin));
             });
 
@@ -88,6 +90,14 @@ final class CompanyProvisioner
                 'sort' => $sort + 1,
             ]);
             $ids[$key] = $group->id;
+        }
+    }
+
+    /** GST tax masters the company starts with (T-246). */
+    public static function createGstRates(): void
+    {
+        foreach (config('billing.gst_rates') as $rate) {
+            GstRate::query()->create(['rate' => $rate]);
         }
     }
 

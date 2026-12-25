@@ -12,7 +12,7 @@ Akash 25 Dec 2026: "I want to add purchase bill base on pdf like this" (a suppli
 1. **Supplier**: found by GSTIN, else by name. Not found = added on save with GSTIN, PAN, address, pincode and state. A name already used by a customer gets " (Supplier)".
 2. **Product**: the product this supplier's name was saved as before, else the same name (spaces, signs and capitals apart). Not found = added on save with HSN, unit, GST % and purchase rate (sales rate 0). If another product is chosen, the supplier's own name stays as the line's description, and the next bill finds the product by it.
 3. **Our GST engine works out the bill.** If it agrees with the printed total within a rupee, the supplier's round-off is used and the totals are equal to the paisa. If not, a warning shows both totals; saving is still possible.
-4. Warnings: total differs, no total found, bill made out to another GSTIN, IGST / CGST differs from the supplier's state, bill already in the books (the save is then refused as in module 12). Problems that stop the save: empty name, bill no. or date, wrong figures, a GST % not in `billing.gst_rates`.
+4. Warnings: total differs, no total found, bill made out to another GSTIN, IGST / CGST differs from the supplier's state, bill already in the books (the save is then refused as in module 12). Problems that stop the save: empty name, bill no. or date, wrong figures, a GST % not in the company's GST tax masters.
 5. Supplier, products and purchase are saved in one transaction. The draft carries a `client_uuid`, so saving twice makes one purchase.
 6. The PDF is deleted once read; nothing is stored until Save.
 7. Freight, packing and similar amounts before GST become a line with quantity 1 and a service product.

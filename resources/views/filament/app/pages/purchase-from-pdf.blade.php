@@ -40,6 +40,7 @@
         </form>
     @else
         @php($c = $this->check())
+        @php($rates = \App\Models\GstRate::options())
         <x-filament::section>
             <x-slot name="heading">Check the bill, then save</x-slot>
             <x-slot name="description">{{ $fileName }}</x-slot>
@@ -80,7 +81,7 @@
                                 <td>@if ($l['product_id'])<div style="padding-top:6px">{{ $this->units()[$item['unit_id']] ?? '' }}</div>@else<select aria-label="Unit" wire:model.live="bill.items.{{ $i }}.unit_id">@foreach ($this->units() as $id => $code)<option value="{{ $id }}">{{ $code }}</option>@endforeach</select>@endif</td>
                                 <td><input class="r" type="text" inputmode="decimal" aria-label="Rate" wire:model.live.blur="bill.items.{{ $i }}.rate"></td>
                                 <td><input class="r" type="text" inputmode="decimal" aria-label="Discount %" wire:model.live.blur="bill.items.{{ $i }}.discount_pct"></td>
-                                <td><select aria-label="GST %" wire:model.live="bill.items.{{ $i }}.gst_rate"><option value="">–</option>@foreach (config('billing.gst_rates') as $rate)<option value="{{ $rate }}">{{ $rate }}</option>@endforeach @if (filled($item['gst_rate']) && ! in_array((string) $item['gst_rate'], config('billing.gst_rates'), true))<option value="{{ $item['gst_rate'] }}">{{ $item['gst_rate'] }}</option>@endif</select></td>
+                                <td><select aria-label="GST %" wire:model.live="bill.items.{{ $i }}.gst_rate"><option value="">–</option>@foreach (array_keys($rates) as $rate)<option value="{{ $rate }}">{{ $rate }}</option>@endforeach @if (filled($item['gst_rate']) && ! isset($rates[$item['gst_rate']]))<option value="{{ $item['gst_rate'] }}">{{ $item['gst_rate'] }}</option>@endif</select></td>
                                 <td class="n">{{ Money::format($l['taxable']) }}</td>
                                 <td class="n">{{ Money::format($l['tax']) }}</td>
                                 <td class="n">@if (count($bill['items']) > 1)<button type="button" class="lnk" wire:click="removeLine({{ $i }})">Remove</button>@endif</td>

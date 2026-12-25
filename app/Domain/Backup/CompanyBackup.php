@@ -36,6 +36,7 @@ final class CompanyBackup
         'product-categories' => 'product_categories',
         'products' => 'products',
         'salesmen' => 'salesmen',
+        'gst-tax-masters' => 'gst_rates',
         'financial-years' => 'financial_years',
         'voucher-series' => 'voucher_series',
         'vouchers' => 'vouchers',

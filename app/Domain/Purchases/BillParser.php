@@ -9,6 +9,7 @@ use App\Domain\Exceptions\DomainException;
 use App\Domain\Gst\GstCalculator;
 use App\Domain\Gst\GstinValidator;
 use App\Domain\Gst\LineInput;
+use App\Models\GstRate;
 use App\Support\Money;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
@@ -592,7 +593,7 @@ final class BillParser
             return $printed['total'] !== null && $printed['total']->minus($taxable)->abs()->isLessThan(1) ? BigDecimal::zero() : null;
         }
         $percent = $tax->multipliedBy(100)->dividedBy($taxable, 4, RoundingMode::HalfUp);
-        foreach (config('billing.gst_rates') as $allowed) {
+        foreach (array_keys(GstRate::options()) as $allowed) {
             if ($percent->minus($allowed)->abs()->isLessThan('0.1')) {
                 return BigDecimal::of($allowed);
             }

@@ -140,7 +140,7 @@ it('finds the supplier by GSTIN and warns about anything that does not agree', f
     $draft['buyer_gstins'] = ['27AABCB5678K1Z9'];
     $check = $this->importer->check($this->company, $draft);
     expect($check['matches'])->toBeFalse()->and($check['warnings'])->toHaveCount(2)->and($check['problems'])->toBe([]);
-    $draft['items'][0] = ['qty' => 'abc', 'gst_rate' => '40'] + $draft['items'][0];
+    $draft['items'][0] = ['qty' => 'abc', 'gst_rate' => '33'] + $draft['items'][0];
     $draft['bill_no'] = '';
     expect($this->importer->check($this->company, $draft)['problems'])->toHaveCount(3)
         ->and(fn () => $this->importer->save($this->company, $draft, $this->user))->toThrow(DomainException::class);

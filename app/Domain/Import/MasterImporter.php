@@ -13,6 +13,7 @@ use App\Enums\PartyType;
 use App\Http\Controllers\Api\V1\LedgerController;
 use App\Http\Controllers\Api\V1\ProductController;
 use App\Models\AccountGroup;
+use App\Models\GstRate;
 use App\Models\Import;
 use App\Models\Ledger;
 use App\Models\Product;
@@ -291,7 +292,7 @@ final class MasterImporter
             $errors[$columnFor[$field] ?? $field] ??= $messages[0];
         }
         if ($type === 'products' && isset($data['gst_rate']) && ! VoucherService::isAllowedRate((string) $data['gst_rate'])) {
-            $errors['gst_rate'] ??= 'GST % must be 0, 5, 12, 18 or 28.';
+            $errors['gst_rate'] ??= 'GST % must be one of: '.implode(', ', array_keys(GstRate::options())).'. Add other rates in GST tax masters.';
         }
 
         $existing = $type === 'products'
