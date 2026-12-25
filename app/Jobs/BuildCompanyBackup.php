@@ -7,6 +7,7 @@ namespace App\Jobs;
 use App\Domain\Backup\CompanyBackup;
 use App\Models\Company;
 use App\Models\Export;
+use App\Models\FinancialYear;
 use App\Support\Tenancy\CurrentCompany;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -32,7 +33,7 @@ final class BuildCompanyBackup implements ShouldQueue
         }
         $export->update(['status' => Export::STATUS_PROCESSING]);
 
-        $path = $current->runAs($company, fn () => $backup->build($company));
+        $path = $current->runAs($company, fn () => $backup->build($company, $export->financial_year_id === null ? null : FinancialYear::query()->findOrFail($export->financial_year_id)));
 
         $export->update(['status' => Export::STATUS_DONE, 'file_path' => $path, 'expires_at' => now()->addDay()]);
     }

@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\ApiResponse;
 use App\Models\Company;
 use App\Models\Export;
+use App\Models\FinancialYear;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -22,7 +23,9 @@ final class BackupExportController extends Controller
     {
         /** @var User $user */
         $user = $request->user();
-        $export = $this->actions->start($company, $user);
+        $data = $request->validate(['financial_year_id' => ['nullable', 'integer']]);
+        $year = isset($data['financial_year_id']) ? FinancialYear::query()->findOrFail((int) $data['financial_year_id']) : null;
+        $export = $this->actions->start($company, $user, $year);
 
         return ApiResponse::data($this->actions->toArray($export), status: 202, message: 'Your company data is being prepared.');
     }

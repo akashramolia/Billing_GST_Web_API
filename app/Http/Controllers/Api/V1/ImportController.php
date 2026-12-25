@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Actions\Backup\RestoreActions;
 use App\Domain\Import\MasterImporter;
 use App\Domain\Import\SalesXmlImporter;
 use App\Exports\ImportTemplateExport;
@@ -55,11 +56,14 @@ final class ImportController extends Controller
 
     public function show(Company $company, Import $import): JsonResponse
     {
+        abort_if($import->type === RestoreActions::TYPE, 404); // has its own routes
+
         return ApiResponse::data($this->present($import));
     }
 
     public function commit(Request $request, Company $company, Import $import): JsonResponse
     {
+        abort_if($import->type === RestoreActions::TYPE, 404);
         $data = $request->validate([
             'mode' => ['nullable', Rule::in(['valid_only', 'all_or_nothing'])],
             'on_existing' => ['nullable', Rule::in(['skip', 'update'])],
