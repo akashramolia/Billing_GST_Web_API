@@ -134,7 +134,7 @@ class Reports extends Page implements HasForms
     public string $search = '';
 
     /** Reports whose rows are vouchers (row `id` is a voucher id). */
-    private const VOUCHER_ROWS = ['sales-register', 'purchase-register', 'day-book', 'voucher-register', 'journal-register', 'payment-register', 'receipt-register', 'credit-note-register', 'debit-note-register', 'gst-itc-register', 'gst-output-register'];
+    private const VOUCHER_ROWS = ['sales-register', 'purchase-register', 'day-book', 'voucher-register', 'journal-register', 'payment-register', 'receipt-register', 'credit-note-register', 'debit-note-register', 'gst-itc-register', 'gst-output-register', 'eway-bill-register', 'e-invoice-register'];
 
     /**
      * Report pages of the menu (Akash 24 Dec), each with its reports in small groups shown as chips. A report can be
@@ -168,13 +168,16 @@ class Reports extends Page implements HasForms
             'GST registers' => ['gst-itc-register', 'gst-output-register'],
             'Rate-wise' => ['gst-rate-wise', 'gst-input'],
         ]],
+        'portal' => ['menu' => 'Billing', 'label' => 'E-way bill and e-invoice', 'groups' => [
+            'Registers' => ['eway-bill-register', 'e-invoice-register'],
+        ]],
         'final' => ['menu' => 'Financial report', 'label' => 'Financial report', 'groups' => [
             'Financial report' => ['trial-balance', 'balance-sheet', 'profit-loss', 'pl-summary'],
         ]],
     ];
 
     /** Pages that show a section, in the order link() looks for a report. */
-    private const SECTION_PAGES = [RegisterReports::class, LedgerReports::class, StockReports::class, AdminReports::class, GstReports::class, FinalAccountsReports::class];
+    private const SECTION_PAGES = [RegisterReports::class, LedgerReports::class, StockReports::class, AdminReports::class, GstReports::class, PortalReports::class, FinalAccountsReports::class];
 
     /** Section this page shows (a key of SECTIONS); null = the hidden all-reports page kept for old links. */
     protected static ?string $section = null;

@@ -198,6 +198,7 @@
     {{-- The Total row and everything under it are one row, so they never split across pages; on the last page it sits on the footer. --}}
     <tr id="pdf-end">
         <td colspan="{{ $cols }}" style="padding:0; border-left:none">
+            @include('pdf.invoices._einvoice')
             <table class="bt">
                 <tr>
                     <td style="width:18px"></td>

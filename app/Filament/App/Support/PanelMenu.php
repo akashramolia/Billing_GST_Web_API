@@ -9,6 +9,7 @@ use App\Filament\App\Pages\BankBook;
 use App\Filament\App\Pages\FinalAccountsReports;
 use App\Filament\App\Pages\GstReports;
 use App\Filament\App\Pages\LedgerReports;
+use App\Filament\App\Pages\PortalReports;
 use App\Filament\App\Pages\RegisterReports;
 use App\Filament\App\Pages\Reports;
 use App\Filament\App\Pages\StockReports;
@@ -32,6 +33,8 @@ final class PanelMenu
             'Sales' => [1, Heroicon::OutlinedDocumentText],
             'Purchase' => [2, Heroicon::OutlinedShoppingCart],
             'Credit / debit note' => [3, Heroicon::OutlinedReceiptRefund],
+            'E-way bill' => [5, Heroicon::OutlinedTruck],
+            'E-invoice' => [6, Heroicon::OutlinedQrCode],
         ],
         'Accounting voucher' => ['Journals' => [3, Heroicon::OutlinedArrowsRightLeft]],
         'Reports' => [
@@ -56,6 +59,8 @@ final class PanelMenu
      * @var list<array{0: string, 1: ?string, 2: class-string<Reports>, 3: string, 4: string}>
      */
     private const REPORTS = [
+        ['Billing', 'E-way bill', PortalReports::class, 'eway-bill-register', 'E-way bill register'],
+        ['Billing', 'E-invoice', PortalReports::class, 'e-invoice-register', 'E-invoice register'],
         ['Reports', 'Registers', RegisterReports::class, 'sales-register', 'GST sales register'],
         ['Reports', 'Registers', RegisterReports::class, 'sales-register-product', 'Product-wise sales register'],
         ['Reports', 'Registers', RegisterReports::class, 'purchase-register', 'GST purchase register'],

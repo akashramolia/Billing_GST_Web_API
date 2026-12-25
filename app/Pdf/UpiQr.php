@@ -7,10 +7,7 @@ namespace App\Pdf;
 use App\Models\Company;
 use App\Models\Voucher;
 use App\Support\Money;
-use chillerlan\QRCode\Common\EccLevel;
-use chillerlan\QRCode\Output\QROutputInterface;
 use chillerlan\QRCode\QRCode;
-use chillerlan\QRCode\QROptions;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 
@@ -32,13 +29,7 @@ final class UpiQr
             return null;
         }
 
-        return (new QRCode(new QROptions([
-            'outputType' => QROutputInterface::GDIMAGE_PNG,
-            'eccLevel' => EccLevel::L, // fewest modules: the QR prints about 20 mm wide
-            'scale' => 8,
-            'quietzoneSize' => 2,
-            'outputBase64' => true,
-        ])))->render($link);
+        return QrImage::dataUri($link);
     }
 
     /** UPI payment link: upi://pay?pa=…&pn=…&am=1180.00&cu=INR&tn=Bill INV-1 */
