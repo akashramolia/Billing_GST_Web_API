@@ -57,9 +57,9 @@ final class LookupController extends Controller
     }
 
     /** Whether the app should show "Fetch details" beside a GSTIN (T-222). */
-    public function gstinLookupStatus(GstinLookup $lookup): JsonResponse
+    public function gstinLookupStatus(Request $request, GstinLookup $lookup): JsonResponse
     {
-        return ApiResponse::data(['available' => $lookup->isAvailable()]);
+        return ApiResponse::data(['available' => $lookup->isAvailable($request->user())]);
     }
 
     public function fetchGstin(Request $request, GstinLookup $lookup): JsonResponse

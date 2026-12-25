@@ -48,6 +48,7 @@ class GstLookup extends Page
 
         return [
             'provider' => $lookup->provider(),
+            'isOn' => $lookup->isOn(),
             'keyHint' => $key === null ? null : '••••'.(strlen($key) > 8 ? substr($key, -4) : ''),
         ];
     }
@@ -55,8 +56,23 @@ class GstLookup extends Page
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('toggle')->label(fn (): string => app(GstinLookup::class)->isOn() ? 'Turn off' : 'Turn on')
+                ->icon(Heroicon::OutlinedPower)->color(fn (): string => app(GstinLookup::class)->isOn() ? 'danger' : 'success')
+                ->visible(fn (): bool => app(GstinLookup::class)->hasKey())
+                ->requiresConfirmation()
+                ->modalHeading(fn (): string => app(GstinLookup::class)->isOn() ? 'Turn off GST lookup' : 'Turn on GST lookup')
+                ->modalDescription(fn (): string => app(GstinLookup::class)->isOn()
+                    ? 'The Fetch details button disappears from the web forms and the app for every subscriber. The API key stays saved.'
+                    : 'The Fetch details button comes back on the web forms and in the app, except for subscribers you turned off.')
+                ->action(function (): void {
+                    $lookup = app(GstinLookup::class);
+                    $on = ! $lookup->isOn();
+                    PlatformSetting::store(GstinLookup::ENABLED, $on ? '1' : '0');
+                    $this->audit($on ? 'GST lookup turned on' : 'GST lookup turned off', $lookup->provider()->value);
+                    Notification::make()->success()->title('GST lookup turned '.($on ? 'on' : 'off'))->send();
+                }),
             Action::make('test')->label('Test with a GSTIN')->icon(Heroicon::OutlinedPlay)->color('gray')
-                ->visible(fn (): bool => app(GstinLookup::class)->isAvailable())
+                ->visible(fn (): bool => app(GstinLookup::class)->hasKey())
                 ->schema([TextInput::make('gstin')->label('GSTIN')->required()->maxLength(20)->helperText('Any real GST number, for example your own.')])
                 ->modalSubmitActionLabel('Test')
                 ->action(function (array $data): void {
@@ -72,7 +88,7 @@ class GstLookup extends Page
                     Notification::make()->success()->persistent()->title('It works: '.$d['name'])
                         ->body(e(implode(', ', array_filter([$d['address'], $d['city'], $d['pincode'], $d['status']]))))->send();
                 }),
-            Action::make('configure')->label(fn (): string => app(GstinLookup::class)->isAvailable() ? 'Change service or key' : 'Add API key')
+            Action::make('configure')->label(fn (): string => app(GstinLookup::class)->hasKey() ? 'Change service or key' : 'Add API key')
                 ->icon(Heroicon::OutlinedKey)
                 ->fillForm(fn (): array => ['provider' => app(GstinLookup::class)->provider()->value])
                 ->schema([
@@ -88,7 +104,7 @@ class GstLookup extends Page
                 }),
             Action::make('remove')->label('Remove key')->icon(Heroicon::OutlinedTrash)->color('danger')->requiresConfirmation()
                 ->modalDescription('The Fetch details button will disappear from the web forms and the app until a key is added again.')
-                ->visible(fn (): bool => app(GstinLookup::class)->isAvailable())
+                ->visible(fn (): bool => app(GstinLookup::class)->hasKey())
                 ->action(function (): void {
                     PlatformSetting::store(GstinLookup::API_KEY, null);
                     $this->audit('GST lookup key removed', app(GstinLookup::class)->provider()->value);
