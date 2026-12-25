@@ -60,6 +60,9 @@ it('reads the head and lines of every sample layout', function (string $name, ar
     'figures centred beside wrapped names' => ['centred', ['Nova International', '24ABCFS1234K1ZD', 'NOVA2627195', '2026-07-04', '3843.00'], [
         ['F407 - MEMORY CHESS GAME', '9503', '30', 'Nos', '88', '0', '5', '2640.00'], ['F303A - GEOMETRIC SHAPE STACKER', '950300', '30', 'Nos', '34', '0', '5', '1020.00'],
     ]],
+    'words drawn in pieces, charges below the table' => ['pieces', ['SHREE NOVA BRIGHT STEEL LTD', '24ABCFS1234K1ZD', 'N-3/2982', '2026-12-25', '16334.00'], [
+        ['BRIGHT BAR - EN8D - HEX - 12.70 MM (0500)', '721550', '154', 'kgs', '88', '0', '18', '13552.00'], ['LOADING & UNLOADING', null, '1', null, '40', '0', '18', '40.00'], ['FORWORDING', null, '1', null, '250', '0', '18', '250.00'],
+    ]],
     'rates with GST inside' => ['inclusive', ['Om Stationers', '24AAAPO1111A1ZT', '552', '2026-07-01', '2124.00'], [
         ['Register 200 page', null, '10', null, '100', '0', '18', '1000.00'], ['Ball pen box', null, '4', null, '200', '0', '18', '800.00'],
     ]],
@@ -123,7 +126,7 @@ it('uses IGST for a supplier of another state and agrees with every sample total
     expect($this->importer->check($this->company, $draft))->toMatchArray(['matches' => true, 'warnings' => []]);
     $v = $this->importer->save($this->company, $draft, $this->user);
     expect((string) $v->grand_total)->toBe($total)->and((string) $v->igst_total)->toBe($igst);
-})->with([['online', '7041.36', '589.36'], ['boxed', '2644.00', '0.00'], ['inclusive', '2124.00', '0.00'], ['centred', '3843.00', '0.00'], ['two-pages', '27832.00', '0.00']]);
+})->with([['online', '7041.36', '589.36'], ['boxed', '2644.00', '0.00'], ['inclusive', '2124.00', '0.00'], ['centred', '3843.00', '0.00'], ['pieces', '16334.00', '0.00'], ['two-pages', '27832.00', '0.00']]);
 
 it('remembers which product the supplier\'s name means', function () {
     $mine = $this->product('Chess board small', '5');

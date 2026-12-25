@@ -247,6 +247,8 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | T-238 | Purchase reports (supplier, product, month), GST ITC / output registers, stock category register | 16 | P1 | Review | 100% | Web + API; app catalogue in the app repo |
 | T-239 | Salesman master, salesman on sales bills, salesman-wise sales report | 16 | P1 | Review | 100% | `salesmen`, `sales-register-salesman`; module 26 |
 | T-240 | Delivery challan, proforma invoice, purchase challan | 10 | P1 | Review | 100% | Module 26: a challan moves stock until billed, the bill keeps the challan dates |
+| T-271 | Menu headings and sub-headings open and close; Cash book and Bank book under Accounting voucher too (Akash 25 Dec: "Menu should be collapsible, and I can't find bank book menu, and add cashbook menu") | 16 | P1 | Review | 100% | `PanelMenu`; sub-headings start closed, the browser remembers what was opened |
+| T-272 | Export and import every kind of XML (Akash 25 Dec: "Import and export all type of XML"): masters and all 13 kinds of entries, not only sales bills | 20, 21 | P1 | Review | 100% | Web Tools → **Export XML** and **Import XML**; API `exports/books-xml`, `imports` with `type=books_xml`. `BooksXml`, `BooksXmlImporter`, on the Tally sync's own reader, writer and rules. Tested by a round trip into another company (same balances, stock and numbers). Not tried on a real Tally yet |
 | T-241 | Stock voucher | 08 | P1 | Review | 100% | Module 26 |
 | T-242 | GST expenses voucher, fixed asset GST voucher | 10 | P1 | Review | 100% | Module 26; ITC on / off per voucher; reverse charge not included |
 | T-243 | GSTR-1 monthly and IFF, GSTR-3B, GSTR-2A / 2B matching | 27 | P1 | Review | 100% | Replaces T-202. JSON files not yet tried on the GST portal |
@@ -254,10 +256,9 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | T-245 | E-way bill and e-invoice: generate, cancel, register, print, login details | 28 | P1 | Review | 90% | Works with the portals' upload files; not yet tried on the real portals. Direct connection waits for Akash's choice of provider. Replaces T-203, T-204 |
 | T-246 | GST tax masters: company can choose its GST rates, including 40% | 09 | P1 | Review | 100% | Rates used in old data are added per company by the migration |
 | T-247 | Purchase bill from the supplier's PDF: read, check, save (web + API) | 29 | P1 | Review | 100% | Akash 25 Dec. Any layout with text; scans are refused |
-| T-248 | Purchase bill from PDF in the app | 29 | P1 | Todo | 0% | API ready with T-247 |
-| T-271 | Menu headings and sub-headings open and close; Cash book and Bank book under Accounting voucher too (Akash 25 Dec: "Menu should be collapsible, and I can't find bank book menu, and add cashbook menu") | 16 | P1 | Review | 100% | `PanelMenu`; sub-headings start closed, the browser remembers what was opened |
+| T-248 | Purchase bill from PDF in the app | 29 | P1 | Review | 100% | App PR 39 (APP-PUR-07) |
+| T-266 | Purchase bill from PDF: read bills drawn in pieces (Crystal Reports) and charges below the table | 29 | P1 | Review | 100% | Akash 25 Dec, "Not working for this bill" |
 | T-261 | Work with private GitHub repositories: server deploy key, connector download from our own site, fewer CI minutes | 24 | P1 | Review | 90% | Akash 25 Dec. Akash adds the deploy key and switches the repositories |
-| T-272 | Export and import every kind of XML (Akash 25 Dec: "Import and export all type of XML"): masters and all 13 kinds of entries, not only sales bills | 20, 21 | P1 | Review | 100% | Web Tools → **Export XML** and **Import XML**; API `exports/books-xml`, `imports` with `type=books_xml`. `BooksXml`, `BooksXmlImporter`, on the Tally sync's own reader, writer and rules. Tested by a round trip into another company (same balances, stock and numbers). Not tried on a real Tally yet |
 | T-200 | Paid plans + Razorpay + trials + limit enforcement | 02, 23 | P2 | Todo | 0% | |
 | T-201 | Multi-user with roles | 23 | P2 | Todo | 0% | |
 | T-202 | GSTR-1 report + JSON export, GSTR-3B summary | 16, 23 | P2 | Done | 100% | Done in T-243 |
@@ -293,6 +294,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 
 | Date | Change |
 |---|---|
+| 2026-12-25 | T-266: supplier bills made with Crystal Reports are read, with loading and forwarding charges. |
 | 2026-12-25 | T-265: QR image upload removed; the payment QR on bills is made from the UPI ID, whose format is now checked. |
 | 2026-12-25 | T-222: on / off switch for the GST lookup, for everyone (admin → GST lookup) and per subscriber (admin → Subscribers). |
 | 2026-12-25 | T-245: e-way bill and e-invoice (new module 28). |
