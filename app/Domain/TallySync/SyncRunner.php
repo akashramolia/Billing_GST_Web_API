@@ -114,6 +114,7 @@ final class SyncRunner
                     $takeTallys => $applier->takeTallys($link),
                     default => $applier->apply($link),
                 };
+                $this->check($link);
             });
         } catch (DomainException $e) {
             $missing = in_array($e->errorCode, ['LEDGER_MISSING', 'ITEM_MISSING'], true);
@@ -121,6 +122,19 @@ final class SyncRunner
         } catch (Throwable $e) {
             report($e);
             TallyLink::query()->findOrFail($link->id)->attention('error', 'This could not be saved in Aristo. Please tell support.');
+        }
+    }
+
+    /** A bill from Tally that was saved but does not add up here is shown to the user, not left for them to find. */
+    private function check(TallyLink $link): void
+    {
+        if ($link->kind !== TallyLink::VOUCHER || ! $link->isFromTally() || $link->state !== TallyLink::SYNCED || $link->record_id === null) {
+            return;
+        }
+        $voucher = Voucher::query()->find($link->record_id);
+        $problem = $voucher !== null ? BillCheck::problem($voucher) : null;
+        if ($problem !== null) {
+            $link->attention('check', $problem);
         }
     }
 
