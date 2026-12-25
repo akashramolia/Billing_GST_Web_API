@@ -212,21 +212,24 @@ final class VoucherMapper
     {
         $itemTax = Money::sum(array_map(fn (ItemInput $l) => Money::of($l->taxable)->multipliedBy(Money::of($l->gstRate))->dividedBy(100, 4, RoundingMode::HalfUp), $itemLines));
         $left = $taxTotal->minus($itemTax);
-        $trading = array_filter($rest, fn (int $id) => in_array($this->names->ledgerById($id)->nature, [GroupNature::Income->value, GroupNature::Expense->value], true), ARRAY_FILTER_USE_KEY);
-        if ($trading === [] && ! $withItems) {
-            // A machine or a laptop bought on a purchase entry: GST is on the asset.
-            $trading = array_filter($rest, fn (int $id) => $this->names->ledgerById($id)->nature === GroupNature::Asset->value && in_array($this->names->ledgerById($id)->group_key, ['fixed_assets', null], true), ARRAY_FILTER_USE_KEY);
+        // What a bill without stock items is for: services, expenses, and a machine or a laptop bought on a purchase entry.
+        $nature = fn (int $id) => $this->names->ledgerById($id)->nature;
+        $trading = array_filter($rest, fn (int $id) => in_array($nature($id), [GroupNature::Income->value, GroupNature::Expense->value], true), ARRAY_FILTER_USE_KEY);
+        $assets = array_filter($rest, fn (int $id) => $this->names->isFixedAsset($id), ARRAY_FILTER_USE_KEY);
+        if ($trading === [] && $assets === [] && ! $withItems) {
+            $assets = array_filter($rest, fn (int $id) => $nature($id) === GroupNature::Asset->value && $this->names->ledgerById($id)->group_key === null, ARRAY_FILTER_USE_KEY);
         }
-        $rate = $left->abs()->isGreaterThan('0.50') ? self::nearestRate($left, Money::sum($trading), '0.5') : null;
+        $rates = $left->abs()->isGreaterThan('0.50') ? self::explain($left, [$trading, $trading + $assets, $assets]) : null;
+        $lineIds = $withItems ? ($rates ?? []) : $trading + $assets;
 
         $lines = [];
         foreach ($rest as $id => $amount) {
             $name = $this->names->ledgerById($id)->name;
             $own = preg_match('/(\d+(?:\.\d+)?)\s*%/', $name, $m) ? $m[1] : null;
-            $gst = $taxTotal->isZero() ? '0' : ($rate ?? ($withItems ? '0' : ($own ?? '0')));
+            $gst = $taxTotal->isZero() ? '0' : ($rates !== null ? ($rates[$id] ?? '0') : ($withItems ? '0' : ($own ?? '0')));
             if ($financial) {
-                $lines[] = new ItemInput(ledgerId: $id, description: $name, amount: Money::str($amount), gstRate: Money::str(isset($trading[$id]) ? $gst : '0'));
-            } elseif (isset($trading[$id]) && (! $withItems || $rate !== null)) {
+                $lines[] = new ItemInput(ledgerId: $id, description: $name, amount: Money::str($amount), gstRate: Money::str(isset($lineIds[$id]) ? $gst : '0'));
+            } elseif (isset($lineIds[$id])) {
                 $lines[] = $this->serviceLine($id, $name, $amount, $gst, null);
             } else {
                 // Freight without GST, TDS, cess: part of the total, not of the taxable value.
@@ -382,6 +385,30 @@ final class VoucherMapper
     private function headOf(?string $systemKey): ?string
     {
         return $systemKey !== null && preg_match('/^(?:in|out)put_([cis]gst)$/', $systemKey, $m) ? $m[1] : null;
+    }
+
+    /**
+     * Which of these sets of ledgers the GST is on: the one whose amounts at one known rate come closest to the tax.
+     * The first set wins when others are no better than a rupee.
+     *
+     * @param  list<array<int, BigDecimal>>  $sets  our ledger id => amount
+     * @return array<int, string>|null our ledger id => GST rate, for the ledgers of that set
+     */
+    private static function explain(BigDecimal $tax, array $sets): ?array
+    {
+        $best = $bestGap = null;
+        foreach ($sets as $set) {
+            $rate = self::nearestRate($tax, Money::sum($set), '0.5');
+            if ($rate === null) {
+                continue;
+            }
+            $gap = Money::sum($set)->multipliedBy($rate)->dividedBy(100, 4, RoundingMode::HalfUp)->minus($tax)->abs();
+            if ($bestGap === null || $gap->plus(1)->isLessThan($bestGap)) {
+                [$best, $bestGap] = [array_map(fn () => $rate, $set), $gap];
+            }
+        }
+
+        return $best;
     }
 
     private static function nearestRate(BigDecimal $tax, BigDecimal $on, string $within): ?string
