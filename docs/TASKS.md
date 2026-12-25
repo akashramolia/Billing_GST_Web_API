@@ -266,6 +266,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | T-267 | Import the Flipkart sales report (Akash 25 Dec): state-wise, returns taken off by Event Type, party "Online Selling Through Flipkart" | 31 | P1 | Review | 90% | Web + API, checked with a real report. Cash Back Report left out (Akash 25 Dec). App screen not built |
 | T-200 | Paid plans + Razorpay + trials + limit enforcement | 02, 23 | P2 | Todo | 0% | |
 | T-201 | Multi-user with roles and permissions (Akash 25 Dec, "Add functionality of Multi users with roles and permission"): the owner adds users, each with a role; web, API and app enforce it | 30 | P0 | Review | 100% | Our choices, not confirmed by Akash: the four starter roles, what stays with the owner, one role for all companies |
+| T-276 | Assign companies to users: a user opens only the companies the owner ticks, one or more (Akash 25 Dec) | 30 | P0 | Review | 100% | `company_user`, `User::accessibleCompanies()`. Our choices: a new company is assigned to nobody until ticked; existing users kept all companies. |
 | T-202 | GSTR-1 report + JSON export, GSTR-3B summary | 16, 23 | P2 | Done | 100% | Done in T-243 |
 | T-203 | e-Invoice (IRN/QR) | 23 | P2 | Todo | 0% | |
 | T-204 | e-Way Bill | 23 | P2 | Todo | 0% | |
@@ -299,6 +300,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 
 | Date | Change |
 |---|---|
+| 2026-12-25 | T-276: companies are assigned to users, on web and API. |
 | 2026-12-25 | T-275: bills from Tally whose items do not explain their GST are listed under Needs attention. |
 | 2026-12-25 | T-274: Tally purchase entries with a fixed asset and an expense show both as items with the right GST rate. |
 | 2026-12-25 | T-201: users with roles and permissions on web and API. |

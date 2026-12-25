@@ -18,6 +18,10 @@ final class Audit
             $data['items'] = $model->items()->get()->map->attributesToArray()->all();
         }
 
+        if ($model instanceof User && $model->account_id !== null && ! $model->isOwner()) {
+            $data['companies'] = $model->assignedCompanies()->pluck('name')->implode(', ');
+        }
+
         return $data;
     }
 
