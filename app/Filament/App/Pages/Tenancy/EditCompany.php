@@ -79,16 +79,12 @@ class EditCompany extends EditTenantProfile
         /** @var Company $record */
         $actions = app(CompanyActions::class);
         $settings = $data['settings'] ?? [];
-        $uploads = ['logo_path' => $data['logo_upload'] ?? null, 'signature_path' => $data['signature_upload'] ?? null, 'invoice_qr_path' => $data['qr_upload'] ?? null];
-        $removeQr = (bool) ($data['remove_qr'] ?? false);
-        unset($data['settings'], $data['logo_upload'], $data['signature_upload'], $data['qr_upload'], $data['remove_qr']);
+        $uploads = ['logo_path' => $data['logo_upload'] ?? null, 'signature_path' => $data['signature_upload'] ?? null];
+        unset($data['settings'], $data['logo_upload'], $data['signature_upload']);
 
-        return $this->domain(function () use ($actions, $record, $data, $settings, $uploads, $removeQr) {
+        return $this->domain(function () use ($actions, $record, $data, $settings, $uploads) {
             $record = $actions->update($record, $data);
             $record = $actions->updateSettings($record, $settings);
-            if ($removeQr) {
-                $record = $actions->removeImage($record, 'invoice_qr_path');
-            }
             foreach ($uploads as $field => $tmp) {
                 if (is_string($tmp) && $tmp !== '') {
                     $record = $actions->storeLocalFile($record, $tmp, $field);
