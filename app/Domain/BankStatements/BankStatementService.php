@@ -34,6 +34,8 @@ final class BankStatementService
 {
     public const NOT_ALLOWED = 'Only an admin or group admin can import bank statements.';
 
+    private const WRONG_PASSWORD = 'That password did not open the PDF. Check it and try again. Capital and small letters matter.';
+
     /** A payment entered by hand is often dated some days before the bank shows it. */
     private const DAYS_APART = 5;
 
@@ -120,7 +122,7 @@ final class BankStatementService
             throw $e;
         }
         if (! $opened) {
-            throw new DomainException('That password did not open the PDF. Check it and try again.', 'PDF_PASSWORD_WRONG', ['password' => ['That password did not open the PDF. Check it and try again.']]);
+            throw new DomainException(self::WRONG_PASSWORD, 'PDF_PASSWORD_WRONG', ['password' => [self::WRONG_PASSWORD]]);
         }
         Storage::disk('local')->delete($path);
 

@@ -31,6 +31,7 @@ The `bank-book` report with its own menu entry: all bank accounts together (with
 - `bank_password_patterns`: the one place for all banks. `bank` (first four letters of the IFSC), `pattern`, `source` (`known` = seeded in the migration, `learnt`), `uses`. No screen, API answer or log shows it. The seeded ones come from public web pages that do not always agree, so they are best guesses; a wrong one only fails to open the file.
 - Pattern parts: `{name:4:lower|upper|title}`, `{dob:DDMM|DDMMYY|DDMMYYYY|YYYY}`, `{cust}`, `{acct}`, `{mobile}`, `{pan}`, `{pan:lower}`; a negative number takes the last digits (`{mobile:-5}`). Anything else is a separator.
 - `bank_account_secrets`: per bank account, encrypted with the app key: the password that worked, and names / numbers read from the statement that build the next one. Hidden from arrays and JSON.
+- Both passwords a PDF can have are accepted: the one for opening and the owner's.
 - At most 250 tries per file; the PDF is parsed once.
 - After a typed password opens a file, `PasswordBook::explain()` looks for the parts it is made of. Found = the pattern is saved for that bank and used for every subscriber. Not found = only the password is kept, for that account.
 
