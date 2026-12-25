@@ -8,7 +8,9 @@ Not to be confused with super admins and group admins (`users.admin_role`), who 
 
 - **Owner** (`users.is_owner`): the login that signed up. May do everything and has no role. Can't be edited, turned off or removed.
 - **Only the owner** may manage users and roles, create or delete a company, restore a backup, unlock a month or a year, change the business name and delete the account.
-- Every other user has one role (`users.account_role_id`), for all companies of the account. A user without a role can do nothing.
+- Every other user has one role (`users.account_role_id`), used in every company they may open. A user without a role can do nothing.
+- **Companies (T-276, Akash 25 Dec: "User should only be able to access company which are assigned to them", "User can have multiple companies assign"):** a user opens only the companies the owner ticks for them (`company_user`), one or more. The owner opens all. A new or restored company is not assigned to anyone until the owner ticks it. Users added before T-276 kept the companies the account had that day.
+- `User::accessibleCompanies()` is the only place that answers "which companies may this user open?". Never query companies by `account_id` for a signed-in user.
 - Starter roles, made for every account and free to change or delete: **Manager** (everything a role can have), **Accountant** (everything except company settings and Tally sync), **Billing operator** (sales bills, e-way bills, receipts, clients; sees products), **View only**.
 - A permission is `area.action`. Areas and their actions are in `App\Domain\Access\Permissions::AREAS`. Any other action of an area brings View with it.
 - "Cancel & delete" covers cancelling and deleting vouchers, and deleting masters.
@@ -24,6 +26,7 @@ Not to be confused with super admins and group admins (`users.admin_role`), who 
 | Place | How |
 |---|---|
 | API | middleware `role` (`EnsureRole`) on every `/companies/{company}` route; the map is `App\Domain\Access\ApiPermissions` |
+| Companies | `EnsureCompanyAccess` (API), `User::getTenants()` and `canAccessTenant()` (web, checked on every request) |
 | Web pages | trait `LimitedPage` or `LimitedResource` on each page and resource; `ReadOnlyWithoutEdit` shows edit pages read only |
 | Web buttons | `->visible(fn () => static::may('delete'))`; Filament refuses hidden actions also when called directly |
 | Downloads | `PanelReportExportController`, `PanelVoucherPdfController` |
@@ -44,7 +47,4 @@ See 22-rest-api.md § Users and roles.
 - [x] Every company API route, report and panel page has a permission.
 - [x] A role without a right gets 403 on the API, no menu item, no button and no page on the web.
 - [x] Users and roles of another account are 404.
-
-## Possible later
-
-- Limit a user to some companies of the account.
+- [x] A company that is not assigned is not listed and can't be opened on web or API.

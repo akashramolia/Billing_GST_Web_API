@@ -19,6 +19,7 @@ use Closure;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -65,7 +66,7 @@ class UserResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->where('account_id', self::owner()->account_id ?? 0)->whereNull('removed_at')->with('role');
+        return parent::getEloquentQuery()->where('account_id', self::owner()->account_id ?? 0)->whereNull('removed_at')->with(['role', 'assignedCompanies']);
     }
 
     public static function form(Schema $schema): Schema
@@ -75,6 +76,10 @@ class UserResource extends Resource
             Select::make('account_role_id')->label('Role')->required()->native(false)
                 ->options(fn (): array => AccountRole::query()->where('account_id', self::owner()->account_id)->orderBy('name')->pluck('name', 'id')->all())
                 ->helperText('What each role may do is set under Roles.'),
+            CheckboxList::make('company_ids')->label('Companies')->columnSpanFull()->columns(2)->bulkToggleable()
+                ->options(fn (): array => self::owner()->accessibleCompanies()->orderBy('name')->pluck('name', 'id')->all())
+                ->required()->validationMessages(['required' => 'Choose at least one company for this user.'])
+                ->helperText('They can open only the companies ticked here. A company you create later has to be ticked for them too.'),
             TextInput::make('email')->email()->required()->maxLength(150)->unique(ignoreRecord: true)->disabledOn('edit')
                 ->validationMessages(['unique' => 'This email already has a login. Use another email.'])
                 ->helperText('They log in with this email, on the web and in the app.'),
@@ -97,10 +102,13 @@ class UserResource extends Resource
                 TextColumn::make('mobile')->placeholder('—'),
                 TextColumn::make('role_name')->label('Role')->badge()->color(fn (User $record): string => $record->isOwner() ? 'success' : 'primary')
                     ->state(fn (User $record): string => $record->isOwner() ? 'Owner' : $record->role->name ?? '—'),
+                TextColumn::make('company_names')->label('Companies')->wrap()
+                    ->state(fn (User $record): string => $record->isOwner() ? 'All companies' : ($record->assignedCompanies->pluck('name')->implode(', ') ?: 'None')),
                 IconColumn::make('is_active')->label('Can log in')->boolean(),
             ])
             ->recordActions([
                 EditAction::make()->visible($other)
+                    ->mutateRecordDataUsing(fn (array $data, User $record): array => ['company_ids' => $record->assignedCompanies->pluck('id')->all()] + $data)
                     ->action(fn (User $record, array $data, EditAction $action) => self::attempt(fn () => app(TeamActions::class)->updateUser(self::owner(), $record, $data), 'User saved', $action)),
                 ActionGroup::make([
                     Action::make('passwordLink')->label('Send password link')->icon(Heroicon::OutlinedEnvelope)

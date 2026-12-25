@@ -6,6 +6,7 @@ use App\Actions\Account\TeamActions;
 use App\Domain\Access\ApiPermissions;
 use App\Domain\Access\PanelPages;
 use App\Domain\Access\Permissions;
+use App\Domain\Accounting\AuditTrail;
 use App\Domain\Reports\ReportRegistry;
 use App\Domain\Saas\SubscriberAdmin;
 use App\Enums\VoucherType;
@@ -15,6 +16,7 @@ use App\Filament\App\Resources\SalesInvoices\Pages\EditSalesInvoice;
 use App\Filament\App\Resources\SalesInvoices\Pages\ListSalesInvoices;
 use App\Filament\App\Resources\Users\Pages\ManageUsers;
 use App\Models\AccountRole;
+use App\Models\Export;
 use App\Models\User;
 use App\Models\Voucher;
 use App\Support\Tenancy\CurrentCompany;
@@ -36,14 +38,14 @@ beforeEach(function () {
 });
 
 /** @param array<string, list<string>>|string $permissions own list, or the name of a starting role */
-function staff(array|string $permissions, string $email = 'staff@example.com'): User
+function staff(array|string $permissions, string $email = 'staff@example.com', ?array $companies = null): User
 {
     $t = test();
     $role = is_string($permissions)
         ? $t->owner->account->roles()->where('name', $permissions)->firstOrFail()
         : app(TeamActions::class)->saveRole($t->owner, ['name' => 'Test '.$email, 'permissions' => $permissions]);
 
-    return app(TeamActions::class)->addUser($t->owner, ['name' => 'Staff', 'email' => $email, 'password' => 'password123', 'account_role_id' => $role->id])->fresh();
+    return app(TeamActions::class)->addUser($t->owner, ['name' => 'Staff', 'email' => $email, 'password' => 'password123', 'account_role_id' => $role->id, 'company_ids' => $companies ?? [$t->company->id]])->fresh();
 }
 
 function asApi(User $user): void
@@ -131,7 +133,7 @@ it('lets the owner add, change, turn off and remove users over the API', functio
     Notification::fake();
     Sanctum::actingAs($this->owner);
     $role = $this->owner->account->roles()->where('name', 'Billing operator')->first();
-    $id = $this->postJson('/api/v1/users', ['name' => 'Meena', 'email' => 'Meena@example.com', 'mobile' => '9876543210', 'account_role_id' => $role->id])
+    $id = $this->postJson('/api/v1/users', ['name' => 'Meena', 'email' => 'Meena@example.com', 'mobile' => '9876543210', 'account_role_id' => $role->id, 'company_ids' => [$this->company->id]])
         ->assertCreated()->assertJsonPath('data.role.name', 'Billing operator')->assertJsonPath('data.is_owner', false)->json('data.id');
     $user = User::query()->findOrFail($id);
     Notification::assertSentTo($user, ResetPassword::class);
@@ -145,7 +147,7 @@ it('lets the owner add, change, turn off and remove users over the API', functio
     $this->getJson('/api/v1/users')->assertJsonPath('meta.totals.count', 1);
     // The email is free again and the name stays for History.
     expect($user->refresh()->name)->toBe('Meena')->and($user->email)->not->toBe('meena@example.com');
-    $this->postJson('/api/v1/users', ['name' => 'Meena 2', 'email' => 'meena@example.com', 'password' => 'password123', 'account_role_id' => $role->id])->assertCreated();
+    $this->postJson('/api/v1/users', ['name' => 'Meena 2', 'email' => 'meena@example.com', 'password' => 'password123', 'account_role_id' => $role->id, 'company_ids' => [$this->company->id]])->assertCreated();
 });
 
 it('keeps the owner and other accounts out of reach', function () {
@@ -168,7 +170,7 @@ it('saves roles, adds View by itself and refuses to delete a role in use', funct
         ->assertCreated()->assertJsonPath('data.permissions', ['sales' => ['view', 'create']])->json('data.id');
     $this->postJson('/api/v1/roles', ['name' => 'Counter', 'permissions' => ['sales' => ['view']]])->assertStatus(422);
     $this->postJson('/api/v1/roles', ['name' => 'Empty', 'permissions' => ['sales' => []]])->assertStatus(422);
-    $user = app(TeamActions::class)->addUser($this->owner, ['name' => 'A', 'email' => 'a@example.com', 'password' => 'password123', 'account_role_id' => $id]);
+    $user = app(TeamActions::class)->addUser($this->owner, ['name' => 'A', 'email' => 'a@example.com', 'password' => 'password123', 'account_role_id' => $id, 'company_ids' => [$this->company->id]]);
     $this->getJson('/api/v1/roles')->assertOk()->assertJsonCount(count(Permissions::AREAS), 'meta.areas');
     $this->deleteJson('/api/v1/roles/'.$id)->assertStatus(422)->assertJsonPath('code', 'ROLE_IN_USE');
     app(TeamActions::class)->removeUser($this->owner, $user);
@@ -249,6 +251,62 @@ it('gives nothing to a user without a role', function () {
     $this->getJson($this->base.'/sales-invoices')->assertStatus(403);
 });
 
+it('opens only the assigned companies on the API', function () {
+    $second = $this->makeCompany($this->owner, attrs: ['name' => 'Second Traders']);
+    $third = $this->makeCompany($this->owner, attrs: ['name' => 'Third Traders']);
+    $strange = $this->makeCompany($this->makeUser('other@example.com'));
+    $user = staff('Manager', companies: [$this->company->id, $second->id]);
+
+    asApi($user);
+    expect($this->getJson('/api/v1/companies')->assertOk()->json('data.*.id'))->toEqualCanonicalizing([$this->company->id, $second->id]);
+    $this->getJson("/api/v1/companies/{$second->id}/sales-invoices")->assertOk();
+    $this->getJson("/api/v1/companies/{$third->id}/sales-invoices")->assertStatus(403)->assertJsonPath('code', 'COMPANY_NOT_ASSIGNED')->assertDontSee('Third Traders');
+    $this->getJson("/api/v1/companies/{$third->id}")->assertStatus(403);
+    $this->getJson("/api/v1/companies/{$strange->id}")->assertNotFound();
+    app(CurrentCompany::class)->set($third);
+    $export = Export::query()->forceCreate(['company_id' => $third->id, 'user_id' => $this->owner->id, 'type' => 'backup', 'status' => 'done']);
+    $this->getJson('/api/v1/exports/'.$export->id)->assertNotFound();
+    expect($export->company_id)->toBe($third->id);
+
+    // The owner opens every company, and changes the choice at any time.
+    asApi($this->owner);
+    $this->getJson('/api/v1/companies')->assertJsonCount(3, 'data');
+    $this->putJson('/api/v1/users/'.$user->id, ['company_ids' => [$third->id]])->assertOk()->assertJsonPath('data.companies', [['id' => $third->id, 'name' => 'Third Traders']]);
+    foreach ([[], [$strange->id], [$this->company->id, $strange->id]] as $wrong) {
+        $this->putJson('/api/v1/users/'.$user->id, ['company_ids' => $wrong])->assertStatus(422)->assertJsonValidationErrors('company_ids');
+    }
+    $this->postJson('/api/v1/users', ['name' => 'X', 'email' => 'x@example.com', 'account_role_id' => $user->account_role_id])->assertStatus(422)->assertJsonValidationErrors('company_ids');
+    // Other changes leave the companies alone.
+    $this->putJson('/api/v1/users/'.$user->id, ['name' => 'New name'])->assertOk()->assertJsonCount(1, 'data.companies');
+    $changes = collect(AuditTrail::present($user))->flatMap(fn (array $e) => $e['changes'])->firstWhere('field', 'companies');
+    expect($changes['to'])->toBe('Third Traders')->and($changes['from'])->toBe('ABC Traders, Second Traders');
+
+    asApi($user->fresh());
+    $this->getJson($this->base.'/sales-invoices')->assertStatus(403);
+    $this->getJson("/api/v1/companies/{$third->id}/sales-invoices")->assertOk();
+});
+
+it('opens only the assigned companies on the web', function () {
+    $second = $this->makeCompany($this->owner, attrs: ['name' => 'Second Traders']);
+    $user = staff('Manager', companies: [$this->company->id]);
+    asPanel($user);
+    $this->get('/app')->assertRedirect('/app/'.$this->company->slug);
+    $this->get('/app/'.$this->company->slug)->assertOk()->assertDontSee('Second Traders');
+    $this->get('/app/'.$second->slug)->assertNotFound();
+    $this->get("/app/{$second->slug}/reports/profit-loss/export/pdf")->assertNotFound();
+
+    asPanel($this->owner);
+    Livewire::test(ManageUsers::class)->assertSee('All companies')->mountTableAction('edit', $user)->assertTableActionDataSet(['company_ids' => [$this->company->id]])
+        ->setTableActionData(['company_ids' => []])->callMountedTableAction()->assertHasTableActionErrors(['company_ids'])
+        ->setTableActionData(['company_ids' => [$second->id]])->callMountedTableAction()->assertHasNoTableActionErrors();
+    expect($user->assignedCompanies()->pluck('companies.id')->all())->toBe([$second->id]);
+
+    // Nothing left to open: a page that says so.
+    $user->assignedCompanies()->detach();
+    test()->actingAs($user->fresh());
+    $this->get('/app')->assertStatus(403)->assertSee('No company to open yet')->assertSee('Log out');
+});
+
 it('opens only the allowed pages and menu items on the web', function () {
     $url = '/app/'.$this->company->slug;
     asPanel(staff('Billing operator'));
@@ -283,7 +341,7 @@ it('lets the owner manage users and roles on the web', function () {
     Notification::fake();
     asPanel($this->owner);
     $role = $this->owner->account->roles()->where('name', 'Accountant')->first();
-    Livewire::test(ManageUsers::class)->callAction('create', ['name' => 'Kiran', 'email' => 'kiran@example.com', 'account_role_id' => $role->id])->assertHasNoActionErrors();
+    Livewire::test(ManageUsers::class)->callAction('create', ['name' => 'Kiran', 'email' => 'kiran@example.com', 'account_role_id' => $role->id, 'company_ids' => [$this->company->id]])->assertHasNoActionErrors();
     $user = User::query()->where('email', 'kiran@example.com')->firstOrFail();
     expect($user->account_id)->toBe($this->owner->account_id)->and($user->isOwner())->toBeFalse()->and($user->allows('purchases.create'))->toBeTrue()->and($user->allows('company.use'))->toBeFalse();
     Notification::assertSentTo($user, ResetPassword::class);

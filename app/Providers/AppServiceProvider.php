@@ -9,8 +9,10 @@ use App\Domain\Accounting\MonthLockService;
 use App\Domain\Inventory\FifoStockService;
 use App\Domain\Saas\SignupAlert;
 use App\Domain\TallySync\TallyOutbox;
+use App\Http\Controllers\Web\OpenCompanyController;
 use App\Support\Tenancy\CurrentCompany;
 use Filament\Auth\Events\Registered as FilamentRegistered;
+use Filament\Http\Controllers\RedirectToTenantController;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -26,6 +28,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->scoped(CurrentCompany::class, fn () => new CurrentCompany);
         $this->app->scoped(MonthLockService::class);
+        $this->app->bind(RedirectToTenantController::class, OpenCompanyController::class);
         // Shared, so VoucherService knows when the change it is saving comes from Tally itself.
         $this->app->scoped(TallyOutbox::class);
         $this->app->scoped(FifoStockService::class);

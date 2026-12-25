@@ -35,8 +35,8 @@ final class BackupExportController extends Controller
         /** @var User $user */
         $user = $request->user();
         $record = Export::withoutGlobalScopes()->with('company')->find($export);
-        // Only exports of a company in the signed-in user's own account.
-        abort_if($record === null || $record->company === null || $record->company->account_id !== $user->account_id, 404);
+        // Only exports of a company the signed-in user may open.
+        abort_if($record === null || $record->company === null || ! $user->canAccessTenant($record->company), 404);
 
         return ApiResponse::data($this->actions->toArray($record));
     }

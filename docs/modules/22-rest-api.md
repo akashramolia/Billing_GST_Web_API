@@ -14,7 +14,7 @@ The web repo is the **source of truth** for the API. The Flutter repo (`billing_
 
 ## 2. Envelopes
 Success: `{ "data": ..., "meta": { ... } }`. Paginated `meta`: `{ "current_page", "per_page", "total", "last_page" }`. List params: `page`, `per_page` (≤100, default 25), `search`, `sort` (e.g. `-date`), plus filters.
-Error: `{ "message": "...", "code": "UNBALANCED_VOUCHER", "errors": { "field": ["..."] } }` — `errors` only on 422. Codes used: `VALIDATION_FAILED, UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, CONFLICT, RATE_LIMITED, UNBALANCED_VOUCHER, FY_LOCKED, FY_NOT_FOUND, LEDGER_IN_USE, PRODUCT_IN_USE, GROUP_IN_USE, DUPLICATE_BILL, RETURN_QTY_EXCEEDED, ACCOUNT_SUSPENDED, EMAIL_NOT_VERIFIED, NOT_AVAILABLE, ROLE_FORBIDDEN, USER_INACTIVE, ROLE_IN_USE`.
+Error: `{ "message": "...", "code": "UNBALANCED_VOUCHER", "errors": { "field": ["..."] } }` — `errors` only on 422. Codes used: `VALIDATION_FAILED, UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, CONFLICT, RATE_LIMITED, UNBALANCED_VOUCHER, FY_LOCKED, FY_NOT_FOUND, LEDGER_IN_USE, PRODUCT_IN_USE, GROUP_IN_USE, DUPLICATE_BILL, RETURN_QTY_EXCEEDED, ACCOUNT_SUSPENDED, EMAIL_NOT_VERIFIED, NOT_AVAILABLE, ROLE_FORBIDDEN, COMPANY_NOT_ASSIGNED, USER_INACTIVE, ROLE_IN_USE`.
 HTTP: 200, 201, 204, 401, 403, 404, 409, 422, 429, 500.
 
 ## 3. Endpoints
@@ -112,15 +112,16 @@ User object of `/auth/me` and login gains `is_owner`, `role: {id, name}|null` (n
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/users` | `{id, name, email, mobile, is_owner, is_active, role}`; `meta.totals {count, active}` |
-| POST | `/users` | `name, email, account_role_id`, optional `mobile, password`; without a password they get an email to set one |
-| PUT | `/users/{id}` | any of `name, mobile, account_role_id, is_active`; 422 for the owner |
+| GET | `/users` | `{id, name, email, mobile, is_owner, is_active, role, companies: [{id, name}]}` (`companies` is empty for the owner, who opens all); `meta.totals {count, active}` |
+| POST | `/users` | `name, email, account_role_id, company_ids` (one or more), optional `mobile, password`; without a password they get an email to set one |
+| PUT | `/users/{id}` | any of `name, mobile, account_role_id, company_ids, is_active`; 422 for the owner |
 | DELETE | `/users/{id}` | 204; logs them out and frees the email |
 | POST | `/users/{id}/password-link` | emails a link to set a new password |
 | GET | `/roles` | `{id, name, permissions, users_count}`; `meta.areas [{key, group, label, actions: [{key, label}]}]` |
 | POST, PUT | `/roles`, `/roles/{id}` | `name, permissions`; other actions of an area add `view` |
 | DELETE | `/roles/{id}` | 204; 422 `ROLE_IN_USE` while a user has it |
 
+- `GET /companies` lists only the companies the user may open. 403 `COMPANY_NOT_ASSIGNED` on any other company of the account: reload the list (T-276).
 - 403 `ROLE_FORBIDDEN`: the role does not allow it (any company route, `POST /companies`, business name, delete account).
 - 403 `USER_INACTIVE` on login, 401 `USER_INACTIVE` with an old token: the owner turned the login off.
 - `balance`, `balance_type` and the debit/credit totals of masters are left out when the role may only pick names. `/vouchers`, bill payments and `/reports` list only what the role may view.

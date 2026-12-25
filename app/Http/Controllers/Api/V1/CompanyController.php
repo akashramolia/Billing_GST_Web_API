@@ -44,7 +44,7 @@ final class CompanyController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $companies = Company::query()->with('state')->where('account_id', $request->user()->account_id)->orderBy('name')->get();
+        $companies = $request->user()->accessibleCompanies()->with('state')->orderBy('name')->get();
 
         return ApiResponse::data(CompanyResource::collection($companies)->resolve());
     }

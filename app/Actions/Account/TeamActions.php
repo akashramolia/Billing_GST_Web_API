@@ -23,7 +23,7 @@ final class TeamActions
     /**
      * Without a password the user gets an email with a link to set one.
      *
-     * @param  array{name: string, email: string, mobile?: string|null, password?: string|null, account_role_id: int|string}  $data
+     * @param  array{name: string, email: string, mobile?: string|null, password?: string|null, account_role_id: int|string, company_ids?: array<int|string>}  $data
      */
     public function addUser(User $owner, array $data): User
     {
@@ -32,19 +32,21 @@ final class TeamActions
             throw DomainException::notInPlan('Your plan does not allow more users.');
         }
         $role = $this->role($account, (int) $data['account_role_id']);
+        $companies = $this->companies($account, $data['company_ids'] ?? []);
         $email = Str::lower(trim($data['email']));
         if (User::query()->where('email', $email)->exists()) {
             throw new DomainException('This email already has a login. Use another email.', 'VALIDATION_FAILED', ['email' => ['This email already has a login. Use another email.']]);
         }
         $invite = empty($data['password']);
 
-        $user = DB::transaction(function () use ($account, $role, $data, $email, $invite): User {
+        $user = DB::transaction(function () use ($account, $role, $companies, $data, $email, $invite): User {
             $user = User::query()->make([
                 'account_id' => $account->id, 'name' => $data['name'], 'email' => $email, 'mobile' => $data['mobile'] ?? null,
                 'password' => $invite ? Str::password(32) : (string) $data['password'],
             ]);
             // The owner vouches for the email, as an admin does for a subscriber they add.
             $user->forceFill(['account_role_id' => $role->id, 'is_owner' => false, 'is_active' => true, 'email_verified_at' => now()])->save();
+            $user->assignedCompanies()->sync($companies);
             Audit::saved($user, null);
 
             return $user;
@@ -56,11 +58,12 @@ final class TeamActions
         return $user;
     }
 
-    /** @param array{name?: string, mobile?: string|null, account_role_id?: int|string, is_active?: bool} $data */
+    /** @param array{name?: string, mobile?: string|null, account_role_id?: int|string, company_ids?: array<int|string>, is_active?: bool} $data */
     public function updateUser(User $owner, User $user, array $data): User
     {
         $account = $this->account($owner);
         $this->assertMember($account, $user);
+        $companies = array_key_exists('company_ids', $data) ? $this->companies($account, $data['company_ids']) : null;
         $before = Audit::snapshot($user);
         $user->fill(array_intersect_key($data, array_flip(['name', 'mobile'])));
         if (isset($data['account_role_id'])) {
@@ -69,7 +72,13 @@ final class TeamActions
         if (isset($data['is_active'])) {
             $user->forceFill(['is_active' => (bool) $data['is_active']]);
         }
-        $user->save();
+        DB::transaction(function () use ($user, $companies): void {
+            $user->save();
+            if ($companies !== null) {
+                $user->assignedCompanies()->sync($companies);
+                $user->unsetRelation('assignedCompanies');
+            }
+        });
         if ($user->is_active === false) {
             $user->tokens()->delete();
         }
@@ -87,6 +96,7 @@ final class TeamActions
             Audit::deleted($user);
             Password::deleteToken($user);
             $user->tokens()->delete();
+            $user->assignedCompanies()->detach();
             $user->forceFill([
                 'removed_at' => now(), 'is_active' => false, 'account_role_id' => null, 'mobile' => null,
                 'email' => 'removed.'.$user->id.'@users.invalid', 'password' => Str::password(32), 'remember_token' => null,
@@ -155,6 +165,23 @@ final class TeamActions
     private function role(Account $account, int $id): AccountRole
     {
         return $account->roles()->find($id) ?? throw new DomainException('Choose a role.', 'VALIDATION_FAILED', ['account_role_id' => ['Choose a role.']]);
+    }
+
+    /**
+     * At least one company, once the account has any.
+     *
+     * @param  array<int|string>  $ids
+     * @return list<int>
+     */
+    private function companies(Account $account, array $ids): array
+    {
+        $ids = array_values(array_unique(array_map(intval(...), $ids)));
+        $own = array_values(array_intersect($account->companies()->pluck('id')->map(fn ($id): int => (int) $id)->all(), $ids));
+        if (count($own) !== count($ids) || ($ids === [] && $account->companies()->exists())) {
+            throw new DomainException('Choose at least one company for this user.', 'VALIDATION_FAILED', ['company_ids' => ['Choose at least one company for this user.']]);
+        }
+
+        return $own;
     }
 
     private function assertMember(Account $account, User $user): void

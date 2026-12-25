@@ -94,7 +94,7 @@ it('puts a new sign-up on Free and leaves the admin\'s changes to a plan alone o
 });
 
 it('keeps every feature for those who signed up before the plans', function () {
-    $migration = require database_path('migrations/2026_12_25_190000_keep_existing_subscribers_on_early_plan.php');
+    $migration = require database_path('migrations/2026_12_25_200000_keep_existing_subscribers_on_early_plan.php');
     onPlan('free');
     $migration->up();
     (new PlansSeeder)->run();
@@ -148,7 +148,7 @@ it('limits companies and users', function () {
         ->assertUnprocessable()->assertJsonPath('code', 'NOT_AVAILABLE')->assertJsonPath('message', DomainException::NOT_AVAILABLE);
 
     $add = fn (string $email) => $this->postJson('/api/v1/users', ['name' => 'Staff', 'email' => $email, 'password' => 'password123',
-        'account_role_id' => $this->user->account->roles()->value('id')]);
+        'account_role_id' => $this->user->account->roles()->value('id'), 'company_ids' => [$this->company->id]]);
     $add('a@example.com')->assertUnprocessable()->assertJsonPath('code', 'NOT_AVAILABLE');
     onPlan('silver');
     $add('a@example.com')->assertCreated();
