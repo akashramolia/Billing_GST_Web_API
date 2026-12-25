@@ -45,7 +45,9 @@ final class PanelMenu
             'Outstanding report' => [3, Heroicon::OutlinedClock],
         ],
         'GST utility' => ['Rate-wise reports' => [99, Heroicon::OutlinedChartPie]],
-        'Tools & utilities' => ['Data import & export' => [2, Heroicon::OutlinedArrowsUpDown]],
+        'Tools & utilities' => ['Data import & export' => [2, Heroicon::OutlinedArrowsUpDown],
+            'Data backup & restore' => [3, Heroicon::OutlinedArchiveBox],
+        ],
     ];
 
     /**

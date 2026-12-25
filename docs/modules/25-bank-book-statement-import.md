@@ -16,12 +16,14 @@ The `bank-book` report with its own menu entry: all bank accounts together (with
 1. Choose the bank account (a ledger in the group Bank Accounts) and the PDF (10 MB at most).
 2. A protected PDF is tried with the saved passwords and patterns. If none opens it, the password box appears.
 3. The entries are listed with date, particulars, withdrawal, deposit, balance, a suggested ledger and a status. Nothing is in the books yet.
-4. **Save** makes a Receipt for each deposit and a Payment for each withdrawal, dated as in the statement.
+4. Many at once (Akash 25 Dec): search (every word must be in the text, reference, date, amount, ledger or voucher number; "suspense" finds entries without a ledger), tick the box in the heading to select all shown, choose one ledger and press **Assign ledger**. **Don't save** / **Save these** choose which entries Save takes. A new search clears the selection.
+5. **Save** makes a Receipt for each deposit and a Payment for each withdrawal, dated as in the statement.
 
 ## Rules
+0. Assign ledger also works on entries already saved: the ledger is changed in their voucher through `VoucherService::update` (History, month lock and Tally rules hold). A voucher with several ledgers or settled bills is left as it is, with the reason on the line.
 1. Entries are saved only through `VoucherService::create`, each in its own transaction with a `client_uuid` made from the line, so pressing Save twice makes nothing twice. Month lock and closed years hold: such a line stays in the list with the reason.
 2. Ledger suggestion (`LedgerGuess`): what was chosen before for the same text → a party whose name or mobile is in the text → Cash for ATM / cash entries, bank charges, interest. An entry without a ledger goes to **Suspense A/c** (made when first needed, group Suspense A/c); it can be moved by editing the voucher.
-3. The same entry in an earlier statement of that account = "In books", not saved again. An entry typed by hand (same account, side and amount, within 5 days; 90 days when the cheque / reference number is the same) = matched and left unticked; it can be ticked.
+3. The same entry in an earlier statement of that account = "In books", not saved again. An entry typed by hand (same account, side and amount, within 5 days; 90 days when the cheque / reference number is the same) = matched and not saved unless chosen with "Save these".
 4. Every amount is checked with the balance printed beside it. An entry that does not agree is marked "Check amount" and is not hidden.
 5. If the statement prints another account number than the ledger has, a warning is shown.
 6. The PDF is deleted as soon as it has been read. One that waits for its password is dropped after a day.

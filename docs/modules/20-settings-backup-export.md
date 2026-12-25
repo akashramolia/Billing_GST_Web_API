@@ -17,7 +17,22 @@ Client spec §9: FY selection, numbering, GST config, invoice customisation, bac
 | **Backup (server)** | Automatic daily | spatie/laravel-backup + Hostinger backup; admin sees status |
 | **Backup (subscriber download)** | Settings → Backup (web: Tools → Backup & export) | Download company data as ZIP (XLSX per master + vouchers + lines + entries, plus company.json and a README). Built in the background (`BuildCompanyBackup` job, queue drained by the scheduler), link signed and valid 24 hours, file removed by the daily `model:prune`. Rules in `BackupExportActions`, ZIP in `Domain\Backup\CompanyBackup`. |
 | **Export sales (XML)** (Tally-compatible import format) | Web: Sales invoices list → Export sales (XML), with From, To and Voucher type (T-213 dropped the Tally name from labels); API below | Posted sales invoices in a date range (at most about a year) as a Tally import file, laid out like Tally's own sales export (Item Invoice vouchers with stock items, GST ledgers, round off, bill-wise reference). The file also carries the masters those invoices use (units, custom groups, ledgers, stock items) without opening balances. The Tally voucher type name is a choice (default `Sales`). Rules in `TallySalesExportActions`, XML in `Domain\Export\TallySalesXml` and `TallyMasters`. Sample: `docs/samples/tally-sales-sample.xml`. |
-| **Restore** | — | **Later.** v1: restore is done by support from server backup on request (self-service restore of a multi-tenant DB is risky) |
+| **Company / yearly backup and restore** | Web: Tools & utilities → Data backup & restore (T-244) | See below |
+
+## Backup and restore by the user (T-244)
+- **Company backup** = everything. **Yearly backup** = one financial year: all masters, that year's entries, and the balances, profit and
+  stock of earlier years as opening balances (`BackupData`), so the restored year shows the same reports.
+- The ZIP has Excel files to read and a `data` folder for the restore: one JSON line per record, images, and a manifest signed with the
+  app key. A changed file is refused; so are backups made before 25 Dec 2026.
+- **Restore always makes a new company** in the same account; nothing existing is changed. Upload shows what is in the file, the user
+  confirms the name, the `RestoreCompany` job does the work in one database transaction, then checks row counts and that every voucher
+  balances.
+- `CompanyRestore` copies ledger, stock and bill rows with new ids instead of posting again. This is the only exception to RULES B2 and
+  is allowed because the signature proves PostingEngine wrote them.
+- In a year alone: money received against a bill of another year becomes "on account", and a challan billed in another year is open again.
+- Not in the backup: history, bank statement imports, GSTR-2A / 2B files, Tally sync links, share links.
+- API: `POST /backup-export {financial_year_id?}`; `POST /restores` (multipart `file`), `POST /restores/{id}/start {name}`,
+  `GET /restores/{id}` → `status: checked|queued|running|done|failed`, `company_id` when done.
 
 ## Rules
 1. Settings stored in `companies.settings` JSON with typed accessor + defaults in `config/billing.php`.

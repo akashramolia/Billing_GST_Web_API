@@ -33,6 +33,9 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Livewire stops uploads at 12 MB by default; a backup to restore can be larger. Every form still sets its own limit.
+        config(['livewire.temporary_file_upload.rules' => ['required', 'file', 'max:'.config('billing.restore_max_kb')]]);
+
         // Rate limits (SECURITY §10).
         RateLimiter::for('api', fn (Request $r) => Limit::perMinute(120)->by($r->user()?->id ?: $r->ip()));
         RateLimiter::for('auth', fn (Request $r) => Limit::perMinute(10)->by($r->ip()));

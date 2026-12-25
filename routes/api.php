@@ -20,6 +20,7 @@ use App\Http\Controllers\Api\V1\MonthLockController;
 use App\Http\Controllers\Api\V1\ProductController;
 use App\Http\Controllers\Api\V1\PurchaseBillPdfController;
 use App\Http\Controllers\Api\V1\ReportController;
+use App\Http\Controllers\Api\V1\RestoreController;
 use App\Http\Controllers\Api\V1\SalesmanController;
 use App\Http\Controllers\Api\V1\TallyConnectorController;
 use App\Http\Controllers\Api\V1\TallyExportController;
@@ -214,6 +215,7 @@ Route::name('api.')->group(function () {
             Route::post('bank-statements', [BankStatementController::class, 'store'])->middleware('throttle:exports');
             Route::get('bank-statements/{bankStatement}', [BankStatementController::class, 'show']);
             Route::post('bank-statements/{bankStatement}/password', [BankStatementController::class, 'password'])->middleware('throttle:exports');
+            Route::put('bank-statements/{bankStatement}/lines', [BankStatementController::class, 'updateLines']);
             Route::put('bank-statements/{bankStatement}/lines/{line}', [BankStatementController::class, 'updateLine'])->whereNumber('line');
             Route::post('bank-statements/{bankStatement}/commit', [BankStatementController::class, 'commit']);
             Route::delete('bank-statements/{bankStatement}', [BankStatementController::class, 'destroy']);
@@ -221,6 +223,10 @@ Route::name('api.')->group(function () {
             Route::get('gst-statements', [GstStatementController::class, 'index']);
             Route::post('gst-statements', [GstStatementController::class, 'store'])->middleware('throttle:exports');
             Route::delete('gst-statements/{gstStatement}', [GstStatementController::class, 'destroy']);
+
+            Route::post('restores', [RestoreController::class, 'store'])->middleware('throttle:exports');
+            Route::post('restores/{restore}/start', [RestoreController::class, 'start'])->whereNumber('restore')->middleware('throttle:exports');
+            Route::get('restores/{restore}', [RestoreController::class, 'show'])->whereNumber('restore');
 
             Route::post('imports', [ImportController::class, 'store']);
             Route::get('imports/{import}', [ImportController::class, 'show']);

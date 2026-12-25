@@ -65,6 +65,9 @@ Every app request should send `X-App-Platform: android|ios` and `X-App-Version: 
 - Voucher lines: `is_other_charge` (bool): a charge after tax on a bill from Tally (freight, TDS). No product, `taxable_amount` 0, the amount (can be negative) is in `line_total`, the name in `description` / `ledger_name`.
 - `/tally-connector/*` is for the Windows connector only (module 24).
 
+### Backup and restore (T-244, module 20), under `/companies/{company}`
+`POST /backup-export` takes an optional `financial_year_id` for a yearly backup. `POST /restores` multipart `file` (ZIP) → `{id, status: checked, kind: company|year, year, company, gstin, name (suggested), made_at, vouchers, ledgers, products}`. `POST /restores/{id}/start {name}` → 202. `GET /restores/{id}` until `status` is `done` (`company_id`) or `failed` (`error`).
+
 ### GSTR-2A / 2B files (T-243, module 27), under `/companies/{company}/gst-statements`
 `GET` lists the uploaded months. `POST` multipart `kind=2a|2b`, `file`, optional `month=YYYY-MM` (used when the file names none) → `{id, kind, month, file_name, lines_count}`; replaces the same month. `DELETE /{id}`. The comparison is the report `gstr-2a` / `gstr-2b`.
 
@@ -78,6 +81,7 @@ Only while an admin has the subscriber open (impersonation token); everyone else
 | GET | `/{id}` | Statement with its lines and totals |
 | POST | `/{id}/password` | `password`; wrong → `422 PDF_PASSWORD_WRONG` |
 | PUT | `/{id}/lines/{line}` | `counter_ledger_id` (null = Suspense A/c), `selected` |
+| PUT | `/{id}/lines` | Many at once: `line_ids[]` with `counter_ledger_id` (also moves saved entries) or `selected`; `meta.result` = `changed`, `skipped` (not going to be saved), `failed` (reason in the line's `error`) |
 | POST | `/{id}/commit` | Saves the ticked lines; `meta.result` = `imported`, `failed`, `suspense` |
 | DELETE | `/{id}` | Drops a statement that is not saved |
 

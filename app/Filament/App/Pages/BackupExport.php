@@ -9,7 +9,6 @@ use App\Filament\Support\Totals;
 use App\Models\Company;
 use App\Models\Export;
 use App\Models\User;
-use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
@@ -21,20 +20,23 @@ use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use UnitEnum;
 
-/** Backup & export (module 20; the app's Settings → Backup & export): daily server backup note and company data ZIP. */
+/** Company backup (module 20): daily server backup note and the company data ZIP. YearlyBackup is the same for one year. */
 class BackupExport extends Page implements HasTable
 {
     use InteractsWithTable;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedArchiveBoxArrowDown;
+    /** Backups of one financial year instead of the whole company. */
+    protected const YEARLY = false;
 
     protected static string|UnitEnum|null $navigationGroup = 'Tools & utilities';
 
-    protected static ?string $navigationLabel = 'Backup & Excel export';
+    protected static ?string $navigationParentItem = 'Data backup & restore';
 
-    protected static ?int $navigationSort = 3;
+    protected static ?string $navigationLabel = 'Company backup';
 
-    protected static ?string $title = 'Backup & export';
+    protected static ?int $navigationSort = 1;
+
+    protected static ?string $title = 'Company backup';
 
     protected static ?string $slug = 'backup';
 
@@ -43,7 +45,7 @@ class BackupExport extends Page implements HasTable
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('export')->label('Download company data (ZIP)')->icon(Heroicon::OutlinedArrowDownTray)
+            Action::make('export')->label('Back up this company (ZIP)')->icon(Heroicon::OutlinedArrowDownTray)
                 ->action(function (): void {
                     /** @var Company $company */
                     $company = Filament::getTenant();
@@ -61,14 +63,15 @@ class BackupExport extends Page implements HasTable
         $actions = app(BackupExportActions::class);
 
         return $table
-            ->query(Export::query()->where('type', Export::TYPE_COMPANY_BACKUP))
+            ->query(Export::query()->with('financialYear')->where('type', Export::TYPE_COMPANY_BACKUP)->whereNull('financial_year_id', not: static::YEARLY))
             ->defaultSort('id', 'desc')
             ->poll('5s')
             ->paginated([5, 10])
             ->emptyStateHeading('No downloads yet')
-            ->emptyStateDescription('Use "Download company data (ZIP)" to get an Excel copy of all your records.')
+            ->emptyStateDescription('Use the button above. The ZIP has Excel files to read, and can be restored later.')
             ->columns([
                 TextColumn::make('created_at')->label('Requested')->dateTime('d-m-Y h:i A'),
+                TextColumn::make('financialYear.label')->label('Financial year')->visible(static::YEARLY),
                 TextColumn::make('status')->badge()->summarize(Totals::count('Exports'))
                     ->state(fn (Export $record): string => $actions->toArray($record)['status'])
                     ->formatStateUsing(fn (string $state): string => match ($state) {

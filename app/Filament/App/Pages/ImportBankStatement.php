@@ -53,6 +53,15 @@ class ImportBankStatement extends Page implements HasForms
 
     public string $passwordError = '';
 
+    /** Shows only the entries with all these words in them. */
+    public string $search = '';
+
+    /** @var list<int|string> entries picked for "Assign ledger" */
+    public array $picked = [];
+
+    /** Ledger for all picked entries. */
+    public string $head = '';
+
     public static function canAccess(): bool
     {
         return BankStatementService::allowed();
@@ -140,9 +149,48 @@ class ImportBankStatement extends Page implements HasForms
         $this->changeLine($lineId, ['counter_ledger_id' => $ledger?->id], $service);
     }
 
-    public function setSelected(int $lineId, bool $selected, BankStatementService $service): void
+    /** Entries that are no longer shown must not stay picked. */
+    public function updatedSearch(): void
     {
-        $this->changeLine($lineId, ['selected' => $selected], $service);
+        $this->picked = [];
+    }
+
+    public function assignHead(BankStatementService $service): void
+    {
+        $statement = $this->statement() ?? abort(404);
+        $name = trim($this->head);
+        $ledger = Ledger::query()->where('name', $name)->first();
+        if ($ledger === null) {
+            Notification::make()->danger()->title($name === '' ? 'Choose the ledger first.' : 'There is no ledger named "'.$name.'". Pick one from the list.')->send();
+
+            return;
+        }
+        /** @var User|null $user */
+        $user = Auth::user();
+        try {
+            $r = $service->assign(Records::company(), $statement, $this->pickedIds(), $ledger->id, $user);
+        } catch (DomainException $e) {
+            Notification::make()->danger()->title($e->getMessage())->send();
+
+            return;
+        }
+        $this->reset('picked', 'head');
+        $body = trim(($r['skipped'] > 0 ? $r['skipped'].' left out, because they will not be saved. ' : '').($r['failed'] > 0 ? $r['failed'].' could not be changed; the reason is shown on each.' : ''));
+        $note = Notification::make()->title($r['changed'].' '.($r['changed'] === 1 ? 'entry' : 'entries').' moved to '.$ledger->name.'.')->body($body !== '' ? $body : null);
+        ($r['failed'] > 0 ? $note->warning()->persistent() : $note->success())->send();
+    }
+
+    /** Whether Save takes the picked entries. */
+    public function choosePicked(bool $save, BankStatementService $service): void
+    {
+        $service->choose($this->statement() ?? abort(404), $this->pickedIds(), $save);
+        $this->reset('picked');
+    }
+
+    /** @return list<int> */
+    private function pickedIds(): array
+    {
+        return array_values(array_map(intval(...), $this->picked));
     }
 
     /** @param array{counter_ledger_id?: int|null, selected?: bool} $change */
@@ -191,13 +239,13 @@ class ImportBankStatement extends Page implements HasForms
 
     public function open(int $id): void
     {
-        $this->reset('password', 'passwordError');
+        $this->reset('password', 'passwordError', 'search', 'picked', 'head');
         $this->statementId = BankStatement::query()->findOrFail($id)->id;
     }
 
     public function close(): void
     {
-        $this->reset('statementId', 'password', 'passwordError');
+        $this->reset('statementId', 'password', 'passwordError', 'search', 'picked', 'head');
     }
 
     public function statement(): ?BankStatement
@@ -209,6 +257,35 @@ class ImportBankStatement extends Page implements HasForms
     public function lines(BankStatement $statement): Collection
     {
         return $statement->lines()->with(['counterLedger', 'voucher'])->get();
+    }
+
+    /**
+     * Entries that have every word of the search in their text, number, date, amount or ledger.
+     *
+     * @param  Collection<int, BankStatementLine>  $lines
+     * @return Collection<int, BankStatementLine>
+     */
+    public function found(Collection $lines): Collection
+    {
+        $words = preg_split('/\s+/', mb_strtolower(trim($this->search)), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        if ($words === []) {
+            return $lines;
+        }
+
+        return $lines->filter(function (BankStatementLine $l) use ($words): bool {
+            $text = mb_strtolower(implode(' ', [
+                $l->narration, $l->reference, $l->date->format('d-m-Y'), $l->amount(), Money::format($l->amount()),
+                $l->counterLedger->name ?? 'Suspense A/c', $l->voucher?->voucher_number,
+            ]));
+
+            foreach ($words as $word) {
+                if (! str_contains($text, $word)) {
+                    return false;
+                }
+            }
+
+            return true;
+        })->values();
     }
 
     /** @param Collection<int, BankStatementLine> $lines @return array{withdrawal: string, deposit: string, ready: int, blank: int, in_books: int, unproved: int} */
