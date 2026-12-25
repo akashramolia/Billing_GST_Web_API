@@ -43,6 +43,7 @@
 | [`modules/27-gst-returns.md`](modules/27-gst-returns.md) | GSTR-1, IFF, GSTR-3B, GSTR-2A / 2B | Which bill goes in which table, how portal files are read and matched |
 | [`modules/28-eway-bill-einvoice.md`](modules/28-eway-bill-einvoice.md) | E-way bill, e-invoice (IRN) | Files for the portals, what is checked, cancel rules, why a bill can't be changed |
 | [`modules/29-purchase-bill-from-pdf.md`](modules/29-purchase-bill-from-pdf.md) | Purchase from a PDF | Reading supplier bills, matching, API |
+| [`modules/31-online-sales-import.md`](modules/31-online-sales-import.md) | Meesho and Flipkart sales and returns, `sales_channel` bills | Files, state-wise merge, credit notes, GSTR-1 treatment, what is not confirmed |
 
 ## 2. Product facts
 

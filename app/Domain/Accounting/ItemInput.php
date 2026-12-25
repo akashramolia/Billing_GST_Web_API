@@ -24,7 +24,7 @@ final readonly class ItemInput
         public ?string $narration = null,
         public ?string $hsnSac = null,
         public array $allocations = [],
-        /** Taxable amount exactly as booked in the other program (Tally sync only; never from a request). */
+        /** Taxable amount exactly as in the other program or file (Tally sync and Meesho import only; never from a request). */
         public ?string $taxable = null,
         /** Post this product line to this sales/purchase ledger (Tally sync only; never from a request). */
         public ?int $postTo = null,

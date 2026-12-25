@@ -82,6 +82,7 @@ final class Gstr1
             ->orderBy('date')->orderBy('id')->get();
         $b2cs = $nil = $hsn = [];
         $noHsn = $badGstin = $noState = [];
+        $online = $vouchers->whereNotNull('sales_channel');
 
         foreach ($vouchers as $v) {
             $isNote = $v->voucher_type === VoucherType::CreditNote;
@@ -167,17 +168,26 @@ final class Gstr1
                 $this->notes[] = $text.implode(', ', array_slice($numbers, 0, 5)).($more > 0 ? " and {$more} more" : '');
             }
         }
+        if ($online->isNotEmpty() && $this->period->type !== 'iff') {
+            $net = Money::sum($online->map(fn (Voucher $v): BigDecimal => $v->voucher_type === VoucherType::CreditNote ? Money::of($v->taxable_total)->negated() : Money::of($v->taxable_total)));
+            $this->notes[] = 'Sales through '.$online->pluck('sales_channel')->unique()->map(fn (string $c): string => ucfirst($c))->sort()->implode(' and ').' ('.Money::format($net).' taxable, less returns) are in table 7. On the portal also fill table 14 (sales through e-commerce operators) and add the invoice numbers given by them to table 13; they are not in this file.';
+        }
     }
 
-    /** GSTIN printed on the bill, else the party's own. */
+    /** GSTIN printed on the bill, else the party's own. A marketplace bill (module 31) adds up sales to unregistered buyers, so it has none. */
     public static function gstin(Voucher $v): ?string
     {
+        if ($v->sales_channel !== null) {
+            return null;
+        }
+
         return GstinValidator::normalize($v->billing_gstin ?: $v->party?->gstin) ?: null;
     }
 
     private function isLarge(?Voucher $bill): bool
     {
-        return $bill !== null && $bill->is_interstate && Money::of($bill->grand_total)->isGreaterThan(self::B2CL_ABOVE);
+        // A marketplace bill is the total of many small sales, so its own total says nothing about their size.
+        return $bill !== null && $bill->sales_channel === null && $bill->is_interstate && Money::of($bill->grand_total)->isGreaterThan(self::B2CL_ABOVE);
     }
 
     /**
@@ -203,7 +213,7 @@ final class Gstr1
     {
         $out = [];
         foreach ([1 => ['Invoices for outward supply', VoucherType::Sales], 5 => ['Credit notes', VoucherType::CreditNote]] as $code => [$label, $type]) {
-            $series = Voucher::query()->ofType($type)->whereBetween('date', [$this->period->from->toDateString(), $this->period->to->toDateString()])
+            $series = Voucher::query()->ofType($type)->whereNull('sales_channel')->whereBetween('date', [$this->period->from->toDateString(), $this->period->to->toDateString()])
                 ->groupBy('series_id')->selectRaw('series_id, min(number_seq) as first_seq, max(number_seq) as last_seq')->orderBy('series_id')->toBase()->get();
             foreach ($series as $s) {
                 $number = fn (int $seq): string => (string) Voucher::query()->where('series_id', $s->series_id)->where('number_seq', $seq)->value('voucher_number');

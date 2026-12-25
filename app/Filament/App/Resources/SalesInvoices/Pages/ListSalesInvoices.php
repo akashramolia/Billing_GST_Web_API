@@ -6,6 +6,8 @@ namespace App\Filament\App\Resources\SalesInvoices\Pages;
 
 use App\Actions\Export\TallySalesExportActions;
 use App\Domain\Access\Access;
+use App\Filament\App\Pages\ImportFlipkart;
+use App\Filament\App\Pages\ImportMeesho;
 use App\Filament\App\Pages\ImportSalesXml;
 use App\Filament\App\Resources\SalesInvoices\SalesInvoiceResource;
 use App\Filament\App\Support\DateInput;
@@ -13,6 +15,7 @@ use App\Filament\App\Support\WorkingYear;
 use App\Models\Company;
 use App\Models\User;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\CreateAction;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\TextInput;
@@ -56,6 +59,10 @@ class ListSalesInvoices extends ListRecords
                 }),
             Action::make('importXml')->label('Import sales (XML)')->visible(fn (): bool => ImportSalesXml::canAccess())->icon(Heroicon::OutlinedArrowUpTray)->color('gray')
                 ->url(fn (): string => ImportSalesXml::getUrl(['only' => 'sales'])),
+            ActionGroup::make([
+                Action::make('importMeesho')->label('Meesho')->icon(Heroicon::OutlinedShoppingBag)->url(fn (): string => ImportMeesho::getUrl()),
+                Action::make('importFlipkart')->label('Flipkart')->icon(Heroicon::OutlinedShoppingBag)->url(fn (): string => ImportFlipkart::getUrl()),
+            ])->label('Import online sales')->visible(fn (): bool => ImportMeesho::canAccess())->icon(Heroicon::OutlinedShoppingBag)->color('gray')->button(),
             CreateAction::make(),
         ];
     }

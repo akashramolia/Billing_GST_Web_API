@@ -41,6 +41,7 @@ class Voucher extends Model
             'is_interstate' => 'boolean',
             'reverse_charge' => 'boolean',
             'itc_eligible' => 'boolean',
+            'moves_stock' => 'boolean',
             'taxable_total' => 'decimal:2',
             'cgst_total' => 'decimal:2',
             'sgst_total' => 'decimal:2',

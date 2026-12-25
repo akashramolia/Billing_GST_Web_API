@@ -260,6 +260,8 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | T-266 | Purchase bill from PDF: read bills drawn in pieces (Crystal Reports) and charges below the table | 29 | P1 | Review | 100% | Akash 25 Dec, "Not working for this bill" |
 | T-273 | Charges on a purchase bill (loading, forwarding, freight, packing) go to an expense ledger, not to a product: PDF import, purchase form, API | 12, 29 | P1 | Review | 100% | Akash 25 Dec: "charges consider as product, it should goest to charges ladger". `ChargeLedgers`; ledger names are our choice. Bills imported before stay as they are until edited |
 | T-261 | Work with private GitHub repositories: server deploy key, connector download from our own site, fewer CI minutes | 24 | P1 | Review | 90% | Akash 25 Dec. Akash adds the deploy key and switches the repositories |
+| T-260 | Import Meesho sales and sales returns (Akash 25 Dec): state-wise merge, returns taken off, B2C small, party "Online Selling Through Meesho", products "Product HSN 6109@5%" | 31 | P1 | Review | 90% | Web + API. Headings are from published guides: check with a real Meesho file. GST 3% (jewellery) must first be added in GST tax masters. App screen not built |
+| T-267 | Import the Flipkart sales report (Akash 25 Dec): state-wise, returns taken off by Event Type, party "Online Selling Through Flipkart" | 31 | P1 | Review | 90% | Web + API, checked with a real report. Cash Back Report left out (Akash 25 Dec). App screen not built |
 | T-200 | Paid plans + Razorpay + trials + limit enforcement | 02, 23 | P2 | Todo | 0% | |
 | T-201 | Multi-user with roles and permissions (Akash 25 Dec, "Add functionality of Multi users with roles and permission"): the owner adds users, each with a role; web, API and app enforce it | 30 | P0 | Review | 100% | Our choices, not confirmed by Akash: the four starter roles, what stays with the owner, one role for all companies |
 | T-202 | GSTR-1 report + JSON export, GSTR-3B summary | 16, 23 | P2 | Done | 100% | Done in T-243 |
@@ -305,6 +307,8 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | 2026-12-25 | T-271: collapsible menu, Cash book and Bank book under Accounting voucher. |
 | 2026-12-25 | T-272: Export XML and Import XML for masters and every kind of entry; an asset bought with GST on a purchase entry now also comes in through the Tally sync. |
 | 2026-12-25 | T-247: purchase bill from the supplier's PDF (module 29), web + API. |
+| 2026-12-25 | T-267: import of a month of Flipkart sales less returns (module 31). |
+| 2026-12-25 | T-260: import of a month of Meesho sales less returns, one B2C small bill per state (module 31). |
 | 2026-12-25 | T-244: yearly backup, company restore and yearly restore (module 20). |
 | 2026-12-25 | T-243: GSTR-1 (monthly, IFF, quarterly), GSTR-3B, GSTR-2A / 2B matching, files for the GST portal (module 27). |
 | 2026-12-25 | T-239..T-242: salesmen and salesman-wise report, delivery / purchase challan, proforma, stock voucher, GST expense and fixed asset vouchers (module 26). |
