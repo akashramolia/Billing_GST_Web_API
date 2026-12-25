@@ -52,9 +52,9 @@
 - **Repos:** this one (`billing_gst_web_api`: Laravel web + admin + API) and `billing_gst_app` (Flutter Android/iOS, uses this API, published under Akash's own store accounts).
 - **Who uses what:** Platform owner → Admin panel (`/billing/admin`). Subscriber businesses → web panel (`/billing/app`) and mobile app. Subscribers' own customers/suppliers **never log in**.
 - **Plans:** Free only now, no trial, no payments. Plans/subscriptions tables + `PlanGate` exist for later.
-- **Multi-company per subscriber:** yes. One login (email + password) per subscriber; no per-user permissions in v1.
+- **Multi-company per subscriber:** yes. The owner can add users, each with an email login and a role (module 30, 25 Dec 2026).
 - **App v1:** online-only (no SQLite/offline sync), same features as web.
-- **Not now:** e-Invoice, e-Way bill, composition, TCS/TDS, cess, batch/expiry, thermal printer, multi-user roles, payments.
+- **Not now:** e-Invoice, e-Way bill, composition, TCS/TDS, cess, batch/expiry, thermal printer, payments.
 - **Stock valuation:** FIFO.
 - **Invoice formats:** selectable by the subscriber.
 - **Import:** Excel masters import is P0 (needed before launch); Tally import later.

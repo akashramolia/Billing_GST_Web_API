@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\App\Resources\Products;
 
 use App\Domain\Inventory\FifoStockService;
+use App\Filament\App\Support\LimitedResource;
 use App\Filament\App\Support\QuickCreate;
 use App\Filament\Support\Totals;
 use App\Models\GstRate;
@@ -33,6 +34,8 @@ use UnitEnum;
 /** Product / service master (module 07). */
 class ProductResource extends Resource
 {
+    use LimitedResource;
+
     protected static ?string $model = Product::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCube;
@@ -42,6 +45,11 @@ class ProductResource extends Resource
     protected static ?int $navigationSort = 5;
 
     protected static ?string $recordTitleAttribute = 'name';
+
+    public static function roleArea(): string
+    {
+        return 'products';
+    }
 
     public static function form(Schema $schema): Schema
     {
@@ -103,7 +111,7 @@ class ProductResource extends Resource
                 Filter::make('low_stock')->label('Low stock only')->toggle()
                     ->query(fn (Builder $query) => $query->whereIn('products.id', Product::query()->lowStock()->select('products.id'))),
             ])
-            ->recordActions([EditAction::make()]);
+            ->recordActions([EditAction::make()->label(fn (): string => static::may('edit') ? 'Edit' : 'View')->authorize(fn (): bool => static::may('view'))]);
     }
 
     public static function getPages(): array

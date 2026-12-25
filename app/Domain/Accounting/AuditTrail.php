@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Accounting;
 
 use App\Models\AccountGroup;
+use App\Models\AccountRole;
 use App\Models\Ledger;
 use App\Models\Product;
 use App\Models\ProductCategory;
@@ -30,9 +31,11 @@ final class AuditTrail
         'id', 'company_id', 'account_id', 'created_at', 'updated_at', 'deleted_at', 'created_by', 'updated_by',
         'client_uuid', 'number_seq', 'series_id', 'financial_year_id', 'items', 'gst_applicable', 'is_system',
         'system_key', 'sort', 'cancelled_at', 'voucher_id', 'line_no', 'logo_path', 'signature_path', 'qr_path',
+        'theme', 'last_login_at', 'email_verified_at', 'is_platform_admin', 'is_owner', 'removed_at',
     ];
 
     private const LABELS = [
+        'account_role_id' => 'Role',
         'party_ledger_id' => 'Party', 'cash_bank_ledger_id' => 'Cash / bank', 'main_ledger_id' => 'Ledger',
         'group_id' => 'Group', 'parent_id' => 'Under', 'category_id' => 'Category', 'unit_id' => 'Unit',
         'state_id' => 'State', 'place_of_supply_state_id' => 'Place of supply', 'original_voucher_id' => 'Against voucher',
@@ -52,7 +55,7 @@ final class AuditTrail
         'group_id' => [AccountGroup::class, 'name'], 'category_id' => [ProductCategory::class, 'name'],
         'product_id' => [Product::class, 'name'], 'unit_id' => [Unit::class, 'code'],
         'state_id' => [State::class, 'name'], 'place_of_supply_state_id' => [State::class, 'name'],
-        'original_voucher_id' => [Voucher::class, 'voucher_number'],
+        'original_voucher_id' => [Voucher::class, 'voucher_number'], 'account_role_id' => [AccountRole::class, 'name'],
     ];
 
     private const EVENTS = ['created' => 'Created', 'updated' => 'Edited', 'cancelled' => 'Cancelled', 'deleted' => 'Deleted',
@@ -61,7 +64,11 @@ final class AuditTrail
     /** @var array<string, ?string> */
     private array $names = [];
 
-    /** Audit entries of a record, newest first. @return Collection<int, Activity> */
+    /**
+     * Audit entries of a record, newest first.
+     *
+     * @return Collection<int, Activity>
+     */
     public static function of(Model $model): Collection
     {
         return Activity::query()->where('subject_type', $model::class)->where('subject_id', $model->getKey())
@@ -199,7 +206,11 @@ final class AuditTrail
         };
     }
 
-    /** Nested arrays (company settings) become "settings.key". @param array<string, mixed> $data @return array<string, mixed> */
+    /**
+     * Nested arrays (company settings) become "settings.key". @param array<string, mixed> $data
+     *
+     * @return array<string, mixed>
+     */
     private static function flatten(array $data, string $prefix = ''): array
     {
         $out = [];

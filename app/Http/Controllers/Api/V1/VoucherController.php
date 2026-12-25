@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Domain\Access\Permissions;
 use App\Domain\Accounting\AuditTrail;
 use App\Domain\Accounting\VoucherInput;
 use App\Domain\Accounting\VoucherService;
@@ -13,6 +14,7 @@ use App\Http\Resources\ApiResponse;
 use App\Http\Resources\VoucherResource;
 use App\Models\Company;
 use App\Models\SharedLink;
+use App\Models\User;
 use App\Models\Voucher;
 use App\Pdf\InvoiceDesigns;
 use App\Pdf\VoucherPdf;
@@ -160,6 +162,7 @@ final class VoucherController extends Controller
         $type = $this->type($request);
         $q = Voucher::query()->with(['party', 'billedIn'])
             ->when($type, fn ($q) => $q->where('voucher_type', $type->value))
+            ->whereIn('voucher_type', Permissions::visibleTypes($this->user($request)))
             ->when($request->filled('from'), fn ($q) => $q->where('date', '>=', $request->string('from')->toString()))
             ->when($request->filled('to'), fn ($q) => $q->where('date', '<=', $request->string('to')->toString()))
             ->when($request->filled('fy'), fn ($q) => $q->whereHas('financialYear', fn ($f) => $f->where('label', $request->string('fy')->toString())))
@@ -254,6 +257,8 @@ final class VoucherController extends Controller
         $ids = $request->validate(['voucher_ids' => ['required', 'array', 'min:1', 'max:100'], 'voucher_ids.*' => ['integer']])['voucher_ids'];
         $vouchers = Voucher::query()->whereIn('id', $ids)->orderBy('date')->orderBy('id')->get()->all();
         abort_if($vouchers === [] || count($vouchers) !== count(array_unique($ids)), 404);
+        $seen = Permissions::visibleTypes($this->user($request));
+        abort_if(array_filter($vouchers, fn (Voucher $v): bool => ! in_array($v->voucher_type->value, $seen, true)) !== [], 404);
 
         return ApiResponse::data($this->service->billPayload($vouchers));
     }
@@ -308,6 +313,14 @@ final class VoucherController extends Controller
         $sharedLink->update(['revoked_at' => now()]);
 
         return response()->json(null, 204);
+    }
+
+    private function user(Request $request): User
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        return $user;
     }
 
     private function assertType(Request $request, Voucher $voucher): void

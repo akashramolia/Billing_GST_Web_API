@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Saas;
 
+use App\Domain\Access\Permissions;
 use App\Models\Account;
 use App\Models\Plan;
 use App\Models\Subscription;
@@ -35,13 +36,20 @@ final class AccountProvisioner
                 'ends_at' => null,
             ]);
 
-            return User::query()->create([
+            foreach (Permissions::defaults() as $name => $permissions) {
+                $account->roles()->create(['name' => $name, 'permissions' => $permissions]);
+            }
+
+            $user = User::query()->make([
                 'account_id' => $account->id,
                 'name' => $data['name'],
                 'email' => $data['email'],
                 'mobile' => $data['mobile'] ?? null,
                 'password' => $data['password'],
             ]);
+            $user->forceFill(['is_owner' => true])->save();
+
+            return $user;
         });
     }
 }

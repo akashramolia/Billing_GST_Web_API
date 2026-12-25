@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\App\Pages;
 
+use App\Domain\Access\Access;
 use App\Domain\Exceptions\DomainException;
 use App\Domain\Gst\Returns\GstStatementFile;
 use App\Domain\Gst\Returns\ReturnPeriod;
@@ -34,7 +35,7 @@ class GstReports extends Reports
 
     public function uploadStatementAction(): Action
     {
-        return Action::make('uploadStatement')->outlined()->icon(Heroicon::OutlinedArrowUpTray)
+        return Action::make('uploadStatement')->visible(fn (): bool => Access::can('gst_reports.edit'))->outlined()->icon(Heroicon::OutlinedArrowUpTray)
             ->label(fn (): string => 'Upload '.(GstStatement::KINDS[$this->statementKind() ?? '2b']).' file')
             ->modalSubmitActionLabel('Upload')
             ->modalDescription('On the GST portal open the return month, choose Download, then "Generate JSON file to download". Upload that file here. A new file for the same month replaces the earlier one.')

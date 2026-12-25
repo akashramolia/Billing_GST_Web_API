@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\App\Pages;
 
 use App\Actions\Gst\EInvoiceActions;
+use App\Filament\App\Support\LimitedPage;
 use App\Filament\App\Support\PortalTablePage;
 use App\Filament\Support\Totals;
 use App\Models\EInvoice;
@@ -14,6 +15,8 @@ use Filament\Tables\Table;
 /** Billing → E-invoice → Cancel (module 28). */
 class EInvoiceCancel extends PortalTablePage
 {
+    use LimitedPage;
+
     protected static ?string $navigationParentItem = 'E-invoice';
 
     protected static ?string $navigationLabel = 'Cancel e-invoice';
@@ -23,6 +26,11 @@ class EInvoiceCancel extends PortalTablePage
     protected static ?string $title = 'Cancel e-invoice';
 
     protected static ?string $slug = 'e-invoice-cancel';
+
+    public static function roleNeeds(): string
+    {
+        return 'eway.delete';
+    }
 
     public function table(Table $table): Table
     {

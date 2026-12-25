@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\App\Pages\Tenancy;
 
 use App\Actions\Masters\CompanyActions;
+use App\Domain\Access\Access;
 use App\Filament\App\Support\CompanyFields;
 use App\Filament\Concerns\RunsDomainActions;
 use App\Models\Company;
@@ -23,6 +24,11 @@ use Illuminate\Database\Eloquent\Model;
 class EditCompany extends EditTenantProfile
 {
     use RunsDomainActions;
+
+    public static function canView(Model $tenant): bool
+    {
+        return parent::canView($tenant) && Access::can('company.use');
+    }
 
     public static function getLabel(): string
     {
@@ -52,7 +58,7 @@ class EditCompany extends EditTenantProfile
     {
         return [
             Action::make('deleteCompany')->label('Delete company')->color('danger')->icon('heroicon-o-trash')
-                ->visible(fn () => ! Voucher::withoutGlobalScopes()->where('company_id', $this->tenant->getKey())->exists())
+                ->visible(fn () => Access::owner() && ! Voucher::withoutGlobalScopes()->where('company_id', $this->tenant->getKey())->exists())
                 ->requiresConfirmation()
                 ->modalHeading('Delete this company?')
                 ->modalDescription('This removes the company with its ledgers, products and settings. It has no vouchers yet. This cannot be undone.')

@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Filament\App\Pages;
 
 use App\Actions\Backup\RestoreActions;
+use App\Domain\Access\Permissions;
 use App\Domain\Exceptions\DomainException;
+use App\Filament\App\Support\LimitedPage;
 use App\Filament\Support\Records;
 use App\Models\Company;
 use App\Models\Import;
@@ -25,6 +27,7 @@ use UnitEnum;
 class RestoreCompany extends Page implements HasForms
 {
     use InteractsWithForms;
+    use LimitedPage;
 
     protected static string|UnitEnum|null $navigationGroup = 'Tools & utilities';
 
@@ -47,6 +50,11 @@ class RestoreCompany extends Page implements HasForms
     public ?int $importId = null;
 
     public string $name = '';
+
+    public static function roleNeeds(): string
+    {
+        return Permissions::OWNER;
+    }
 
     public function mount(): void
     {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\App\Pages\Tenancy;
 
 use App\Actions\Masters\CompanyActions;
+use App\Domain\Access\Access;
 use App\Filament\App\Support\CompanyFields;
 use App\Filament\Concerns\RunsDomainActions;
 use Filament\Pages\Tenancy\RegisterTenant;
@@ -14,6 +15,12 @@ use Illuminate\Database\Eloquent\Model;
 class RegisterCompany extends RegisterTenant
 {
     use RunsDomainActions;
+
+    /** Only the owner adds companies. */
+    public static function canView(): bool
+    {
+        return parent::canView() && Access::owner();
+    }
 
     public static function getLabel(): string
     {

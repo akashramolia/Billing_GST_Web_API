@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\App\Widgets;
 
+use App\Domain\Access\Access;
 use App\Filament\App\Support\DashboardData;
 use Filament\Widgets\ChartWidget;
 
@@ -13,6 +14,11 @@ class MonthlySalesChart extends ChartWidget
     protected static ?int $sort = 2;
 
     protected ?string $heading = 'Monthly sales and purchase';
+
+    public static function canView(): bool
+    {
+        return Access::can('dashboard.view');
+    }
 
     protected function getType(): string
     {

@@ -34,4 +34,5 @@ Launch scope (22 Dec 2026) is marked in `../TASKS.md` with priority `P0`.
 | 27 | GST returns: GSTR-1, IFF, GSTR-3B, GSTR-2A / 2B | [27-gst-returns.md](27-gst-returns.md) |
 | 28 | E-way bill and e-invoice | [28-eway-bill-einvoice.md](28-eway-bill-einvoice.md) |
 | 29 | Purchase bill from PDF | [29-purchase-bill-from-pdf.md](29-purchase-bill-from-pdf.md) |
+| 30 | Users and roles | [30-users-and-roles.md](30-users-and-roles.md) |
 | 23 | Future features (not in v1) | [23-future-features.md](23-future-features.md) |

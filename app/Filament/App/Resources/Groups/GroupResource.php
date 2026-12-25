@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Filament\App\Resources\Groups;
 
+use App\Domain\Access\Access;
 use App\Enums\GroupNature;
 use App\Filament\App\Pages\Reports;
 use App\Filament\App\Resources\Ledgers\LedgerResource;
+use App\Filament\App\Support\LimitedResource;
 use App\Filament\Support\Totals;
 use App\Models\AccountGroup;
 use BackedEnum;
@@ -29,6 +31,8 @@ use UnitEnum;
 /** Account groups (module 04). */
 class GroupResource extends Resource
 {
+    use LimitedResource;
+
     protected static ?string $model = AccountGroup::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleGroup;
@@ -42,6 +46,11 @@ class GroupResource extends Resource
     protected static ?string $modelLabel = 'account group';
 
     protected static ?string $slug = 'groups';
+
+    public static function roleArea(): string
+    {
+        return 'ledgers';
+    }
 
     public static function form(Schema $schema): Schema
     {
@@ -71,13 +80,13 @@ class GroupResource extends Resource
                 IconColumn::make('is_system')->label('Default')->boolean(),
             ])
             ->recordActions([
-                EditAction::make(),
+                EditAction::make()->label(fn (): string => static::may('edit') ? 'Edit' : 'View')->authorize(fn (): bool => static::may('view')),
                 ActionGroup::make([
-                    Action::make('ledgers')->label('Ledgers in this group')->icon(Heroicon::OutlinedBookOpen)
+                    Action::make('ledgers')->label('Ledgers in this group')->icon(Heroicon::OutlinedBookOpen)->visible(fn (): bool => LedgerResource::canAccess())
                         ->url(fn (AccountGroup $record) => static::ledgersUrl($record)),
-                    Action::make('summary')->label('Group summary report')->icon(Heroicon::OutlinedChartBar)
+                    Action::make('summary')->label('Group summary report')->icon(Heroicon::OutlinedChartBar)->visible(fn (): bool => Access::can('books.view'))
                         ->url(fn (AccountGroup $record) => Reports::link(['report' => 'group-summary', 'group_id' => $record->id])),
-                    Action::make('subGroup')->label('Add sub-group')->icon(Heroicon::OutlinedPlus)
+                    Action::make('subGroup')->label('Add sub-group')->icon(Heroicon::OutlinedPlus)->visible(fn (): bool => static::may('create'))
                         ->url(fn (AccountGroup $record) => static::getUrl('create', ['parent' => $record->id])),
                 ]),
             ]);

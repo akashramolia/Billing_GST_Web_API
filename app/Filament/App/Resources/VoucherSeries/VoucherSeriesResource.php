@@ -7,6 +7,7 @@ namespace App\Filament\App\Resources\VoucherSeries;
 use App\Actions\Masters\VoucherSeriesActions;
 use App\Domain\Exceptions\DomainException;
 use App\Enums\VoucherType;
+use App\Filament\App\Support\LimitedResource;
 use App\Filament\App\Support\WorkingYear;
 use App\Filament\Support\Totals;
 use App\Models\FinancialYear;
@@ -32,6 +33,8 @@ use UnitEnum;
 /** Settings → Invoice & voucher numbering (modules 03, 20; same as the app's Numbering screen). */
 class VoucherSeriesResource extends Resource
 {
+    use LimitedResource;
+
     protected static ?string $model = VoucherSeries::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedHashtag;
@@ -47,6 +50,11 @@ class VoucherSeriesResource extends Resource
     protected static ?string $pluralModelLabel = 'invoice & voucher numbering';
 
     protected static ?string $slug = 'numbering';
+
+    public static function roleArea(): string
+    {
+        return 'company';
+    }
 
     public static function form(Schema $schema): Schema
     {

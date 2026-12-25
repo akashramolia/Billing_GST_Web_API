@@ -5,7 +5,6 @@ Keep the design ready for these; do not build them before launch unless Akash mo
 | Feature | Source | Design hooks already in v1 |
 |---|---|---|
 | Paid plans, trials, payment gateway (Razorpay), plan limits enforcement | Akash | `plans`, `subscriptions`, `PlanGate` |
-| Multi-user with roles (Admin, Accountant, Billing operator) | Client "later" list | `users.account_id` many; policies per model |
 | Offline mode in app (SQLite + sync) | Client spec §10 | `client_uuid` on vouchers, `updated_at` everywhere; API additive |
 | GSTR-1 report + JSON, GSTR-3B | Client "later" list | HSN summary + rate-wise + B2B/B2C data available |
 | Barcode scanning | Client "later" list | `products.barcode` column |

@@ -6,6 +6,7 @@ namespace App\Filament\App\Pages;
 
 use App\Actions\Export\BooksXmlExportActions;
 use App\Enums\VoucherType;
+use App\Filament\App\Support\LimitedPage;
 use App\Filament\App\Support\WorkingYear;
 use App\Filament\Support\Records;
 use App\Models\User;
@@ -30,6 +31,7 @@ use UnitEnum;
 class ExportXml extends Page implements HasForms
 {
     use InteractsWithForms;
+    use LimitedPage;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentArrowDown;
 
@@ -49,6 +51,11 @@ class ExportXml extends Page implements HasForms
 
     /** @var array<string, mixed> */
     public array $data = [];
+
+    public static function roleNeeds(): string
+    {
+        return 'backup.use';
+    }
 
     public function mount(): void
     {

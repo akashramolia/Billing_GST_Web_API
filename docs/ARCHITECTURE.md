@@ -238,7 +238,7 @@ Errors: standard Laravel 422 `{ "message": "...", "errors": { "field": ["..."] }
 |---|---|
 | Firebase or REST | Laravel REST API + MySQL |
 | SQLite offline + sync | App online-only in v1 |
-| User login + per-user roles / multi-user | One email/password login per subscriber; roles later |
+| User login + per-user roles / multi-user | Owner login plus users with one role each; `account_roles.permissions`, enforced by `App\Domain\Access` (module 30) |
 | e-Invoice, e-Way Bill, GSTR-1 JSON | Later |
 | Composition, TCS/TDS, cess, batch/expiry | Not now |
 | Thermal/Bluetooth printing | Later |

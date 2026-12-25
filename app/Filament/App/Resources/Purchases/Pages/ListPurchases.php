@@ -18,7 +18,7 @@ class ListPurchases extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('fromPdf')->label('Add from PDF')->icon(Heroicon::OutlinedDocumentArrowUp)->color('gray')->url(fn (): string => PurchaseFromPdf::getUrl()),
+            Action::make('fromPdf')->label('Add from PDF')->visible(fn (): bool => PurchaseFromPdf::canAccess())->icon(Heroicon::OutlinedDocumentArrowUp)->color('gray')->url(fn (): string => PurchaseFromPdf::getUrl()),
             CreateAction::make(),
         ];
     }

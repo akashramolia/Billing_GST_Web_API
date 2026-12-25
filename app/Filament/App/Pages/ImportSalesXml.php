@@ -7,6 +7,7 @@ namespace App\Filament\App\Pages;
 use App\Domain\Exceptions\DomainException;
 use App\Domain\Import\BooksXmlImporter;
 use App\Domain\Import\SalesXmlImporter;
+use App\Filament\App\Support\LimitedPage;
 use App\Filament\Support\Records;
 use App\Models\Import;
 use App\Models\User;
@@ -33,6 +34,7 @@ use UnitEnum;
 class ImportSalesXml extends Page implements HasForms
 {
     use InteractsWithForms;
+    use LimitedPage;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentArrowUp;
 
@@ -52,6 +54,11 @@ class ImportSalesXml extends Page implements HasForms
     public array $data = ['what' => 'all', 'mode' => 'valid_only', 'openings' => true];
 
     public ?int $importId = null;
+
+    public static function roleNeeds(): string
+    {
+        return 'import.use';
+    }
 
     public function mount(): void
     {
