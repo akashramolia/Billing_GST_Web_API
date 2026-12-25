@@ -256,11 +256,8 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | T-247 | Purchase bill from the supplier's PDF: read, check, save (web + API) | 29 | P1 | Review | 100% | Akash 25 Dec. Any layout with text; scans are refused |
 | T-248 | Purchase bill from PDF in the app | 29 | P1 | Todo | 0% | API ready with T-247 |
 | T-271 | Menu headings and sub-headings open and close; Cash book and Bank book under Accounting voucher too (Akash 25 Dec: "Menu should be collapsible, and I can't find bank book menu, and add cashbook menu") | 16 | P1 | Review | 100% | `PanelMenu`; sub-headings start closed, the browser remembers what was opened |
-<<<<<<< Updated upstream
 | T-261 | Work with private GitHub repositories: server deploy key, connector download from our own site, fewer CI minutes | 24 | P1 | Review | 90% | Akash 25 Dec. Akash adds the deploy key and switches the repositories |
-=======
 | T-272 | Export and import every kind of XML (Akash 25 Dec: "Import and export all type of XML"): masters and all 13 kinds of entries, not only sales bills | 20, 21 | P1 | Review | 100% | Web Tools → **Export XML** and **Import XML**; API `exports/books-xml`, `imports` with `type=books_xml`. `BooksXml`, `BooksXmlImporter`, on the Tally sync's own reader, writer and rules. Tested by a round trip into another company (same balances, stock and numbers). Not tried on a real Tally yet |
->>>>>>> Stashed changes
 | T-200 | Paid plans + Razorpay + trials + limit enforcement | 02, 23 | P2 | Todo | 0% | |
 | T-201 | Multi-user with roles | 23 | P2 | Todo | 0% | |
 | T-202 | GSTR-1 report + JSON export, GSTR-3B summary | 16, 23 | P2 | Done | 100% | Done in T-243 |
