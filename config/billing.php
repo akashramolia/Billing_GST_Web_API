@@ -23,8 +23,8 @@ return [
         'signatory' => null,
     ],
 
-    // Who may unlock a locked month (T-227): 'admin' = Aristo platform/group admin only, 'owner' = the business itself too.
-    'month_unlock_by' => 'admin',
+    // Who may unlock a locked month (T-227): 'owner' = the business itself and Aristo admins (Akash 25 Dec), 'admin' = Aristo platform/group admin only.
+    'month_unlock_by' => 'owner',
 
     'share_link_days' => 7,
 

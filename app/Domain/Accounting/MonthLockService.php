@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Month-wise bill locking (T-227, Akash 24 Dec): in a locked month no voucher can be added, edited,
- * cancelled or deleted until an admin unlocks it. The business locks its own months; who may unlock
+ * cancelled or deleted until it is unlocked. The business locks its own months; who may unlock
  * is decided in one place, canUnlock(), from config billing.month_unlock_by.
  */
 final class MonthLockService
