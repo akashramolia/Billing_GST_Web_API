@@ -32,7 +32,7 @@ These rules are **non-negotiable**. Every human and AI contributor must follow t
 
 1. Intra-state (company state = place of supply state) → **CGST + SGST**, each = half the rate. Inter-state → **IGST** at full rate.
 2. Place of supply defaults to the party's state; if the party has no state, to the company state. User may override.
-3. GST rates allowed in v1: **0, 5, 12, 18, 28** (%) — kept in a config list so new slabs (e.g. 40%) can be added without code changes.
+3. GST rates: each company has its own list, **GST tax masters** (`gst_rates`, T-246). A new company starts with 0, 5, 12, 18, 28 and 40 (%) from `config/billing.php`. A rate outside the list is refused; an inactive one is not offered but still works where it is already used.
 4. Tax is calculated **per line** on taxable value after discount, rounded to 2 decimals (half-up). For intra-state lines: CGST = round(taxable × rate/2 %), SGST = round(taxable × rate/2 %), each rounded independently (so CGST always equals SGST). Voucher totals are the sum of line values. Same method on web, API, PDF and reports.
 5. Grand total rounding to the nearest rupee is optional per company (default ON) and posted to the `Round Off` ledger.
 6. GSTIN must pass format + checksum validation, and its first 2 digits must match the selected state code. PAN must match GSTIN chars 3–12 when both are given.

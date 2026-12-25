@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Reports;
 
 use App\Enums\VoucherType;
+use App\Models\GstRate;
 use App\Models\VoucherItem;
 use App\Support\Money;
 use App\Support\Tenancy\CurrentCompany;
@@ -54,7 +55,7 @@ class GstRateWise extends Report
             ->toBase()->get();
 
         $byRate = [];
-        foreach (config('billing.gst_rates') as $r) {
+        foreach (GstRate::query()->where('is_active', true)->orderBy('rate')->pluck('rate') as $r) {
             $byRate[Money::str($r)] = ['taxable' => Money::zero(), 'cgst' => Money::zero(), 'sgst' => Money::zero(), 'igst' => Money::zero(), 'value' => Money::zero()];
         }
         foreach ($data as $r) {
@@ -67,6 +68,7 @@ class GstRateWise extends Report
             }
         }
 
+        ksort($byRate, SORT_NUMERIC);
         $rows = [];
         foreach ($byRate as $rate => $a) {
             $rows[] = [

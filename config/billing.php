@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 return [
-    // GST slabs allowed on products and voucher lines (RULES C3). Strings to avoid float.
-    'gst_rates' => ['0', '5', '12', '18', '28'],
+    // GST rates a new company starts with; each company keeps its own list in GST tax masters (T-246). Strings to avoid float.
+    'gst_rates' => ['0', '5', '12', '18', '28', '40'],
 
     'default_settings' => [
         'round_off' => true,

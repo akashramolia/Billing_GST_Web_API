@@ -42,3 +42,9 @@ All rounding `HALF_UP`. Money via BigDecimal.
 
 ## Acceptance criteria
 All cases in TESTING §3 pass; web live totals equal server totals.
+
+## GST tax masters (T-246)
+Masters → GST tax masters lists the GST rates of the company with their CGST / SGST / IGST split, a description and an active switch.
+Rules in `GstRateActions`: 0 to 100 with two decimals, no double rate, a rate used on a product or bill keeps its percentage and can't be
+deleted, only made inactive. `GstRate::options()` feeds every GST % box: the active rates and the one already chosen. Items read from Tally
+with another rate add it to the list. API: `/companies/{c}/gst-rates` (module 22). Tests: `GstTaxMastersTest`.
