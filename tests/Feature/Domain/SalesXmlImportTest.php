@@ -308,7 +308,7 @@ it('accepts a UTF-16 export uploaded on the web page, which is sniffed as plain 
     $file = UploadedFile::fake()->createWithContent('SHIVSALES.xml', sampleXml())->mimeType('text/plain');
     expect($file->hashName())->toEndWith('.txt');
 
-    Livewire::test(ImportSalesXml::class)
+    Livewire::test(ImportSalesXml::class)->set('data.what', 'sales')
         ->set('data.file', [$file])
         ->call('check')
         ->assertSee('3 bills · 2 ready') // the goods bill has no stock here

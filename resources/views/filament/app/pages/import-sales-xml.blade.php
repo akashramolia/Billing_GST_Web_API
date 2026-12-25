@@ -6,7 +6,10 @@
         </div>
     </form>
 
-    @if ($import = $this->getImport())
+    @php($import = $this->getImport())
+    @if ($import?->type === \App\Domain\Import\BooksXmlImporter::TYPE)
+        @include('filament.app.pages.import-books-xml-result', ['import' => $import, 's' => $import->summary])
+    @elseif ($import)
         @php($s = $import->summary)
         @php($newClients = $s['new_clients'] ?? [])
         @php($newProducts = $s['new_products'] ?? [])

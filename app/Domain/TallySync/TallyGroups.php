@@ -31,6 +31,9 @@ final class TallyGroups
         'Journal' => 'journal', 'Credit Note' => 'credit_note', 'Debit Note' => 'debit_note',
     ];
 
+    /** Tally's base types for documents outside the accounts. The sync leaves them out; XML files carry them (module 21). */
+    public const MEMO_KINDS = ['Delivery Note' => 'delivery_challan', 'Receipt Note' => 'purchase_challan', 'Stock Journal' => 'stock_journal'];
+
     /** Our system_key for a built-in Tally group, null for any other group. */
     public static function systemKey(string $name): ?string
     {
