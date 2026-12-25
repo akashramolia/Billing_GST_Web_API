@@ -453,3 +453,13 @@ test('only the platform admin turns the sync on for a subscriber', function () {
     expect($this->user->account->fresh()->tally_sync)->toBeFalse();
     app(SubscriberAdmin::class)->setTallySync($this->user, $this->user->account, true);
 })->throws(DomainException::class);
+
+test('the connector downloads from our own site, because the GitHub repository is private', function () {
+    $this->actingAs($this->user);
+    Filament\Facades\Filament::setCurrentPanel('app');
+    Filament\Facades\Filament::setTenant($this->company);
+    config(['billing.tally_connector_file' => 'downloads/not-there-yet.exe']);
+    Livewire\Livewire::test(TallySync::class)->assertSee('The download is being prepared')->assertDontSee('Download for Windows');
+    config(['billing.tally_connector_file' => 'robots.txt']);
+    Livewire\Livewire::test(TallySync::class)->assertSee('Download for Windows')->assertSeeHtml('href="'.asset('robots.txt').'"');
+});

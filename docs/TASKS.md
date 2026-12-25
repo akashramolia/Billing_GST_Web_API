@@ -254,6 +254,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | T-246 | GST tax masters: company can choose its GST rates, including 40% | 09 | P1 | Review | 100% | Rates used in old data are added per company by the migration |
 | T-247 | Purchase bill from the supplier's PDF: read, check, save (web + API) | 29 | P1 | Review | 100% | Akash 25 Dec. Any layout with text; scans are refused |
 | T-248 | Purchase bill from PDF in the app | 29 | P1 | Todo | 0% | API ready with T-247 |
+| T-261 | Work with private GitHub repositories: server deploy key, connector download from our own site, fewer CI minutes | 24 | P1 | Review | 90% | Akash 25 Dec. Akash adds the deploy key and switches the repositories |
 | T-200 | Paid plans + Razorpay + trials + limit enforcement | 02, 23 | P2 | Todo | 0% | |
 | T-201 | Multi-user with roles | 23 | P2 | Todo | 0% | |
 | T-202 | GSTR-1 report + JSON export, GSTR-3B summary | 16, 23 | P2 | Done | 100% | Done in T-243 |
@@ -289,6 +290,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 
 | Date | Change |
 |---|---|
+| 2026-12-25 | T-261: ready for private GitHub repositories (deploy key, connector download from our site). |
 | 2026-12-25 | T-245: e-way bill and e-invoice (new module 28). |
 | 2026-12-25 | T-246: GST tax masters, 40% included (RULES C3, module 09). |
 | 2026-12-25 | T-247: purchase bill from the supplier's PDF (module 29), web + API. |
