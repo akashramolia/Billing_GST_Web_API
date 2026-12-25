@@ -246,20 +246,18 @@ it('returns ledger balance type and list totals for vouchers, ledgers and produc
     $this->getJson($this->base.'/products')->assertOk()->assertJsonStructure(['meta' => ['totals' => ['stock_value', 'count']]]);
 });
 
-it('uploads and removes the invoice QR and follows the company default design (T-075, T-076)', function () {
+it('checks the UPI ID, refuses QR uploads and follows the company default design (T-265, T-076)', function () {
     $id = $this->postJson($this->base.'/sales-invoices', [
         'date' => '2026-12-12', 'party_ledger_id' => $this->client->id,
         'items' => [['product_id' => $this->bolt->id, 'qty' => '1', 'rate' => '100']],
     ])->assertCreated()->assertJsonPath('data.template', null)->json('data.id');
 
-    $this->post($this->base.'/invoice-qr', ['qr' => UploadedFile::fake()->image('qr.png', 120, 120)], ['Accept' => 'application/json'])->assertOk();
-    expect($this->getJson($this->base.'/settings')->json('data.invoice_qr_url'))->not->toBeNull();
+    $this->post($this->base.'/invoice-qr', ['qr' => UploadedFile::fake()->image('qr.png', 120, 120)], ['Accept' => 'application/json'])->assertStatus(422);
+    $this->putJson($this->base.'/settings', ['upi_id' => 'not a upi id'])->assertStatus(422);
+    $this->putJson($this->base.'/settings', ['upi_id' => 'shop@upi'])->assertOk()->assertJsonPath('data.upi_id', 'shop@upi');
 
     foreach (['tally', 'miracle'] as $design) {
         $this->putJson($this->base.'/settings', ['invoice_template' => $design])->assertOk();
         $this->get($this->base.'/sales-invoices/'.$id.'/pdf')->assertOk();
     }
-
-    $this->deleteJson($this->base.'/invoice-qr')->assertOk();
-    expect($this->getJson($this->base.'/settings')->json('data.invoice_qr_url'))->toBeNull();
 });

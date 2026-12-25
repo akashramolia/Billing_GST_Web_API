@@ -159,14 +159,10 @@ final class VoucherPdf
         return $ids === [] ? [] : BillReference::query()->whereIn('id', $ids)->pluck('bill_no', 'id')->map(fn ($n) => (string) $n)->all();
     }
 
-    /** Payment QR with the bill total filled in; the uploaded image as it is when its payee cannot be read (T-223). */
+    /** Payment QR of a sales bill for the company's UPI ID, with the bill total filled in (T-223, T-265). */
     private function qr(Company $company, Voucher $voucher): ?string
     {
-        if ($voucher->voucher_type !== VoucherType::Sales || $voucher->isCancelled()) {
-            return null;
-        }
-
-        return $this->upiQr->forVoucher($company, $voucher) ?? $this->dataUri($company->invoice_qr_path);
+        return $voucher->voucher_type === VoucherType::Sales ? $this->upiQr->forVoucher($company, $voucher) : null;
     }
 
     private function dataUri(?string $path): ?string
