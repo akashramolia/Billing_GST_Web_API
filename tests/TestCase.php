@@ -33,7 +33,7 @@ abstract class TestCase extends BaseTestCase
         ]);
         $user->forceFill(['email_verified_at' => now()])->save();
         // Every feature, no limits; what each plan allows is in PlansTest.
-        $user->account?->update(['plan_id' => Plan::query()->where('code', 'platinum')->value('id')]);
+        $user->account?->update(['plan_id' => Plan::query()->where('code', 'ultimate')->value('id')]);
 
         return $user;
     }

@@ -138,7 +138,7 @@ User object of `/auth/me` and login gains `is_owner`, `role: {id, name}|null` (n
 | POST | `/admin/accounts/{id}/reactivate` | → detail |
 | POST | `/admin/accounts/{id}/impersonate` | → `{token, expires_at, user}`; 2 h token for the owner; 422 if suspended/deletion requested |
 | GET | `/admin/plans` | `[{id, code, name, price, interval, limits, is_active, is_default, sort, accounts_count}]` |
-| POST | `/admin/plans` · PUT `/admin/plans/{id}` | code (create only), name, price, interval (month/year/none), limits (`{max_companies, max_users, features}`), is_active, sort |
+| POST | `/admin/plans` · PUT `/admin/plans/{id}` | code (create only), name, price, interval (month/year/none), audience (create only: subscriber/group_admin), limits (`{max_companies, max_users, max_subscribers, features}`), is_active, sort |
 
 ### Global lookups (no company)
 `GET /states`, `GET /units`, `GET /gst-rates`, `GET /invoice-templates`, `GET /import-templates/{type}` (xlsx), `POST /tools/validate-gstin`.

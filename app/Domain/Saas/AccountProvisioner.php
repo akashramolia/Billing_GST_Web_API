@@ -18,7 +18,7 @@ final class AccountProvisioner
     public function register(array $data): User
     {
         return DB::transaction(function () use ($data): User {
-            $plan = Plan::query()->where('code', 'free')->firstOrFail();
+            $plan = Plan::basic();
 
             $account = Account::query()->create([
                 'name' => $data['business_name'],

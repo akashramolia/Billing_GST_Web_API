@@ -53,7 +53,7 @@
 - **Launch:** 22 Dec 2026 (P0 tasks only).
 - **Repos:** this one (`billing_gst_web_api`: Laravel web + admin + API) and `billing_gst_app` (Flutter Android/iOS, uses this API, published under Akash's own store accounts).
 - **Who uses what:** Platform owner → Admin panel (`/billing/admin`). Subscriber businesses → web panel (`/billing/app`) and mobile app. Subscribers' own customers/suppliers **never log in**.
-- **Plans:** Free, Silver, Gold, Platinum since 25 Dec 2026 (module 32); no trial, no online payment yet. The mobile app never mentions plans.
+- **Plans:** Basic, Premium, Elite, Ultimate, and Partner for group admins, since 25 Dec 2026 (module 32); no trial, no online payment yet. The mobile app never mentions plans.
 - **Multi-company per subscriber:** yes. The owner can add users, each with an email login and a role (module 30, 25 Dec 2026).
 - **App v1:** online-only (no SQLite/offline sync), same features as web.
 - **Not now:** e-Invoice, e-Way bill, composition, TCS/TDS, cess, batch/expiry, thermal printer, payments.

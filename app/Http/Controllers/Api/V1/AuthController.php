@@ -231,7 +231,8 @@ final class AuthController extends Controller
             // Bank Book → Import bank statement (T-231): admins and group admins, also while impersonating.
             'can_import_bank_statements' => $impersonator !== null || $user->isAdmin(),
             // Screens the app leaves out. Never send the plan itself: the app must not mention plans (module 32).
-            'unavailable' => $user->account ? app(PlanGate::class)->hiddenInApp($user->account) : [],
+            'unavailable' => $user->account ? app(PlanGate::class)->hiddenInApp($user->account)
+                : ($user->isGroupAdmin() && ! app(PlanGate::class)->allowsSubscriber($user) ? ['add_subscriber'] : []),
             'account' => $user->account ? [
                 'id' => $user->account->id,
                 'name' => $user->account->name,

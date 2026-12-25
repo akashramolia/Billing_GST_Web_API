@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Saas;
 
 use App\Models\Account;
+use App\Models\User;
 
 /** Single place to ask "does this account's plan allow X?" (ARCHITECTURE §5, module 32). */
 final class PlanGate
@@ -21,6 +22,12 @@ final class PlanGate
             'tally_sync' => $account->tally_sync && ($plan === null || $plan->includes($feature)),
             default => $plan === null || $plan->includes($feature),
         };
+    }
+
+    /** May this group admin have one more subscriber? */
+    public function allowsSubscriber(User $groupAdmin): bool
+    {
+        return $this->underLimit($groupAdmin->adminPlan?->limit('max_subscribers'), fn (): int => $groupAdmin->managedAccounts()->count());
     }
 
     /**

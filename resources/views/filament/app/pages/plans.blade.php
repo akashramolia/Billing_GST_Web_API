@@ -42,4 +42,15 @@
             </table>
         </div>
     </x-filament::section>
+    @foreach ($groupPlans as $plan)
+        <x-filament::section>
+            <x-slot name="heading">{{ $plan->name }}: for accountants and others who manage several businesses</x-slot>
+            <x-slot name="description">
+                {{ $plan->priceText() }} for {{ $plan->limit('max_subscribers') === null ? 'any number of businesses' : 'up to '.$plan->limit('max_subscribers').' businesses' }}.
+                Each has {{ $plan->limit('max_companies') === null ? 'any number of companies' : 'up to '.$plan->limit('max_companies').' '.\Illuminate\Support\Str::plural('company', $plan->limit('max_companies')) }}
+                and {{ $plan->limit('max_users') === null ? 'any number of users' : $plan->limit('max_users').' '.\Illuminate\Support\Str::plural('user', $plan->limit('max_users')) }}.
+            </x-slot>
+            <p style="margin:0; font-size:14px">Includes: {{ $plan->featureText() }}.</p>
+        </x-filament::section>
+    @endforeach
 </x-filament-panels::page>

@@ -13,23 +13,27 @@ use Illuminate\Database\Seeder;
  */
 class PlansSeeder extends Seeder
 {
-    private const SILVER = ['eway_bill', 'gst_lookup', 'purchase_pdf', 'xml_transfer'];
+    private const PREMIUM = ['eway_bill', 'gst_lookup', 'purchase_pdf', 'xml_transfer'];
 
-    private const GOLD = [...self::SILVER, 'e_invoice', 'gst_matching', 'online_sales'];
+    private const ELITE = [...self::PREMIUM, 'e_invoice', 'gst_matching', 'online_sales'];
 
     public function run(): void
     {
         $plans = [
-            'free' => ['Free', null, 1, 1, []],
-            'silver' => ['Silver', '1499', 2, 3, self::SILVER],
-            'gold' => ['Gold', '2999', 5, 10, self::GOLD],
-            'platinum' => ['Platinum', '4999', null, null, ['*']],
+            'free' => ['Basic', null, 1, 1, []],
+            'premium' => ['Premium', '1499', 2, 3, self::PREMIUM],
+            'elite' => ['Elite', '2999', 5, 10, self::ELITE],
+            'ultimate' => ['Ultimate', '4999', null, null, ['*']],
+            // Held by a group admin; companies, users and features are for each of their subscribers.
+            'partner' => ['Partner', '14999', 5, 10, self::ELITE, 25],
         ];
         $sort = 0;
-        foreach ($plans as $code => [$name, $price, $companies, $users, $features]) {
+        foreach ($plans as $code => $plan) {
+            [$name, $price, $companies, $users, $features] = $plan;
+            $subscribers = $plan[5] ?? null;
             Plan::query()->firstOrCreate(['code' => $code], [
-                'name' => $name, 'price' => $price, 'interval' => $price === null ? null : 'year', 'is_active' => true, 'sort' => ++$sort,
-                'limits' => ['max_companies' => $companies, 'max_users' => $users, 'features' => $features],
+                'name' => $name, 'audience' => $subscribers === null ? Plan::SUBSCRIBER : Plan::GROUP_ADMIN, 'price' => $price, 'interval' => $price === null ? null : 'year', 'is_active' => true, 'sort' => ++$sort,
+                'limits' => ['max_companies' => $companies, 'max_users' => $users, 'features' => $features] + ($subscribers === null ? [] : ['max_subscribers' => $subscribers]),
             ]);
         }
     }

@@ -26,13 +26,13 @@ final class SubscriberAdmin
 {
     public const IMPERSONATION_TOKEN_PREFIX = 'impersonation:';
 
-    public function __construct(private readonly AccountProvisioner $provisioner) {}
+    public function __construct(private readonly AccountProvisioner $provisioner, private readonly PlanGate $gate) {}
 
     /**
      * Create a subscriber (account + owner user) on behalf of the platform admin.
      * Owner email is marked verified. Without a password the owner gets a set-password email.
      *
-     * A group admin's subscriber is always theirs and on the default plan; a super admin may pick
+     * A group admin's subscriber is always theirs and on the group admin's plan; a super admin may pick
      * the plan and a group admin (admin_id).
      *
      * @param  array{name: string, business_name: string, email: string, mobile?: string|null, password?: string|null, plan_id?: int|string|null, admin_id?: int|string|null}  $data
@@ -44,13 +44,17 @@ final class SubscriberAdmin
         }
         $sendInvite = empty($data['password']);
         if ($admin->isGroupAdmin()) {
-            $data['plan_id'] = null;
             $data['admin_id'] = $admin->id;
+            $data['plan_id'] = $admin->admin_plan_id;
         } elseif (! empty($data['admin_id'])) {
-            $groupAdmin = User::query()->whereKey((int) $data['admin_id'])->where('admin_role', User::ROLE_GROUP)->first();
-            if ($groupAdmin === null) {
-                throw new DomainException('Pick a valid group admin.', 'VALIDATION_FAILED', ['admin_id' => ['Pick a valid group admin.']]);
+            $groupAdmin = $this->groupAdmin((int) $data['admin_id']);
+            // "Basic" is only what the form starts with, so the group admin's own plan goes before it.
+            if (empty($data['plan_id']) || (int) $data['plan_id'] === Plan::basic()->id) {
+                $data['plan_id'] = $groupAdmin->admin_plan_id;
             }
+        }
+        if (! empty($data['admin_id'])) {
+            $this->assertRoom($this->groupAdmin((int) $data['admin_id']));
         }
 
         $user = DB::transaction(function () use ($data): User {
@@ -105,16 +109,47 @@ final class SubscriberAdmin
         activity('admin')->performedOn($account)->causedBy($admin)->log('reactivated');
     }
 
+    private function groupAdmin(int $id): User
+    {
+        return User::query()->whereKey($id)->where('admin_role', User::ROLE_GROUP)->first()
+            ?? throw new DomainException('Pick a valid group admin.', 'VALIDATION_FAILED', ['admin_id' => ['Pick a valid group admin.']]);
+    }
+
+    private function assertRoom(User $groupAdmin): void
+    {
+        if (! $this->gate->allowsSubscriber($groupAdmin)) {
+            throw DomainException::notInPlan('The '.$groupAdmin->adminPlan?->name.' plan allows '.$groupAdmin->adminPlan?->limit('max_subscribers').' subscribers, and '.$groupAdmin->name.' has them already.');
+        }
+    }
+
+    /** The plan a group admin gets: the chosen one, else the first active group admin plan. */
+    private function groupPlan(int|string|null $id): ?Plan
+    {
+        if (empty($id)) {
+            return Plan::query()->where('audience', Plan::GROUP_ADMIN)->where('is_active', true)->orderBy('sort')->first();
+        }
+
+        return Plan::query()->findOrFail((int) $id);
+    }
+
     /** Super admin: move a subscriber to a group admin, or back to none (T-04A). */
     public function assignAdmin(User $super, Account $account, ?int $groupAdminId): void
     {
         if (! $super->isSuperAdmin()) {
             throw new DomainException('Only the platform admin can assign group admins.', 'FORBIDDEN');
         }
-        if ($groupAdminId !== null && ! User::query()->whereKey($groupAdminId)->where('admin_role', User::ROLE_GROUP)->exists()) {
-            throw new DomainException('Pick a valid group admin.', 'VALIDATION_FAILED');
+        if ($groupAdminId === $account->admin_id) {
+            return;
+        }
+        $groupAdmin = $groupAdminId === null ? null : $this->groupAdmin($groupAdminId);
+        if ($groupAdmin !== null) {
+            $this->assertRoom($groupAdmin);
         }
         $account->update(['admin_id' => $groupAdminId]);
+        // A plan the business has for itself stays; Basic or the earlier group admin's plan makes way.
+        if ($account->plan === null || $account->plan->code === 'free' || $account->plan->forGroupAdmins()) {
+            $this->setPlan($super, $account, $groupAdmin->adminPlan ?? Plan::basic());
+        }
         activity('admin')->performedOn($account)->causedBy($super)->withProperties(['admin_id' => $groupAdminId])->log('group admin assigned');
     }
 
@@ -134,6 +169,9 @@ final class SubscriberAdmin
             $account->update(['plan_id' => $plan->id]);
         });
         $account->setRelation('plan', $plan);
+        if (! $plan->includes('tally_sync')) {
+            $this->disconnectTally($account);
+        }
         activity('admin')->performedOn($account)->causedBy($super)->withProperties(['from' => $before?->name, 'to' => $plan->name])->log('plan changed');
     }
 
@@ -144,14 +182,29 @@ final class SubscriberAdmin
             throw new DomainException('Only the platform admin can turn on the Tally sync.', 'FORBIDDEN');
         }
         $account->update(['tally_sync' => $on]);
-        foreach ($on ? [] : $account->companies()->get() as $company) {
-            // Otherwise entries from Tally would stay read-only with no page left to disconnect on.
+        if (! $on) {
+            $this->disconnectTally($account);
+        }
+        activity('admin')->performedOn($account)->causedBy($super)->withProperties(['tally_sync' => $on])->log($on ? 'tally sync turned on' : 'tally sync turned off');
+    }
+
+    /** Otherwise entries from Tally would stay read-only with no page left to disconnect on. */
+    private function disconnectTally(Account $account): void
+    {
+        foreach ($account->companies()->get() as $company) {
             app(CurrentCompany::class)->runAs($company, function () use ($company): void {
                 $connections = app(Connections::class);
                 $connections->disconnect($connections->for($company));
             });
         }
-        activity('admin')->performedOn($account)->causedBy($super)->withProperties(['tally_sync' => $on])->log($on ? 'tally sync turned on' : 'tally sync turned off');
+    }
+
+    /** After a plan was edited: Tally sync taken out of it also ends the connections of its subscribers. */
+    public function planEdited(Plan $plan): void
+    {
+        if (! $plan->includes('tally_sync')) {
+            Account::query()->where('plan_id', $plan->id)->where('tally_sync', true)->each(fn (Account $account) => $this->disconnectTally($account));
+        }
     }
 
     /** Turn the GST number lookup on or off for one subscriber (T-222, super admin only). */
@@ -167,7 +220,7 @@ final class SubscriberAdmin
     /**
      * Create a group admin (super only). Without a password they get a set-password email.
      *
-     * @param  array{name: string, email: string, mobile?: string|null, password?: string|null}  $data
+     * @param  array{name: string, email: string, mobile?: string|null, password?: string|null, admin_plan_id?: int|string|null}  $data
      */
     public function createGroupAdmin(User $super, array $data): User
     {
@@ -181,7 +234,7 @@ final class SubscriberAdmin
             'mobile' => $data['mobile'] ?? null,
             'password' => $sendInvite ? Str::password(32) : (string) $data['password'],
         ]);
-        $user->forceFill(['is_platform_admin' => true, 'admin_role' => User::ROLE_GROUP, 'is_active' => true, 'email_verified_at' => now()])->save();
+        $user->forceFill(['is_platform_admin' => true, 'admin_role' => User::ROLE_GROUP, 'admin_plan_id' => $this->groupPlan($data['admin_plan_id'] ?? null)?->id, 'is_active' => true, 'email_verified_at' => now()])->save();
         if ($sendInvite) {
             Password::sendResetLink(['email' => $user->email]);
         }
@@ -190,7 +243,7 @@ final class SubscriberAdmin
         return $user;
     }
 
-    /** @param array{name?: string, mobile?: string|null, is_active?: bool} $data */
+    /** @param array{name?: string, mobile?: string|null, is_active?: bool, admin_plan_id?: int|string|null} $data */
     public function updateGroupAdmin(User $super, User $groupAdmin, array $data): User
     {
         if (! $super->isSuperAdmin() || $groupAdmin->admin_role !== User::ROLE_GROUP) {
@@ -201,6 +254,15 @@ final class SubscriberAdmin
             $groupAdmin->forceFill(['is_active' => (bool) $data['is_active']]);
             if (! $data['is_active']) {
                 $groupAdmin->tokens()->delete();
+            }
+        }
+        $before = $groupAdmin->admin_plan_id;
+        if (! empty($data['admin_plan_id']) && (int) $data['admin_plan_id'] !== $before) {
+            $plan = $this->groupPlan($data['admin_plan_id']);
+            $groupAdmin->forceFill(['admin_plan_id' => $plan?->id])->unsetRelation('adminPlan');
+            // Their subscribers go along, except one that was given a plan of its own. Without a plan before, they were on Basic.
+            foreach ($plan === null ? [] : $groupAdmin->managedAccounts()->where('plan_id', $before ?? Plan::basic()->id)->get() as $account) {
+                $this->setPlan($super, $account, $plan);
             }
         }
         $groupAdmin->save();

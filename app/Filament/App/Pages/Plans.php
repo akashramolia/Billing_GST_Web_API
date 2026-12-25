@@ -43,12 +43,13 @@ class Plans extends Page
         /** @var Account $account */
         $account = Records::as(auth()->user(), User::class)->account()->with('plan')->firstOrFail();
         /** @var Collection<int, Plan> $plans */
-        $plans = Plan::query()->where('is_active', true)->orderBy('sort')->get();
+        $plans = Plan::query()->where('is_active', true)->where('audience', Plan::SUBSCRIBER)->orderBy('sort')->get();
         $limit = fn (string $name) => fn (Plan $p): string => (string) ($p->limit($name) ?? 'No limit');
 
         return [
             'current' => $account->plan,
             'plans' => $plans,
+            'groupPlans' => Plan::query()->where('is_active', true)->where('audience', Plan::GROUP_ADMIN)->orderBy('sort')->get(),
             'used' => ['companies' => $account->companies()->count(), 'users' => $account->users()->count()],
             'rows' => [
                 'Price' => $plans->map(fn (Plan $p): string => $p->priceText()),

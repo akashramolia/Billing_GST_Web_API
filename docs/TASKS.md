@@ -264,7 +264,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | T-261 | Work with private GitHub repositories: server deploy key, connector download from our own site, fewer CI minutes | 24 | P1 | Review | 90% | Akash 25 Dec. Akash adds the deploy key and switches the repositories |
 | T-260 | Import Meesho sales and sales returns (Akash 25 Dec): state-wise merge, returns taken off, B2C small, party "Online Selling Through Meesho", products "Product HSN 6109@5%" | 31 | P1 | Review | 90% | Web + API. Headings are from published guides: check with a real Meesho file. GST 3% (jewellery) must first be added in GST tax masters. App screen not built |
 | T-267 | Import the Flipkart sales report (Akash 25 Dec): state-wise, returns taken off by Event Type, party "Online Selling Through Flipkart" | 31 | P1 | Review | 90% | Web + API, checked with a real report. Cash Back Report left out (Akash 25 Dec). App screen not built |
-| T-277 | Paid plans with their features (Akash 25 Dec): Free, Silver, Gold, Platinum; web, API and app follow the plan; the app never mentions plans; admin edits plans and gives a subscriber a plan | 32 | P0 | Review | 100% | Early subscribers keep everything. App: APP-PLN-01 |
+| T-277 | Paid plans with their features (Akash 25 Dec): Basic, Premium, Elite, Ultimate, and Partner for group admins; web, API and app follow the plan; the app never mentions plans; admin edits plans and gives a subscriber a plan | 32 | P0 | Review | 100% | Current subscribers are on Basic until the admin gives them a plan; the admin can give any plan. App: APP-PLN-01 |
 | T-200 | Online payment for plans (Razorpay), trials, end dates | 32, 23 | P2 | Todo | 0% | Settle Apple's rule first (module 32) |
 | T-201 | Multi-user with roles and permissions (Akash 25 Dec, "Add functionality of Multi users with roles and permission"): the owner adds users, each with a role; web, API and app enforce it | 30 | P0 | Review | 100% | Our choices, not confirmed by Akash: the four starter roles, what stays with the owner, one role for all companies |
 | T-276 | Assign companies to users: a user opens only the companies the owner ticks, one or more (Akash 25 Dec) | 30 | P0 | Review | 100% | `company_user`, `User::accessibleCompanies()`. Our choices: a new company is assigned to nobody until ticked; existing users kept all companies. |
@@ -301,7 +301,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 
 | Date | Change |
 |---|---|
-| 2026-12-25 | T-277: plans Free, Silver, Gold and Platinum with their features and limits. |
+| 2026-12-25 | T-277: plans Basic, Premium, Elite, Ultimate and Partner (group admins) with their features and limits. |
 | 2026-12-25 | T-276: companies are assigned to users, on web and API. |
 | 2026-12-25 | T-275: bills from Tally whose items do not explain their GST are listed under Needs attention. |
 | 2026-12-25 | T-274: Tally purchase entries with a fixed asset and an expense show both as items with the right GST rate. |

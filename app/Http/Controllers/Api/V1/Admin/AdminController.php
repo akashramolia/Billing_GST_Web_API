@@ -131,6 +131,7 @@ final class AdminController extends Controller
         $data = $request->validate(self::planRules($plan));
         unset($data['code']);
         $plan->update($data);
+        app(SubscriberAdmin::class)->planEdited($plan);
         activity('admin')->performedOn($plan)->causedBy($this->admin($request))->log('plan updated');
 
         return ApiResponse::data(self::plan($plan->loadCount('accounts')));
@@ -144,11 +145,13 @@ final class AdminController extends Controller
         return [
             'code' => [$plan === null ? 'required' : 'prohibited', 'string', 'max:30', 'alpha_dash', 'unique:plans,code'],
             'name' => [$req, 'string', 'max:60'],
+            'audience' => [$plan === null ? 'sometimes' : 'prohibited', Rule::in([Plan::SUBSCRIBER, Plan::GROUP_ADMIN])],
             'price' => ['sometimes', 'nullable', 'numeric', 'min:0'],
             'interval' => ['sometimes', 'nullable', Rule::in(['month', 'year', 'none'])],
-            'limits' => ['sometimes', 'nullable', 'array:max_companies,max_users,features'],
+            'limits' => ['sometimes', 'nullable', 'array:max_companies,max_users,max_subscribers,features'],
             'limits.max_companies' => ['nullable', 'integer', 'min:1'],
             'limits.max_users' => ['nullable', 'integer', 'min:1'],
+            'limits.max_subscribers' => ['nullable', 'integer', 'min:1'],
             'limits.features' => ['required_with:limits', 'array'],
             'limits.features.*' => [Rule::in(['*', ...array_keys(Features::ALL)])],
             'is_active' => ['sometimes', 'boolean'],
@@ -289,6 +292,7 @@ final class AdminController extends Controller
             'id' => $p->id,
             'code' => $p->code,
             'name' => $p->name,
+            'audience' => $p->audience,
             'price' => $p->price !== null ? (string) $p->price : '0.00',
             'interval' => $p->interval,
             'limits' => $p->limits ?? (object) [],

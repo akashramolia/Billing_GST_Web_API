@@ -172,14 +172,21 @@ class AccountResource extends Resource
                 ->fillForm(fn (Account $record) => ['admin_id' => $record->admin_id])
                 ->schema([Select::make('admin_id')->label('Group admin')->placeholder('None (platform admin only)')
                     ->options(fn () => User::query()->where('admin_role', User::ROLE_GROUP)->orderBy('name')->pluck('name', 'id')->all())])
-                ->action(fn (Account $record, array $data) => app(SubscriberAdmin::class)->assignAdmin(Records::as(auth()->user(), User::class), $record, isset($data['admin_id']) ? (int) $data['admin_id'] : null)),
+                ->action(function (Account $record, array $data, Action $action): void {
+                    try {
+                        app(SubscriberAdmin::class)->assignAdmin(Records::as(auth()->user(), User::class), $record, isset($data['admin_id']) ? (int) $data['admin_id'] : null);
+                    } catch (DomainException $e) {
+                        Notification::make()->danger()->title($e->getMessage())->persistent()->send();
+                        $action->halt();
+                    }
+                }),
             Action::make('changePlan')->label('Change plan')->icon('heroicon-o-rectangle-stack')->color('gray')
                 ->visible(fn () => (bool) self::me()?->isSuperAdmin())
-                ->modalDescription('Works at once. Nothing the subscriber has entered is deleted; features outside the new plan disappear from their menu.')
+                ->modalDescription('Works at once. Nothing the subscriber has entered is deleted; features outside the new plan disappear from their menu, and Tally is disconnected if the new plan has no Tally sync.')
                 ->modalSubmitActionLabel('Change plan')
                 ->fillForm(fn (Account $record) => ['plan_id' => $record->plan_id])
                 ->schema(fn (): array => [Select::make('plan_id')->label('Plan')->required()->native(false)->selectablePlaceholder(false)
-                    ->options(fn (Account $record) => Plan::query()->where('is_active', true)->orWhere('id', $record->plan_id)->orderBy('sort')->pluck('name', 'id')->all())])
+                    ->options(fn (Account $record) => Plan::options(null, $record->plan_id))])
                 ->action(function (Account $record, array $data): void {
                     $plan = Plan::query()->findOrFail((int) $data['plan_id']);
                     app(SubscriberAdmin::class)->setPlan(Records::as(auth()->user(), User::class), $record, $plan);
