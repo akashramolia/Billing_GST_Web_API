@@ -10,6 +10,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\ApiResponse;
 use App\Models\Account;
 use App\Models\AccountRole;
+use App\Models\Company;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -23,7 +24,7 @@ final class TeamController extends Controller
 
     public function users(Request $request): JsonResponse
     {
-        $rows = $this->account($request)->users()->with('role')->orderByDesc('is_owner')->orderBy('name')->get();
+        $rows = $this->account($request)->users()->with(['role', 'assignedCompanies'])->orderByDesc('is_owner')->orderBy('name')->get();
 
         return ApiResponse::data($rows->map(fn (User $u): array => self::user($u))->all(), ['totals' => [
             'count' => $rows->count(), 'active' => $rows->filter(fn (User $u): bool => $u->isActiveMember())->count(),
@@ -38,6 +39,8 @@ final class TeamController extends Controller
             'mobile' => ['nullable', 'regex:/^[6-9]\d{9}$/', 'unique:users,mobile'],
             'password' => ['nullable', 'string', PasswordRule::min(8)],
             'account_role_id' => ['required', 'integer'],
+            'company_ids' => ['sometimes', 'array'],
+            'company_ids.*' => ['integer'],
         ], AuthController::MOBILE_MESSAGES + ['email.unique' => 'This email already has a login. Use another email.']);
         $user = $this->actions->addUser($this->owner($request), $data);
 
@@ -51,6 +54,8 @@ final class TeamController extends Controller
             'name' => ['sometimes', 'required', 'string', 'max:100'],
             'mobile' => ['sometimes', 'nullable', 'regex:/^[6-9]\d{9}$/', Rule::unique('users', 'mobile')->ignore($user->id)],
             'account_role_id' => ['sometimes', 'required', 'integer'],
+            'company_ids' => ['sometimes', 'array'],
+            'company_ids.*' => ['integer'],
             'is_active' => ['sometimes', 'boolean'],
         ], AuthController::MOBILE_MESSAGES);
 
@@ -109,12 +114,14 @@ final class TeamController extends Controller
     /** @return array<string, mixed> */
     private static function user(User $u): array
     {
-        $u->loadMissing('role');
+        $u->loadMissing(['role', 'assignedCompanies']);
 
         return [
             'id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'mobile' => $u->mobile,
             'is_owner' => $u->isOwner(), 'is_active' => $u->isActiveMember(),
             'role' => $u->role !== null ? ['id' => $u->role->id, 'name' => $u->role->name] : null,
+            // Companies assigned to them. Empty for the owner, who has all.
+            'companies' => $u->assignedCompanies->map(fn (Company $c): array => ['id' => $c->id, 'name' => $c->name])->all(),
         ];
     }
 

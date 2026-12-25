@@ -10,9 +10,11 @@ use Filament\Models\Contracts\FilamentUser;
 use Filament\Models\Contracts\HasTenants;
 use Filament\Panel;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -42,6 +44,8 @@ class User extends Authenticatable implements FilamentUser, HasTenants, MustVeri
     }
 
     public const TURNED_OFF = 'Your login has been turned off. Contact the owner of the business.';
+
+    public const NO_COMPANY = 'No company is assigned to you yet. Ask the owner of the business.';
 
     public const ROLE_SUPER = 'super';
 
@@ -159,21 +163,33 @@ class User extends Authenticatable implements FilamentUser, HasTenants, MustVeri
 
     public function getTenants(Panel $panel): Collection
     {
-        return $this->companies()->get();
+        return $this->accessibleCompanies()->orderBy('id')->get();
     }
 
     public function canAccessTenant(Model $tenant): bool
     {
-        return $tenant instanceof Company && $this->account_id !== null && $tenant->account_id === $this->account_id;
+        return $tenant instanceof Company && $this->accessibleCompanies()->whereKey($tenant->getKey())->exists();
     }
 
     /**
-     * Companies of the user's account.
+     * Companies the user may open: the owner all of the account, anyone else only those assigned to them (T-276).
+     * Every check of "may this user open this company?" goes through here.
      *
-     * @return HasMany<Company, $this>
+     * @return Builder<Company>
      */
-    public function companies(): HasMany
+    public function accessibleCompanies(): Builder
     {
-        return $this->hasMany(Company::class, 'account_id', 'account_id');
+        return Company::query()->where('companies.account_id', $this->account_id ?? 0)
+            ->when(! $this->isOwner(), fn (Builder $q) => $q->whereIn('companies.id', $this->assignedCompanies()->select('companies.id')));
+    }
+
+    /**
+     * Companies the owner assigned to a user they added. Empty for the owner, who needs none.
+     *
+     * @return BelongsToMany<Company, $this>
+     */
+    public function assignedCompanies(): BelongsToMany
+    {
+        return $this->belongsToMany(Company::class)->orderBy('name');
     }
 }

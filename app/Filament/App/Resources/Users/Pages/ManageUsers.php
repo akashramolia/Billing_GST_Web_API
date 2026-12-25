@@ -16,7 +16,7 @@ class ManageUsers extends ManageRecords
 {
     protected static string $resource = UserResource::class;
 
-    protected ?string $subheading = 'People who log in to your account with their own email. Their role decides which screens they see and what they may do.';
+    protected ?string $subheading = 'People who log in to your account with their own email. They open only the companies you assign, and their role decides which screens they see and what they may do.';
 
     protected function getHeaderActions(): array
     {
