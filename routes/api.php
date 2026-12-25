@@ -125,8 +125,6 @@ Route::name('api.')->group(function () {
             Route::post('logo', [CompanyController::class, 'logo']);
             Route::get('logo', [CompanyController::class, 'showLogo'])->name('company.logo');
             Route::post('invoice-qr', [CompanyController::class, 'storeQr']);
-            Route::delete('invoice-qr', [CompanyController::class, 'destroyQr']);
-            Route::get('invoice-qr', [CompanyController::class, 'showQr'])->name('company.qr');
             Route::get('settings', [CompanyController::class, 'settings']);
             Route::post('backup-export', [BackupExportController::class, 'store'])->middleware('throttle:exports');
             Route::get('exports/tally-sales', [TallyExportController::class, 'sales'])->middleware('throttle:exports');

@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\Masters\CompanyActions;
+use App\Domain\Exceptions\DomainException;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ApiResponse;
 use App\Http\Resources\CompanyResource;
 use App\Models\Company;
 use App\Pdf\InvoiceDesigns;
+use App\Pdf\UpiQr;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -92,36 +94,13 @@ final class CompanyController extends Controller
     {
         return ApiResponse::data(array_merge(config('billing.default_settings'), $company->settings ?? [], [
             'gst_registration_type' => $company->gst_registration_type,
-            'invoice_qr_url' => self::qrUrl($company),
         ]));
     }
 
-    /** Payment QR image for invoices (T-075). Multipart field `qr`. */
-    public function storeQr(Request $request, Company $company): JsonResponse
+    /** App versions before T-265 still show an upload button; tell them what replaced it. */
+    public function storeQr(): never
     {
-        $request->validate(['qr' => ['required', 'file', 'mimes:png,jpg,jpeg,webp', 'max:'.config('billing.logo_max_kb')]]);
-        $company = $this->actions->storeLogo($company, $request->file('qr'), 'invoice_qr_path');
-
-        return ApiResponse::data(['invoice_qr_url' => self::qrUrl($company)], message: 'QR code saved.');
-    }
-
-    public function destroyQr(Company $company): JsonResponse
-    {
-        $this->actions->removeImage($company, 'invoice_qr_path');
-
-        return ApiResponse::data(['invoice_qr_url' => null], message: 'QR code removed.');
-    }
-
-    public function showQr(Company $company): Response
-    {
-        abort_if(empty($company->invoice_qr_path) || ! Storage::disk('local')->exists($company->invoice_qr_path), 404);
-
-        return Storage::disk('local')->response($company->invoice_qr_path, null, ['Cache-Control' => 'private, max-age=86400']);
-    }
-
-    public static function qrUrl(Company $company): ?string
-    {
-        return $company->invoice_qr_path ? route('api.company.qr', ['company' => $company->id, 'v' => md5((string) $company->invoice_qr_path)]) : null;
+        throw new DomainException('QR images are no longer uploaded. Enter your UPI ID in Invoice design and every bill prints its own QR.', 'VALIDATION_FAILED');
     }
 
     public function updateSettings(Request $request, Company $company): JsonResponse
@@ -135,7 +114,7 @@ final class CompanyController extends Controller
             'invoice_terms' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'show_discount_column' => ['sometimes', 'boolean'],
             'bank_details' => ['sometimes', 'nullable', 'string', 'max:500'],
-            'upi_id' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'upi_id' => ['sometimes', 'nullable', 'string', 'max:100', 'regex:'.UpiQr::UPI_ID_PATTERN],
             'whatsapp_message' => ['sometimes', 'nullable', 'string', 'max:500'],
             'signatory' => ['sometimes', 'nullable', 'string', 'max:100'],
             'show_hsn' => ['sometimes', 'boolean'],
@@ -143,7 +122,7 @@ final class CompanyController extends Controller
             'default_purchase_ledger_id' => ['sometimes', 'nullable', 'integer', Rule::exists('ledgers', 'id')->where('company_id', $company->id)],
             // Company column, accepted here too so the app's GST settings screen can save in one call.
             'gst_registration_type' => ['sometimes', Rule::in(['regular', 'unregistered'])],
-        ]);
+        ], ['upi_id.regex' => UpiQr::UPI_ID_MESSAGE]);
         if (array_key_exists('gst_registration_type', $data)) {
             $this->actions->update($company, ['gst_registration_type' => $data['gst_registration_type']]);
             unset($data['gst_registration_type']);

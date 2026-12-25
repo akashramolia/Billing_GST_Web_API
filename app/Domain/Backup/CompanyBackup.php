@@ -26,7 +26,7 @@ final class CompanyBackup
     public const FORMAT = 1;
 
     /** Company images that go along. */
-    public const IMAGES = ['logo_path', 'signature_path', 'invoice_qr_path'];
+    public const IMAGES = ['logo_path', 'signature_path'];
 
     /** File name in the ZIP => table. @var array<string, string> */
     public const TABLES = [
