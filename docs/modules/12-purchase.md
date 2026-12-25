@@ -19,7 +19,7 @@ Voucher No (auto), Supplier Bill No*, Supplier Bill Date*, Date (entry date, def
 ## Screens / API
 List + entry screen like sales. API: `/companies/{c}/purchases` with same sub-routes as sales (`calculate`, `cancel`, `duplicate`, `pdf`).
 
-A bill can also be read from the supplier's PDF: [module 28](28-purchase-bill-from-pdf.md).
+A bill can also be read from the supplier's PDF: [module 29](29-purchase-bill-from-pdf.md).
 
 ## Acceptance criteria
 - Intra-state purchase posts Input CGST/SGST, supplier credited, stock +qty at cost.

@@ -1,4 +1,4 @@
-# 28 — Purchase bill from PDF (T-247)
+# 29 — Purchase bill from PDF (T-247)
 
 ## Purpose
 Akash 25 Dec 2026: "I want to add purchase bill base on pdf like this" (a supplier's tax invoice PDF). Upload the PDF, check what was read, save the purchase. Works for any supplier's layout; there is no code per supplier.

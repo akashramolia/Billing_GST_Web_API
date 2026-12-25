@@ -28,7 +28,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use UnitEnum;
 
-/** Billing → Purchase → Purchase bill from PDF (module 28, T-247): choose the PDF, check what was read, save. */
+/** Billing → Purchase → Purchase bill from PDF (module 29, T-247): choose the PDF, check what was read, save. */
 class PurchaseFromPdf extends Page implements HasForms
 {
     use InteractsWithForms;

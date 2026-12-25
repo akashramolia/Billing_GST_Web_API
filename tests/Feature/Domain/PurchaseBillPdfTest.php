@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
 
-/* Module 28 (T-247, Akash 25 Dec). The sample bills are made by tests/fixtures/purchase-bills/make.cjs. */
+/* Module 29 (T-247, Akash 25 Dec). The sample bills are made by tests/fixtures/purchase-bills/make.cjs. */
 
 const BUYER_GSTIN = '24AAACC1206D1ZM';
 

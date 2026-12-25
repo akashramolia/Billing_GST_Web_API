@@ -68,13 +68,22 @@ Every app request should send `X-App-Platform: android|ios` and `X-App-Version: 
 ### GST tax masters (T-246), under `/companies/{company}/gst-rates`
 `GET ?active=1` → `[{id, rate: "18.00", name, is_active}]`; `POST` / `PUT /{id}` `{rate, name, is_active}`; `DELETE /{id}` (422 `GST_RATE_IN_USE` when used). Use this list for GST % pickers; the old `GET /gst-rates` only gives the list a new company starts with.
 
+### E-way bills and e-invoices (T-245, module 28), under `/companies/{company}`
+- `GET eway-bills?status=`, `GET eway-bills/pending?all=1` (bills with goods without a number; each has `problems` and `eway_bill`; without `all` only above `meta.above`)
+- `POST eway-bills` `{voucher_id, transport_mode 1-4, distance_km, vehicle_no, vehicle_type R|O, transporter_id, transporter_name, transport_doc_no, transport_doc_date, sub_type, sub_type_text}` saves the transport details (again = change)
+- `POST eway-bills/file` `{voucher_ids}` → the portal's JSON file; 422 `PORTAL_FILE_PROBLEMS` lists what to correct
+- `POST eway-bills/{id}/number` `{number, generated_at?, valid_until?}`, `POST eway-bills/{id}/cancel` `{reason 1-4, note?, cancelled_at?}`, `GET eway-bills/{id}/pdf`
+- `GET e-invoices?status=`, `GET e-invoices/pending`, `POST e-invoices/file` `{voucher_ids}`, `POST e-invoices/import` (multipart `file`) → `{added, skipped[]}`, `POST e-invoices` `{voucher_id, irn, ack_no?, ack_at?, signed_qr?}`, `POST e-invoices/{id}/cancel`
+- `GET portal-logins`, `PUT|DELETE portal-logins/{eway|einvoice}` `{username, password}`; the password is never returned
+- Registers: reports `eway-bill-register`, `e-invoice-register`. Their rows, and the rows of `gstr-1`, `gstr-2a`, `gstr-2b`, carry `voucher_type`. Vouchers carry `e_invoice` and `eway_bill`. Changing a bill with one gives 422 `HAS_EINVOICE` / `HAS_EWAY_BILL`.
+
 ### Backup and restore (T-244, module 20), under `/companies/{company}`
 `POST /backup-export` takes an optional `financial_year_id` for a yearly backup. `POST /restores` multipart `file` (ZIP) → `{id, status: checked, kind: company|year, year, company, gstin, name (suggested), made_at, vouchers, ledgers, products}`. `POST /restores/{id}/start {name}` → 202. `GET /restores/{id}` until `status` is `done` (`company_id`) or `failed` (`error`).
 
 ### GSTR-2A / 2B files (T-243, module 27), under `/companies/{company}/gst-statements`
 `GET` lists the uploaded months. `POST` multipart `kind=2a|2b`, `file`, optional `month=YYYY-MM` (used when the file names none) → `{id, kind, month, file_name, lines_count}`; replaces the same month. `DELETE /{id}`. The comparison is the report `gstr-2a` / `gstr-2b`.
 
-### Purchase bill from PDF (T-247, module 28), under `/companies/{company}/purchases/from-pdf`
+### Purchase bill from PDF (T-247, module 29), under `/companies/{company}/purchases/from-pdf`
 Nothing is stored before `save`; the app keeps the draft and sends it back.
 - `POST /` multipart `file` (PDF): `data` = draft: `client_uuid`, `supplier {name, gstin, address, pincode}`, `bill_no`, `bill_date`, `date`, `items[] {name, bill_name, description, hsn_sac, unit_id, charge, qty, rate, discount_pct, gst_rate}`, `printed {total, igst, cgst}`, `buyer_gstins`; `meta.check` = `lines[] {taxable, tax, total, product_id}`, `totals {qty, taxable, cgst, sgst, igst, round_off, total}`, `matches` (true / false / null = no total printed), `supplier_id`, `problems[]` (stop the save), `warnings[]`, `voucher_id` (already in the books). `product_id` / `supplier_id` null = added on save.
 - `POST /check` the changed draft: same answer.

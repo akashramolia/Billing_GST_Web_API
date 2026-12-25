@@ -41,6 +41,6 @@
     @if((float) $f['filler'] > 0)
         <tr class="pdf-filler">@for($c = 0; $c < $ncols; $c++)<td @if($c === 0) style="height:{{ (float) $f['filler'] }}pt" @endif></td>@endfor</tr>
     @endif
-    <tr id="pdf-end"><td colspan="{{ $ncols }}" class="pdf-end">@include('pdf.invoices._totals')</td></tr>
+    <tr id="pdf-end"><td colspan="{{ $ncols }}" class="pdf-end">@include('pdf.invoices._einvoice')@include('pdf.invoices._totals')</td></tr>
     </tbody>
 </table>

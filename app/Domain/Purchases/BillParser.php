@@ -15,7 +15,7 @@ use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 
 /**
- * Reads a supplier's bill of any layout (module 28). It finds the heading row of the item table (Product, HSN, Qty,
+ * Reads a supplier's bill of any layout (module 29). It finds the heading row of the item table (Product, HSN, Qty,
  * Rate, GST %, Amount under any of their names), puts each figure under the nearest heading and proves every line with
  * qty × rate = amount. The totals printed below are only read to compare; our own GST engine works out the bill.
  *

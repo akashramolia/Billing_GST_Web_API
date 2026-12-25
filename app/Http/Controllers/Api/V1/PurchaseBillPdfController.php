@@ -12,7 +12,7 @@ use App\Models\Company;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
-/** Purchase bill from a supplier's PDF for the app (module 28, T-247): read, check again after changes, save. */
+/** Purchase bill from a supplier's PDF for the app (module 29, T-247): read, check again after changes, save. */
 final class PurchaseBillPdfController extends Controller
 {
     public function __construct(private readonly PurchaseBillImporter $importer) {}

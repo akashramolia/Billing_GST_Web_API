@@ -32,7 +32,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * Purchase bill from the supplier's PDF (module 28, T-247): read() gives a draft to check, save() makes the purchase
+ * Purchase bill from the supplier's PDF (module 29, T-247): read() gives a draft to check, save() makes the purchase
  * through VoucherService. Nothing is stored in between, and the PDF is not kept.
  *
  * Supplier and products are named in the draft by their name: a name that is not in the masters is added on save.

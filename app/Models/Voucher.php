@@ -136,6 +136,22 @@ class Voucher extends Model
         return $this->hasMany(Voucher::class, 'billed_in_id')->orderBy('date')->orderBy('id');
     }
 
+    /** @return HasOne<EInvoice, $this> */
+    public function eInvoice(): HasOne
+    {
+        return $this->hasOne(EInvoice::class);
+    }
+
+    /**
+     * The e-way bill in force or being made; cancelled ones are left out.
+     *
+     * @return HasOne<EwayBill, $this>
+     */
+    public function ewayBill(): HasOne
+    {
+        return $this->hasOne(EwayBill::class)->where('status', '<>', EwayBill::CANCELLED);
+    }
+
     /** Lines are ledgers with an amount before GST: notes without stock, GST expenses and fixed assets. */
     public function hasLedgerLines(): bool
     {

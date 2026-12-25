@@ -114,7 +114,7 @@ final class Gstr1
                     }
                 } elseif ($table !== null) {
                     $this->tables[$table][] = [
-                        'voucher_id' => $v->id, 'gstin' => $gstin, 'party' => $v->billing_name ?? $v->party->name ?? 'Cash',
+                        'voucher_id' => $v->id, 'voucher_type' => $v->voucher_type->value, 'gstin' => $gstin, 'party' => $v->billing_name ?? $v->party->name ?? 'Cash',
                         'number' => $v->voucher_number, 'date' => $v->date->toDateString(), 'pos' => $pos,
                         'value' => (string) $v->grand_total, 'reverse_charge' => (bool) $v->reverse_charge, 'rate' => (string) $rate,
                     ] + array_map(fn ($a): string => Money::str($a), $sum);
