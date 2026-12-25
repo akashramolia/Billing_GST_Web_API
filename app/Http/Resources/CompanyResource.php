@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Http\Resources;
 
-use App\Http\Controllers\Api\V1\CompanyController;
 use App\Models\Company;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -27,7 +26,6 @@ class CompanyResource extends JsonResource
             'pan' => $this->pan,
             'mobile' => $this->mobile,
             'email' => $this->email,
-            'invoice_qr_url' => CompanyController::qrUrl($this->resource),
             'logo_url' => $this->logo_path ? route('api.company.logo', ['company' => $this->id, 'v' => md5((string) $this->logo_path)]) : null,
             'gst_registration_type' => $this->gst_registration_type,
             'books_begin_date' => $this->books_begin_date?->toDateString(),
