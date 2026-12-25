@@ -66,3 +66,35 @@ const many = `<h1>SHIV INDUSTRIES</h1><div class=c>Rajkot 360022</div><table><tr
   await page.pdf({ path: path.join(__dirname, 'scanned.pdf'), format: 'A4' });
   await browser.close();
 })();
+
+// Crystal Reports draws a line in pieces ("Amou" "nt") without giving each piece its place; loading and forwarding with GST
+// are below the table, the loading figure a little above its label.
+const pieces = () => {
+  const text = [];
+  const at = (x, y, size, s) => {
+    const parts = s.match(/.{1,4}/g).map((p) => `(${p.replace(/[()\\]/g, '\\$&')}) Tj`);
+    text.push(`BT 1 0 0 1 ${x} ${y} Tm /F1 ${size} Tf ${parts.join(' ')} ET`);
+  };
+  [
+    [31, 782, 11, 'SHREE NOVA BRIGHT STEEL LTD'], [31, 769, 6, 'Unit-3: 9, Industrial Area, Dhebar Road, Rajkot-360002, Gujarat'], [31, 749, 6, 'Phone No : 9000000000'], [31, 739, 6, 'GST : 24ABCFS1234K1ZD'],
+    [271, 722, 11, 'TAX INVOICE'], [33, 636, 7, 'Invoice No'], [105, 636, 7, ': N-3 /2982'], [201, 636, 7, 'Date'], [239, 636, 7, ': 25-12-2026'], [458, 636, 7, 'Original For Buyer'],
+    [458, 621, 7, 'Duplicate for Transporter'], [201, 610, 7, 'DueDate'], [239, 610, 7, ': 31-12-2026'], [458, 610, 7, 'Triplicate For Assessee'],
+    [32, 593, 7, 'Buyer Name & Address'], [32, 580, 7, 'MY SHOP'], [33, 565, 7, '12 Main Road, Rajkot - 360004'], [33, 521, 7, `GST NO : ${own}`],
+    [34, 467, 6, 'Sr.'], [232, 467, 6, 'HSN Code'], [482, 467, 6, 'Rate Per'], [530, 467, 6, 'Amount in'],
+    [108, 464, 6, 'Item Description'], [285, 464, 6, 'Bundles'], [336, 464, 6, 'Color Code'], [410, 464, 6, 'Quantity'], [452, 464, 6, 'Unit'], [33, 457, 6, 'No.'], [482, 457, 6, 'Unit (Rs)'], [539, 457, 6, '(Rs)'],
+    [38, 435, 6, '1'], [47, 435, 6, 'BRIGHT BAR - EN8D - HEX - 12.70 MM (0500)'], [238, 435, 6, '721550'], [294, 435, 6, '1'], [342, 435, 6, 'GREEN'], [416, 435, 6, '154.00'], [452, 435, 6, 'kgs'], [492, 435, 6, '88.000'], [538, 435, 6, '13552.00'],
+    [409, 232, 6, '154.00'], [538, 232, 6, '13552.00'], [32, 227, 9, 'Net Amount in Words : Rs Sixteen Thousand Three Hundred'], [32, 213, 9, 'Thirty-Four Only'],
+    [549, 209, 6, '40.00'], [440, 205, 6, 'LOADING & UNLOADING'], [141, 194, 6, 'BANK DETAILS'], [476, 194, 6, 'FORWORDING'], [545, 194, 6, '250.00'],
+    [486, 182, 6, 'SGST@9 %'], [542, 182, 6, '1245.78'], [486, 170, 6, 'CGST@9 %'], [542, 170, 6, '1245.78'], [482, 158, 6, 'ROUND OFF'], [553, 158, 6, '0.44'], [477, 141, 6, 'Net Amount'], [538, 141, 6, '16334.00'],
+    [34, 119, 7, '1) Interest will be charged if this invoice is not paid by due date.'], [163, 48, 7, 'This is an IRN validated invoice, hence not required signature.'],
+  ].forEach((t) => at(...t));
+  const stream = text.join('\n');
+  const objects = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 841] /Contents 5 0 R /Resources << /Font << /F1 4 0 R >> >> >>',
+    `<< /Type /Font /Subtype /TrueType /BaseFont /Arial /Encoding /WinAnsiEncoding /FirstChar 32 /LastChar 126 /Widths [${Array(95).fill(500).join(' ')}] >>`, `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`];
+  let out = '%PDF-1.4\n';
+  const offsets = objects.map((o, i) => { const n = out.length; out += `${i + 1} 0 obj\n${o}\nendobj\n`; return n; });
+  const xref = out.length;
+  out += `xref\n0 6\n0000000000 65535 f \n${offsets.map((n) => `${String(n).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  require('fs').writeFileSync(require('path').join(__dirname, 'pieces.pdf'), out, 'latin1');
+};
+pieces();

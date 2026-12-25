@@ -40,7 +40,7 @@ final class BillParser
 
     private const DATE = '/(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)|(?<!\d)(\d{1,2})(?:st|nd|rd|th)?\s?[\/. \-]\s?(\d{1,2}|[a-z]{3,9})\.?,?\s?[\/. \-]?\s?(\d{4}|\d{2})(?!\d)/i';
 
-    private const CHARGE = '/freight|packing|p\s?&\s?f\b|forwarding|cartage|transport(ation)? ch|loading|courier|delivery ch|insurance|handling|labour ch|other ch/i';
+    private const CHARGE = '/freight|packing|p\s?&\s?f\b|forw[ao]r?ding|cartage|transport(ation)? ch|(?:un)?loading(?:\s*(?:&|and)\s*(?:un)?loading)?|courier|delivery ch|insurance|handling|labour ch|other ch/i';
 
     private const TAX_ROW = '/^\W*(?:(?:output|input|add|less|total)\b\W*)*(?:cgst|sgst|igst|utgst|gst\b|cess|central tax|state tax|integrated tax|tcs|round)/i';
 
@@ -224,7 +224,7 @@ final class BillParser
             preg_match('/hsn|\bsac\b/', $t) === 1 && preg_match('/desc|partic|product/', $t) !== 1 => 'hsn',
             preg_match('/\bdisc/', $t) === 1 => 'disc',
             preg_match('/cgst|sgst|utgst|igst/', $t, $m) === 1 => $m[0] === 'utgst' ? 'sgst' : $m[0],
-            preg_match('/\bmrp\b|batch|\bexp\b|incl/', $t) === 1 => 'other',
+            preg_match('/\bmrp\b|batch|\bexp\b|incl|colou?r|\bbundles?\b|\bgrade\b|\bbrand\b/', $t) === 1 => 'other',
             preg_match('/total|amount|\bamt\b/', $t) === 1 && preg_match('/qty|quantity/', $t) !== 1 => preg_match('/\b(?:gst|tax)\b/', $t) === 1 ? 'other' : 'amount',
             preg_match('/\bgst\b|\btax\b|gst%/', $t) === 1 => preg_match('/%|rate/', $t) === 1 ? 'gst' : 'gstmix',
             preg_match('/qty|quantity/', $t) === 1 => 'qty',
@@ -498,12 +498,8 @@ final class BillParser
             }
             $sum = Money::sum(array_column($rows, $pick));
             if ($printed['charges'] !== [] && ! $sum->isEqualTo($printed['taxable'])) {
-                $charges = Money::sum(array_column($printed['charges'], 1));
-                if ($sum->plus($charges)->isEqualTo($printed['taxable'])) {
-                    foreach ($printed['charges'] as [$name, $amount]) {
-                        $d = ['name' => $name, 'lines' => [], 'hsn' => null, 'unit' => null, 'gst' => $rate, 'maybe' => null, 'charge' => true];
-                        $rows[] = [$d, BigDecimal::one(), $amount, BigDecimal::zero(), $amount, $amount, $amount];
-                    }
+                if ($sum->plus(Money::sum(array_column($printed['charges'], 1)))->isEqualTo($printed['taxable'])) {
+                    array_push($rows, ...self::chargeRows($printed['charges'], $rate));
                 }
             }
             // Rates that include GST: the amount before GST is worked back.
@@ -519,6 +515,14 @@ final class BillParser
                         $rows[$n][7] = $amount;
                     }
                 }
+            }
+        }
+        // No taxable total on the bill: the charges below the table belong to it when only they make up the bill total.
+        $tax = Money::sum(array_column([...$printed['cgst'], ...$printed['sgst'], ...$printed['igst']], 1));
+        if ($printed['taxable'] === null && $printed['total'] !== null && $printed['charges'] !== [] && $tax->isPositive()) {
+            $rest = $printed['total']->minus($tax)->minus(Money::sum(array_column($rows, $pick)));
+            if ($rest->minus(Money::sum(array_column($printed['charges'], 1)))->abs()->isLessThan(1)) {
+                array_push($rows, ...self::chargeRows($printed['charges'], $rate));
             }
         }
 
@@ -545,6 +549,20 @@ final class BillParser
         }
 
         return $items;
+    }
+
+    /**
+     * Freight, loading and the like printed below the table, as lines of the bill.
+     *
+     * @param  list<array{string, BigDecimal}>  $charges
+     * @return list<array{0: array{name: string, lines: list<string>, hsn: null, unit: null, gst: ?BigDecimal, maybe: null, charge: true}, 1: BigDecimal, 2: BigDecimal, 3: BigDecimal, 4: BigDecimal, 5: BigDecimal, 6: BigDecimal}>
+     */
+    private static function chargeRows(array $charges, ?BigDecimal $rate): array
+    {
+        return array_map(fn (array $c): array => [
+            ['name' => $c[0], 'lines' => [], 'hsn' => null, 'unit' => null, 'gst' => $rate, 'maybe' => null, 'charge' => true],
+            BigDecimal::one(), $c[1], BigDecimal::zero(), $c[1], $c[1], $c[1],
+        ], $charges);
     }
 
     /**
@@ -669,6 +687,10 @@ final class BillParser
             if (preg_match('/\btotal\b[^\d]*$/i', $text) === 1 && preg_match('/^[₹\s]*[\d,]+\.\d{2}$/u', isset($this->rows[$i + 1]) ? StatementPdf::text($this->rows[$i + 1]) : '') === 1) {
                 $text .= ' '.StatementPdf::text($this->rows[$i + 1]);
             }
+            // A figure drawn a little above or below its label is a row by itself.
+            if (preg_match('/\d\.\d{2}(?!\d)/', $text) !== 1 && preg_match($labels, $text) === 1) {
+                $text .= $this->figureBeside($i);
+            }
             if (preg_match_all($labels, $text, $m, PREG_OFFSET_CAPTURE | PREG_SET_ORDER | PREG_UNMATCHED_AS_NULL) === 0) {
                 continue;
             }
@@ -709,6 +731,20 @@ final class BillParser
         $out['totals'] = [...$grand, ...$out['totals']];
 
         return $out;
+    }
+
+    private function figureBeside(int $i): string
+    {
+        $row = $this->rows[$i];
+        foreach ([$i - 1, $i + 1] as $n) {
+            $beside = $this->rows[$n] ?? null;
+            if ($beside !== null && $beside['page'] === $row['page'] && abs($beside['y'] - $row['y']) < 0.9 * $row['h']
+                && preg_match('/^[₹\s]*[\d,]+\.\d{2}$/u', StatementPdf::text($beside)) === 1 && $beside['words'][0]['x'] > $row['words'][0]['x']) {
+                return ' '.StatementPdf::text($beside);
+            }
+        }
+
+        return '';
     }
 
     /** @param list<array{?string, BigDecimal}> $list */
@@ -761,7 +797,7 @@ final class BillParser
         $signed = null;
         foreach (array_reverse($this->rows) as $row) {
             if (preg_match('/(?:^|\s)for\s?[,:]?\s?[-.]?\s*(?:m\/s\.?\s*)?(\p{Lu}[^:]{2,80})$/iu', StatementPdf::text($row), $m) === 1 && preg_match('/^for\s?[,:]|\sfor\s?[,:]|(?:^|\s)for\s+\p{Lu}/iu', StatementPdf::text($row)) === 1
-                && preg_match('/recipient|payment|supplier|goods|authori|purpose|transport/i', $m[1]) !== 1 && $flat($m[1]) !== $own) {
+                && preg_match('/recipient|payment|supplier|goods|authori|purpose|transport|^(?:buyer|assessee|seller|office|records?)\W*$/i', $m[1]) !== 1 && $flat($m[1]) !== $own) {
                 $signed = trim($m[1], " .,\t");
                 break;
             }
