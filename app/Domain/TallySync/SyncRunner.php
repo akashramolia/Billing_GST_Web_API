@@ -115,6 +115,10 @@ final class SyncRunner
                     default => $applier->apply($link),
                 };
                 $this->check($link);
+                // An entry must never stay "coming from Tally": it would be tried forever and hold up all the others.
+                if ($link->state === TallyLink::INCOMING) {
+                    $link->attention('error', 'This could not be saved in Aristo. Please tell support.');
+                }
             });
         } catch (DomainException $e) {
             $missing = in_array($e->errorCode, ['LEDGER_MISSING', 'ITEM_MISSING'], true);
