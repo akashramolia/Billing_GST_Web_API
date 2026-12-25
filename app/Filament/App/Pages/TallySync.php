@@ -53,11 +53,11 @@ class TallySync extends Page implements HasActions, HasTable
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedArrowPathRoundedSquare;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Tools';
-
-    protected static ?int $navigationSort = 15;
+    protected static string|UnitEnum|null $navigationGroup = 'Tools & utilities';
 
     protected static ?string $navigationLabel = 'Tally sync';
+
+    protected static ?int $navigationSort = 6;
 
     protected static ?string $title = 'Tally sync';
 

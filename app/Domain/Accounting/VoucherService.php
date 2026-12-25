@@ -226,7 +226,7 @@ final class VoucherService
                 'rate' => $i->rate,
                 'discount_pct' => $i->discount_pct,
                 'gst_rate' => $i->gst_rate,
-                'amount' => $i->line_total,
+                'amount' => $voucher->note_type === 'financial' ? $i->taxable_amount : $i->line_total,
                 'dr_cr' => $i->dr_cr,
                 'narration' => $i->narration,
             ])->all(),

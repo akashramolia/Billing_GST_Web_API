@@ -40,14 +40,22 @@ abstract class VoucherResourceBase extends Resource
 
     abstract public static function type(): VoucherType;
 
+    /** Credit/debit notes have one menu item with stock ('item') and one without ('financial'); null for other vouchers. */
+    public static function noteType(): ?string
+    {
+        return null;
+    }
+
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->where('voucher_type', static::type()->value)->with(['party', 'cashBankLedger', 'tallyLink']);
+        return parent::getEloquentQuery()->where('voucher_type', static::type()->value)
+            ->when(static::noteType() !== null, fn (Builder $q) => $q->where('note_type', static::noteType()))
+            ->with(['party', 'cashBankLedger', 'tallyLink']);
     }
 
     public static function form(Schema $schema): Schema
     {
-        return $schema->components(VoucherForm::components(static::type()));
+        return $schema->components(VoucherForm::components(static::type(), static::noteType() === 'financial'));
     }
 
     public static function table(Table $table): Table

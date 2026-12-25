@@ -33,9 +33,13 @@ class ImportSalesXml extends Page implements HasForms
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentArrowUp;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Tools';
+    protected static string|UnitEnum|null $navigationGroup = 'Tools & utilities';
+
+    protected static ?string $navigationParentItem = 'Data import & export';
 
     protected static ?string $navigationLabel = 'Import sales (XML)';
+
+    protected static ?int $navigationSort = 3;
 
     protected static ?string $title = 'Import sales (XML)';
 

@@ -16,7 +16,11 @@ class PurchaseResource extends VoucherResourceBase
 
     protected static string|UnitEnum|null $navigationGroup = 'Billing';
 
-    protected static ?int $navigationSort = 2;
+    protected static ?string $navigationParentItem = 'Purchase';
+
+    protected static ?string $navigationLabel = 'Purchase invoice';
+
+    protected static ?int $navigationSort = 1;
 
     protected static ?string $modelLabel = 'purchase';
 

@@ -62,7 +62,11 @@ final class ReportRegistry
             'hsn-summary' => fn () => new ItemSalesReport('hsn'),
             'stock-current' => fn () => new CurrentStock(app(FifoStockService::class)),
             'stock-register' => fn () => new StockRegister,
+            'stock-category-register' => fn () => new StockCategoryRegister(app(FifoStockService::class)),
             'purchase-register' => fn () => new PurchaseRegister,
+            'purchase-register-supplier' => fn () => new ItemSalesReport('customer', purchase: true),
+            'purchase-register-product' => fn () => new ItemSalesReport('product', purchase: true),
+            'purchase-summary-monthly' => fn () => new MonthlySalesSummary(purchase: true),
             'outstanding-customer' => fn () => new Outstanding($lb(), $pe(), 'customer'),
             'outstanding-supplier' => fn () => new Outstanding($lb(), $pe(), 'supplier'),
             'pl-summary' => fn () => new ProfitLoss($fa(), true),
@@ -84,6 +88,8 @@ final class ReportRegistry
             'receipt-register' => fn () => new DayBook('receipt', 'receipt-register', 'Receipt Register'),
             'credit-note-register' => fn () => new DayBook('credit_note', 'credit-note-register', 'Credit Note Register'),
             'debit-note-register' => fn () => new DayBook('debit_note', 'debit-note-register', 'Debit Note Register'),
+            'gst-output-register' => fn () => new GstRegister,
+            'gst-itc-register' => fn () => new GstRegister(input: true),
             'gst-output' => fn () => new GstRateWise,
             'gst-input' => fn () => new class extends GstRateWise
             {

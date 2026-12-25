@@ -23,9 +23,9 @@ class FinancialYearResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCalendarDays;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Tools';
+    protected static string|UnitEnum|null $navigationGroup = 'Tools & utilities';
 
-    protected static ?int $navigationSort = 20;
+    protected static ?int $navigationSort = 7;
 
     protected static ?string $modelLabel = 'financial year';
 

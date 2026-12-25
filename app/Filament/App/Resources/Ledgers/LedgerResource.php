@@ -16,7 +16,7 @@ class LedgerResource extends LedgerResourceBase
 
     protected static string|UnitEnum|null $navigationGroup = 'Masters';
 
-    protected static ?int $navigationSort = 4;
+    protected static ?int $navigationSort = 3;
 
     protected static ?string $modelLabel = 'ledger';
 

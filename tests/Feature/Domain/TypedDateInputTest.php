@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Filament\App\Pages\SalesPurchaseReports;
+use App\Filament\App\Pages\RegisterReports;
 use App\Filament\App\Resources\Receipts\Pages\CreateReceipt;
 use App\Filament\App\Resources\SalesInvoices\Pages\CreateSalesInvoice;
 use App\Filament\App\Resources\SalesInvoices\Pages\ListSalesInvoices;
@@ -52,7 +52,7 @@ it('refuses a wrong typed date on a new sales invoice instead of saving the old 
 });
 
 it('runs reports from typed dates and ignores a half-typed one', function () {
-    $page = Livewire::test(SalesPurchaseReports::class)->instance();
+    $page = Livewire::test(RegisterReports::class)->instance();
 
     $page->from = '2026-04-01';
     $page->to = '22-12-2026';

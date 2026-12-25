@@ -11,14 +11,19 @@ use Carbon\CarbonImmutable;
 
 /**
  * Item-level sales analysis. mode: product | customer | category | month | hsn | total.
+ * With $purchase the same analysis runs on purchases less debit notes.
  * Quantity is net of credit-note returns (returned shown separately).
  */
 class ItemSalesReport extends Report
 {
-    public function __construct(private readonly string $mode = 'product') {}
+    public function __construct(private readonly string $mode = 'product', private readonly bool $purchase = false) {}
 
     public function key(): string
     {
+        if ($this->purchase) {
+            return $this->mode === 'customer' ? 'purchase-register-supplier' : 'purchase-register-product';
+        }
+
         return match ($this->mode) {
             'customer' => 'sales-register-customer',
             'category' => 'quantity-category',
@@ -32,6 +37,10 @@ class ItemSalesReport extends Report
 
     public function title(): string
     {
+        if ($this->purchase) {
+            return $this->mode === 'customer' ? 'Supplier-wise Purchase Report' : 'Product-wise Purchase Register';
+        }
+
         return match ($this->mode) {
             'customer' => 'Customer-wise Sales Register',
             'category' => 'Category-wise Quantity Sold',
@@ -46,7 +55,7 @@ class ItemSalesReport extends Report
     public function columns(array $filters): array
     {
         $label = match ($this->mode) {
-            'customer' => 'Customer', 'category' => 'Category', 'month' => 'Month', 'hsn' => 'HSN/SAC', 'total' => 'Unit', default => 'Product',
+            'customer' => $this->purchase ? 'Supplier' : 'Customer', 'category' => 'Category', 'month' => 'Month', 'hsn' => 'HSN/SAC', 'total' => 'Unit', default => 'Product',
         };
         $cols = [['key' => 'name', 'label' => $label, 'type' => 'text']];
         if ($this->mode === 'product' || $this->mode === 'product_qty') {
@@ -55,7 +64,7 @@ class ItemSalesReport extends Report
         if ($this->mode === 'hsn') {
             $cols[] = ['key' => 'uqc', 'label' => 'UQC', 'type' => 'text'];
         }
-        $cols[] = ['key' => 'qty_sold', 'label' => 'Qty Sold', 'type' => 'qty'];
+        $cols[] = ['key' => 'qty_sold', 'label' => $this->purchase ? 'Qty Bought' : 'Qty Sold', 'type' => 'qty'];
         $cols[] = ['key' => 'qty_returned', 'label' => 'Returned', 'type' => 'qty'];
         $cols[] = ['key' => 'qty', 'label' => 'Net Qty', 'type' => 'qty'];
         if (! in_array($this->mode, ['product_qty', 'total', 'month', 'category'], true)) {
@@ -79,6 +88,7 @@ class ItemSalesReport extends Report
             'total' => ["COALESCE(units.code, '-')"],
             default => ['COALESCE(products.name, voucher_items.description)', "COALESCE(voucher_items.hsn_sac, '')"],
         };
+        [$main, $note] = $this->purchase ? ['purchase', 'debit_note'] : ['sales', 'credit_note'];
         $select = implode(', ', array_map(fn ($g, $i) => "{$g} as g{$i}", $group, array_keys($group)));
 
         $rows = VoucherItem::query()
@@ -89,7 +99,7 @@ class ItemSalesReport extends Report
             ->leftJoin('ledgers', 'ledgers.id', '=', 'vouchers.party_ledger_id')
             ->where('vouchers.company_id', app(CurrentCompany::class)->id())
             ->where('vouchers.status', 'posted')
-            ->whereIn('vouchers.voucher_type', ['sales', 'credit_note'])
+            ->whereIn('vouchers.voucher_type', [$main, $note])
             ->whereBetween('vouchers.date', [$f['from'], $f['to']])
             ->when(! empty($f['product_id']), fn ($q) => $q->where('voucher_items.product_id', (int) $f['product_id']))
             ->when(! empty($f['category_id']), fn ($q) => $q->where('products.category_id', (int) $f['category_id']))
@@ -97,13 +107,13 @@ class ItemSalesReport extends Report
             ->groupByRaw(implode(', ', $group))
             ->orderByRaw($group[0])
             ->selectRaw("{$select}, MIN(vouchers.party_ledger_id) as lid,
-                SUM(CASE WHEN vouchers.voucher_type='sales' THEN voucher_items.qty ELSE 0 END) as qs,
-                SUM(CASE WHEN vouchers.voucher_type='credit_note' THEN voucher_items.qty ELSE 0 END) as qr,
-                SUM(CASE WHEN vouchers.voucher_type='sales' THEN taxable_amount ELSE -taxable_amount END) as t,
-                SUM(CASE WHEN vouchers.voucher_type='sales' THEN cgst_amount ELSE -cgst_amount END) as c,
-                SUM(CASE WHEN vouchers.voucher_type='sales' THEN sgst_amount ELSE -sgst_amount END) as s,
-                SUM(CASE WHEN vouchers.voucher_type='sales' THEN igst_amount ELSE -igst_amount END) as i,
-                SUM(CASE WHEN vouchers.voucher_type='sales' THEN line_total ELSE -line_total END) as v")
+                SUM(CASE WHEN vouchers.voucher_type='{$main}' THEN voucher_items.qty ELSE 0 END) as qs,
+                SUM(CASE WHEN vouchers.voucher_type='{$note}' THEN voucher_items.qty ELSE 0 END) as qr,
+                SUM(CASE WHEN vouchers.voucher_type='{$main}' THEN taxable_amount ELSE -taxable_amount END) as t,
+                SUM(CASE WHEN vouchers.voucher_type='{$main}' THEN cgst_amount ELSE -cgst_amount END) as c,
+                SUM(CASE WHEN vouchers.voucher_type='{$main}' THEN sgst_amount ELSE -sgst_amount END) as s,
+                SUM(CASE WHEN vouchers.voucher_type='{$main}' THEN igst_amount ELSE -igst_amount END) as i,
+                SUM(CASE WHEN vouchers.voucher_type='{$main}' THEN line_total ELSE -line_total END) as v")
             ->toBase()->get()
             ->map(function ($r) {
                 $name = (string) $r->g0;

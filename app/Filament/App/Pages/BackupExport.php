@@ -28,11 +28,11 @@ class BackupExport extends Page implements HasTable
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedArchiveBoxArrowDown;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Tools';
+    protected static string|UnitEnum|null $navigationGroup = 'Tools & utilities';
 
-    protected static ?int $navigationSort = 30;
+    protected static ?string $navigationLabel = 'Backup & Excel export';
 
-    protected static ?string $navigationLabel = 'Backup & export';
+    protected static ?int $navigationSort = 3;
 
     protected static ?string $title = 'Backup & export';
 

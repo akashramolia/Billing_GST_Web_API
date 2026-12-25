@@ -23,11 +23,11 @@ class MonthLocks extends Page
 {
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedLockClosed;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Tools';
-
-    protected static ?int $navigationSort = 21;
+    protected static string|UnitEnum|null $navigationGroup = 'Tools & utilities';
 
     protected static ?string $navigationLabel = 'Month lock';
+
+    protected static ?int $navigationSort = 8;
 
     protected static ?string $title = 'Month lock';
 

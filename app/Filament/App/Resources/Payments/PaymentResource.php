@@ -14,9 +14,11 @@ class PaymentResource extends VoucherResourceBase
 {
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCreditCard;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Accounting';
+    protected static string|UnitEnum|null $navigationGroup = 'Accounting voucher';
 
-    protected static ?int $navigationSort = 2;
+    protected static ?string $navigationLabel = 'Payment voucher';
+
+    protected static ?int $navigationSort = 1;
 
     protected static ?string $modelLabel = 'payment';
 

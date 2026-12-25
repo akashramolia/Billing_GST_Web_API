@@ -21,6 +21,8 @@ Sales returns / post-sale reductions (Credit Note) and purchase returns / post-p
 ## Screens / API
 Lists + entry like sales/purchase. API `/companies/{c}/credit-notes`, `/companies/{c}/debit-notes` (+ `calculate`, `cancel`, `pdf`, `share-link`).
 
+**Web menu (T-236, T-237):** notes with stock are under Billing → Credit / debit note; notes without stock (`note_type` = `financial`: ledger, amount before GST, GST %) are under Accounting voucher → Journals. Both use the same number series.
+
 ## Acceptance criteria
 - CN for 2 of 10 items on invoice of case 1 → Sales Return 200, CGST 18, SGST 18, customer −236, stock +2, invoice outstanding reduced by 236.
 - Returning more than sold → rejected.

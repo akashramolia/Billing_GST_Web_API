@@ -8,12 +8,10 @@ use App\Domain\Accounting\VoucherService;
 use App\Domain\Reports\ReportRegistry;
 use App\Enums\SystemLedger;
 use App\Enums\VoucherType;
-use App\Filament\App\Pages\BooksReports;
-use App\Filament\App\Pages\FinalAccountsReports;
 use App\Filament\App\Pages\Reports;
-use App\Filament\App\Pages\SalesPurchaseReports;
 use App\Filament\App\Pages\StockReports;
 use App\Filament\App\Resources\Clients\Pages\EditClient;
+use App\Filament\App\Support\PanelMenu;
 use App\Models\Ledger;
 use Filament\Facades\Filament;
 use Laravel\Sanctum\Sanctum;
@@ -83,14 +81,16 @@ it('keeps a client audit out of the supplier route', function () {
     $this->getJson($this->base.'/suppliers/'.$this->client->id.'/audit')->assertNotFound();
 });
 
-it('splits the Reports menu into four section pages that cover every report', function () {
+it('covers every report on the report pages and has a menu item for each', function () {
     $this->actingAs($this->user, 'web');
     Filament::setCurrentPanel('app');
     Filament::setTenant($this->company);
-    $pages = [SalesPurchaseReports::class, StockReports::class, BooksReports::class, FinalAccountsReports::class];
-    $keys = collect($pages)->flatMap(fn ($p) => $p::sectionKeys());
-    expect($keys->duplicates()->all())->toBe([])
-        ->and($keys->sort()->values()->all())->toBe(collect(array_keys(ReportRegistry::catalogue()))->sort()->values()->all())
+    $keys = collect(Reports::SECTIONS)->flatMap(fn (array $s) => collect($s['groups'])->flatten())->unique();
+    $all = collect(array_keys(ReportRegistry::catalogue()))->diff(['receivables', 'payables', 'gst-output'])->sort()->values()->all();
+    // The other "quantity sold" reports are chips on the Quantity sold page.
+    $menu = [...PanelMenu::reportKeys(), 'quantity-monthly', 'quantity-category', 'quantity-total'];
+    expect($keys->sort()->values()->all())->toBe($all)
+        ->and(collect($menu)->sort()->values()->all())->toBe($all)
         ->and(Reports::link(['report' => 'balance-sheet']))->toContain('/reports/final')
         ->and(Reports::link(['report' => 'stock-register', 'product_id' => 1]))->toContain('/reports/stock');
 });
@@ -101,7 +101,7 @@ it('opens a section page on its first report and switches with the chips', funct
     Filament::setTenant($this->company);
 
     $page = Livewire::test(StockReports::class)->assertOk()->assertSee('Quantity sold');
-    expect($page->instance()->reportKey())->toBe('stock-current');
+    expect($page->instance()->reportKey())->toBe('stock-category-register');
     $page->call('pickReport', 'stock-register');
     expect($page->instance()->reportKey())->toBe('stock-register');
     $page->call('pickReport', 'balance-sheet');

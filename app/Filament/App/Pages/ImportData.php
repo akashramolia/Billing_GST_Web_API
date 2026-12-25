@@ -29,9 +29,13 @@ class ImportData extends Page implements HasForms
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedArrowUpTray;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Tools';
+    protected static string|UnitEnum|null $navigationGroup = 'Tools & utilities';
+
+    protected static ?string $navigationParentItem = 'Data import & export';
 
     protected static ?string $navigationLabel = 'Import from Excel';
+
+    protected static ?int $navigationSort = 2;
 
     protected static ?string $title = 'Import from Excel';
 

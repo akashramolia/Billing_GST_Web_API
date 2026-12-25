@@ -40,5 +40,14 @@ GSTR-1 (B2B, B2CL, B2CS, CDNR, HSN, docs issued) with JSON export, GSTR-3B summa
 - Monthly summary totals = Sales register totals for the same period.
 - GST rate-wise total tax = Σ Output tax ledger credits for the period (tie-out test).
 
-## Web menu (T-141)
-The web panel's Reports menu has four sub-menus: **Sales & purchase** (sales, purchase, GST, outstanding), **Stock**, **Books & registers** and **Final accounts**. Each page lists its reports as chips grouped under small headings; there is no report dropdown. The grouping lives in `App\Filament\App\Pages\Reports::SECTIONS`.
+## Web menu (T-141, regrouped in T-236)
+The company menu has nine headings in the order Akash gave on 24 Dec: Masters, Billing, Accounting voucher, GST expenses voucher (once built), Reports, Admin report, GST utility, Financial report, Tools & utilities. Every report is its own menu item. The page it opens also shows the related reports as chips. The page grouping lives in `App\Filament\App\Pages\Reports::SECTIONS`; headings, sub-headings and report items in `App\Filament\App\Support\PanelMenu`. Add a new report to both, or `AuditHistoryTest` fails. Old links to a report page redirect to the page that now holds the report. `receivables` / `payables` are the same reports as customer / supplier outstanding and `gst-output` is the rate-wise report; they are only kept for the API.
+
+## Reports added with the menu (T-238)
+| Key | Report | Content |
+|---|---|---|
+| `purchase-register-supplier` | Supplier-wise Purchase Report | like customer-wise sales, on purchases less debit notes |
+| `purchase-register-product` | Product-wise Purchase Register | like product-wise sales, on purchases less debit notes |
+| `purchase-summary-monthly` | Monthly Purchase Report | like the monthly sales summary |
+| `gst-itc-register`, `gst-output-register` | GST ITC / Output Register | bill by bill; notes as minus amounts, totals tie to the tax ledgers |
+| `stock-category-register` | Stock Category Register | opening, in, out, closing quantity and FIFO value per category |

@@ -5,27 +5,11 @@ declare(strict_types=1);
 namespace App\Filament\App\Pages;
 
 use App\Domain\BankStatements\BankStatementService;
-use BackedEnum;
-use Filament\Support\Icons\Heroicon;
-use UnitEnum;
 
-/** Accounting menu → Bank Book: every entry of every bank account, with the statement import for admins (module 25, T-231). */
+/** Reports → Registers → Bank book: every entry of every bank account, with the statement import for admins (module 25, T-231). */
 class BankBook extends Reports
 {
     protected static ?string $slug = 'bank-book';
-
-    protected static ?string $navigationLabel = 'Bank Book';
-
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBuildingLibrary;
-
-    protected static string|UnitEnum|null $navigationGroup = 'Accounting';
-
-    protected static ?int $navigationSort = 20;
-
-    public static function shouldRegisterNavigation(): bool
-    {
-        return true;
-    }
 
     public static function sectionKeys(): array
     {
@@ -44,12 +28,12 @@ class BankBook extends Reports
 
     public function menuName(): string
     {
-        return 'Accounting';
+        return 'Reports';
     }
 
     public function sectionName(): string
     {
-        return 'Bank Book';
+        return 'Registers › Bank book';
     }
 
     public function mainButton(): ?array

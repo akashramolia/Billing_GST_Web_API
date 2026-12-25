@@ -30,7 +30,9 @@ class CategoryResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Masters';
 
-    protected static ?int $navigationSort = 7;
+    protected static ?string $navigationLabel = 'Product categories';
+
+    protected static ?int $navigationSort = 6;
 
     protected static ?string $modelLabel = 'product category';
 

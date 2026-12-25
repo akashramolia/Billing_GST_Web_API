@@ -14,9 +14,13 @@ class JournalResource extends VoucherResourceBase
 {
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedArrowsRightLeft;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Accounting';
+    protected static string|UnitEnum|null $navigationGroup = 'Accounting voucher';
 
-    protected static ?int $navigationSort = 3;
+    protected static ?string $navigationParentItem = 'Journals';
+
+    protected static ?string $navigationLabel = 'Journal voucher';
+
+    protected static ?int $navigationSort = 1;
 
     protected static ?string $modelLabel = 'journal';
 
