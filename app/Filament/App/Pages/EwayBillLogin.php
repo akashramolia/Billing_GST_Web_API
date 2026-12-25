@@ -44,6 +44,11 @@ class EwayBillLogin extends Page
         return 'company.use';
     }
 
+    public static function planFeature(): string
+    {
+        return static::SERVICE === 'einvoice' ? 'e_invoice' : 'eway_bill';
+    }
+
     public function login(): ?PortalLogin
     {
         return PortalLogin::query()->where('service', static::SERVICE)->first();

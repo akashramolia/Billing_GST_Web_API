@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1;
 
 use App\Domain\Access\Access;
-use App\Domain\Access\Permissions;
 use App\Domain\Reports\Dashboard;
 use App\Domain\Reports\ReportRegistry;
 use App\Exports\ReportExporter;
@@ -20,7 +19,7 @@ final class ReportController extends Controller
 {
     public function index(): Response
     {
-        return ApiResponse::data(collect(ReportRegistry::catalogue())->filter(fn ($title, $key) => Access::can(Permissions::report($key)))->map(fn ($title, $key) => ['key' => $key, 'title' => $title])->values()->all());
+        return ApiResponse::data(collect(ReportRegistry::catalogue())->filter(fn ($title, $key) => Access::report($key))->map(fn ($title, $key) => ['key' => $key, 'title' => $title])->values()->all());
     }
 
     public function show(Request $request, Company $company, string $key, ReportExporter $exporter): Response

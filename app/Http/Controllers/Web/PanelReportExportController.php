@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Web;
 
 use App\Domain\Access\Access;
-use App\Domain\Access\Permissions;
 use App\Domain\Reports\ReportRegistry;
 use App\Exports\ReportExporter;
 use App\Http\Controllers\Controller;
@@ -21,7 +20,7 @@ final class PanelReportExportController extends Controller
     {
         $company = Filament::getTenant();
         abort_unless($company instanceof Company, 404);
-        abort_unless(Access::can(Permissions::report((string) $request->route('key'))), 403);
+        abort_unless(Access::report((string) $request->route('key')), 403);
         $filters = $request->validate([
             'from' => ['nullable', 'date'], 'to' => ['nullable', 'date'], 'group_by' => ['nullable', 'in:none,date,day,month,year,party'],
             'party_id' => ['nullable', 'integer'], 'product_id' => ['nullable', 'integer'], 'category_id' => ['nullable', 'integer'],

@@ -60,6 +60,11 @@ class ImportSalesXml extends Page implements HasForms
         return 'import.use';
     }
 
+    public static function planFeature(): string
+    {
+        return 'xml_transfer';
+    }
+
     public function mount(): void
     {
         if (request()->query('only') === 'sales') {

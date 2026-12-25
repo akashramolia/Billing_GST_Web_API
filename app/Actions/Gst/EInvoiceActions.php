@@ -150,7 +150,7 @@ final class EInvoiceActions
     private function assertAllowed(Company $company): void
     {
         if (! $this->gate->allows($company->account, 'e_invoice')) {
-            throw new DomainException('E-invoices are not part of your plan.', 'PLAN_LIMIT');
+            throw DomainException::notInPlan('E-invoices are not part of your plan.');
         }
     }
 

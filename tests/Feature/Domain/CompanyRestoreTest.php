@@ -175,7 +175,7 @@ it('backs up a year and restores over the API, only for the own company', functi
     $plan = $this->user->account->plan;
     $limits = $plan->limits;
     $plan->update(['limits' => ['max_companies' => 1]]);
-    $this->postJson($base."/restores/{$restore}/start", ['name' => 'Old year'])->assertUnprocessable()->assertJsonPath('code', 'PLAN_LIMIT');
+    $this->postJson($base."/restores/{$restore}/start", ['name' => 'Old year'])->assertUnprocessable()->assertJsonPath('code', 'NOT_AVAILABLE');
     $plan->update(['limits' => $limits]);
     $this->postJson($base."/restores/{$restore}/start", ['name' => 'Old year'])->assertStatus(202)->assertJsonPath('data.status', 'queued');
     $this->postJson($base."/restores/{$restore}/start", ['name' => 'Old year 2'])->assertUnprocessable()->assertJsonPath('code', 'RESTORE_STARTED');

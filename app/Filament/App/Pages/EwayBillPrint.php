@@ -32,6 +32,11 @@ class EwayBillPrint extends PortalTablePage
         return 'eway.view';
     }
 
+    public static function planFeature(): string
+    {
+        return 'eway_bill';
+    }
+
     public function table(Table $table): Table
     {
         return EwayBillCancel::activeBills($table)->recordActions([

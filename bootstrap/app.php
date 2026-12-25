@@ -56,6 +56,10 @@ return Application::configure(basePath: dirname(__DIR__))
                 return null;
             }
 
+            if ($e->errorCode === 'PLAN_LIMIT') {
+                return response()->json(['message' => DomainException::NOT_AVAILABLE, 'code' => 'NOT_AVAILABLE'], 422);
+            }
+
             return response()->json(array_filter([
                 'message' => $e->getMessage(),
                 'code' => $e->errorCode,

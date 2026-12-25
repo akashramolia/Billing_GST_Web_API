@@ -83,6 +83,16 @@ class User extends Authenticatable implements FilamentUser, HasTenants, MustVeri
         return $this->hasMany(Account::class, 'admin_id');
     }
 
+    /**
+     * Plan of a group admin (module 32); their subscribers are on it as well.
+     *
+     * @return BelongsTo<Plan, $this>
+     */
+    public function adminPlan(): BelongsTo
+    {
+        return $this->belongsTo(Plan::class, 'admin_plan_id');
+    }
+
     /** @return BelongsTo<Account, $this> */
     public function account(): BelongsTo
     {

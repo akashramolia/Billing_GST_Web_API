@@ -6,6 +6,7 @@ namespace App\Domain\Gst\Lookup;
 
 use App\Domain\Exceptions\DomainException;
 use App\Domain\Gst\GstinValidator;
+use App\Domain\Saas\PlanGate;
 use App\Models\PlatformSetting;
 use App\Models\State;
 use App\Models\User;
@@ -50,10 +51,11 @@ final class GstinLookup
         return PlatformSetting::read(self::ENABLED) !== '0';
     }
 
-    /** Whether this user gets the Fetch button: a key is saved and neither switch is off. */
+    /** Whether this user gets the Fetch button: a key is saved, neither switch is off and it is in the plan. */
     public function isAvailable(?User $user): bool
     {
-        return $this->hasKey() && $this->isOn() && $user?->account?->gst_lookup !== false;
+        return $this->hasKey() && $this->isOn() && $user?->account?->gst_lookup !== false
+            && ($user?->account === null || app(PlanGate::class)->allows($user->account, 'gst_lookup'));
     }
 
     /** @return array<string, mixed> see GstinDetails::toArray() */

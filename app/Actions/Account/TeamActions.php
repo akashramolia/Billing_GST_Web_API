@@ -7,6 +7,7 @@ namespace App\Actions\Account;
 use App\Domain\Access\Permissions;
 use App\Domain\Accounting\Audit;
 use App\Domain\Exceptions\DomainException;
+use App\Domain\Saas\PlanGate;
 use App\Models\Account;
 use App\Models\AccountRole;
 use App\Models\User;
@@ -17,6 +18,8 @@ use Illuminate\Support\Str;
 /** The owner's users and roles (module 30), shared by the web panel and the API. Every method checks the owner itself. */
 final class TeamActions
 {
+    public function __construct(private readonly PlanGate $gate) {}
+
     /**
      * Without a password the user gets an email with a link to set one.
      *
@@ -25,6 +28,9 @@ final class TeamActions
     public function addUser(User $owner, array $data): User
     {
         $account = $this->account($owner);
+        if (! $this->gate->allows($account, 'add_user')) {
+            throw DomainException::notInPlan('Your plan does not allow more users.');
+        }
         $role = $this->role($account, (int) $data['account_role_id']);
         $companies = $this->companies($account, $data['company_ids'] ?? []);
         $email = Str::lower(trim($data['email']));

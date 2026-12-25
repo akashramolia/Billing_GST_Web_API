@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Domain\Access;
 
+use App\Domain\Saas\Features;
+use App\Domain\Saas\PlanGate;
 use App\Models\User;
 
 /** Asks what the signed-in person may do (module 30). Nobody signed in = nothing. */
@@ -15,6 +17,23 @@ final class Access
         $user = auth()->user();
 
         return $user instanceof User && $user->allows($permission);
+    }
+
+    /** Is the feature (a key of Features::ALL) part of the account's plan? No feature = in every plan. */
+    public static function has(?string $feature): bool
+    {
+        if ($feature === null) {
+            return true;
+        }
+        $user = auth()->user();
+
+        return $user instanceof User && $user->account !== null && app(PlanGate::class)->allows($user->account, $feature);
+    }
+
+    /** May this person open the report: allowed by the role and part of the plan. */
+    public static function report(string $key): bool
+    {
+        return self::can(Permissions::report($key)) && self::has(Features::report($key));
     }
 
     public static function owner(): bool

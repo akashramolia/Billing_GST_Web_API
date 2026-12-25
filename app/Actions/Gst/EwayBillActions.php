@@ -200,7 +200,7 @@ final class EwayBillActions
     private function assertAllowed(Company $company): void
     {
         if (! $this->gate->allows($company->account, 'eway_bill')) {
-            throw new DomainException('E-way bills are not part of your plan.', 'PLAN_LIMIT');
+            throw DomainException::notInPlan('E-way bills are not part of your plan.');
         }
     }
 

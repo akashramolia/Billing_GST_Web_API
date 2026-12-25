@@ -55,7 +55,7 @@ final class RestoreActions
     {
         $account = $user->account;
         if ($account === null || ! $this->gate->allows($account, 'create_company')) {
-            throw new DomainException('Your plan does not allow more companies.', 'PLAN_LIMIT');
+            throw DomainException::notInPlan('Your plan does not allow more companies.');
         }
         $name = trim($name);
         if ($name === '') {

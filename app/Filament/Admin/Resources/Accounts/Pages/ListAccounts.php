@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\Resources\Accounts\Pages;
 
+use App\Domain\Exceptions\DomainException;
 use App\Domain\Saas\SubscriberAdmin;
 use App\Filament\Admin\Resources\Accounts\AccountResource;
 use App\Filament\Support\Records;
@@ -21,6 +22,15 @@ class ListAccounts extends ListRecords
 {
     protected static string $resource = AccountResource::class;
 
+    /** A group admin sees how much of their plan is used. */
+    public function getSubheading(): ?string
+    {
+        $me = AccountResource::me();
+        $max = $me?->isGroupAdmin() ? $me->adminPlan?->limit('max_subscribers') : null;
+
+        return $max === null ? null : "{$me->adminPlan->name} plan: {$me->managedAccounts()->count()} of {$max} subscribers.";
+    }
+
     protected function getHeaderActions(): array
     {
         return [
@@ -36,8 +46,9 @@ class ListAccounts extends ListRecords
                         TextInput::make('mobile')->tel()->regex('/^[6-9]\d{9}$/')->maxLength(10)->unique('users', 'mobile')
                             ->validationMessages(['unique' => 'This mobile number is already registered.']),
                         Select::make('plan_id')->label('Plan')
-                            ->options(fn () => Plan::query()->where('is_active', true)->orderBy('sort')->pluck('name', 'id')->all())
-                            ->default(fn () => Plan::query()->where('code', 'free')->value('id'))
+                            ->options(fn () => Plan::options())
+                            ->default(fn () => Plan::basic()->id)
+                            ->helperText('With a group admin, Basic becomes the group admin\'s plan.')
                             ->required()->visible(fn () => (bool) AccountResource::me()?->isSuperAdmin()),
                         Select::make('admin_id')->label('Group admin')->placeholder('None')
                             ->options(fn () => User::query()->where('admin_role', User::ROLE_GROUP)->where('is_active', true)->orderBy('name')->pluck('name', 'id')->all())
@@ -46,8 +57,15 @@ class ListAccounts extends ListRecords
                             ->helperText('Leave empty to email the owner a link to set their own password.'),
                     ]),
                 ])
-                ->action(function (array $data): void {
-                    $account = app(SubscriberAdmin::class)->create(Records::as(auth()->user(), User::class), $data);
+                ->action(function (array $data, Action $action): void {
+                    try {
+                        $account = app(SubscriberAdmin::class)->create(Records::as(auth()->user(), User::class), $data);
+                    } catch (DomainException $e) {
+                        Notification::make()->danger()->title($e->getMessage())->persistent()->send();
+                        $action->halt();
+
+                        return;
+                    }
                     Notification::make()->success()->title('Subscriber added')
                         ->body(empty($data['password']) ? 'A set-password email was sent to '.$account->email.'.' : 'The owner can log in with the password you set.')
                         ->send();

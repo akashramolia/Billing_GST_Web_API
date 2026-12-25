@@ -14,7 +14,7 @@ The web repo is the **source of truth** for the API. The Flutter repo (`billing_
 
 ## 2. Envelopes
 Success: `{ "data": ..., "meta": { ... } }`. Paginated `meta`: `{ "current_page", "per_page", "total", "last_page" }`. List params: `page`, `per_page` (≤100, default 25), `search`, `sort` (e.g. `-date`), plus filters.
-Error: `{ "message": "...", "code": "UNBALANCED_VOUCHER", "errors": { "field": ["..."] } }` — `errors` only on 422. Codes used: `VALIDATION_FAILED, UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, CONFLICT, RATE_LIMITED, UNBALANCED_VOUCHER, FY_LOCKED, FY_NOT_FOUND, LEDGER_IN_USE, PRODUCT_IN_USE, GROUP_IN_USE, DUPLICATE_BILL, RETURN_QTY_EXCEEDED, ACCOUNT_SUSPENDED, EMAIL_NOT_VERIFIED, PLAN_LIMIT, ROLE_FORBIDDEN, COMPANY_NOT_ASSIGNED, USER_INACTIVE, ROLE_IN_USE`.
+Error: `{ "message": "...", "code": "UNBALANCED_VOUCHER", "errors": { "field": ["..."] } }` — `errors` only on 422. Codes used: `VALIDATION_FAILED, UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, CONFLICT, RATE_LIMITED, UNBALANCED_VOUCHER, FY_LOCKED, FY_NOT_FOUND, LEDGER_IN_USE, PRODUCT_IN_USE, GROUP_IN_USE, DUPLICATE_BILL, RETURN_QTY_EXCEEDED, ACCOUNT_SUSPENDED, EMAIL_NOT_VERIFIED, NOT_AVAILABLE, ROLE_FORBIDDEN, COMPANY_NOT_ASSIGNED, USER_INACTIVE, ROLE_IN_USE`.
 HTTP: 200, 201, 204, 401, 403, 404, 409, 422, 429, 500.
 
 ## 3. Endpoints
@@ -28,7 +28,7 @@ HTTP: 200, 201, 204, 401, 403, 404, 409, 422, 429, 500.
 | POST | `/auth/forgot-password` | email |
 | POST | `/auth/reset-password` | token, email, password, password_confirmation |
 | POST | `/auth/email/resend` | resend verification |
-| GET/PUT | `/auth/me` | profile. PUT is partial: name, mobile, theme, business_name (renames the account). The user object includes `business_name` and `plan` (`{code, name, limits}` or null). `theme` is one of aristo (default, shown as Light) or aristo_dark (Dark); older stored keys come back as aristo; returned in the user object everywhere and shared with the web panels |
+| GET/PUT | `/auth/me` | profile. PUT is partial: name, mobile, theme, business_name (renames the account). The user object includes `business_name` and `unavailable` (what the app leaves out for this account, module 32; the plan itself is never sent). `theme` is one of aristo (default, shown as Light) or aristo_dark (Dark); older stored keys come back as aristo; returned in the user object everywhere and shared with the web panels |
 | PUT | `/auth/password` | current_password, password, password_confirmation. Other tokens revoked; owner gets a "password changed" email |
 | GET | `/auth/devices` · DELETE `/auth/devices/{id}` | tokens |
 | POST | `/auth/delete-account` | password → account scheduled for deletion (30 days), tokens revoked |
@@ -138,7 +138,7 @@ User object of `/auth/me` and login gains `is_owner`, `role: {id, name}|null` (n
 | POST | `/admin/accounts/{id}/reactivate` | → detail |
 | POST | `/admin/accounts/{id}/impersonate` | → `{token, expires_at, user}`; 2 h token for the owner; 422 if suspended/deletion requested |
 | GET | `/admin/plans` | `[{id, code, name, price, interval, limits, is_active, is_default, sort, accounts_count}]` |
-| POST | `/admin/plans` · PUT `/admin/plans/{id}` | code (create only), name, price, interval (month/year/none), limits (object), is_active, sort |
+| POST | `/admin/plans` · PUT `/admin/plans/{id}` | code (create only), name, price, interval (month/year/none), audience (create only: subscriber/group_admin), limits (`{max_companies, max_users, max_subscribers, features}`), is_active, sort |
 
 ### Global lookups (no company)
 `GET /states`, `GET /units`, `GET /gst-rates`, `GET /invoice-templates`, `GET /import-templates/{type}` (xlsx), `POST /tools/validate-gstin`.

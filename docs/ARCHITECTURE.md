@@ -70,7 +70,7 @@ No new website slot is available, so the app is deployed as a **module inside `a
 ```
 Account (subscriber / tenant)  1 ── n  User          (v1: 1 owner user per account; table allows more later)
 Account                        1 ── n  Company       (multi-company per subscriber)
-Account                        1 ── 1  Subscription ── n:1 Plan   (v1: everyone on "Free")
+Account                        1 ── 1  Subscription ── n:1 Plan   (module 32)
 Company                        1 ── n  FinancialYear (Apr–Mar)
 Company                        1 ── n  everything else (groups, ledgers, products, vouchers ...)
 ```
@@ -82,11 +82,9 @@ Company                        1 ── n  everything else (groups, ledgers, pro
 - The current **financial year** is selected per session (web) / sent as query `?fy=2026-27` or `financial_year_id` on reads, and derived from the voucher date on writes (API). Voucher date must fall inside an open FY of that company.
 - Admin panel bypasses tenant scopes explicitly (`withoutGlobalScopes`) and is read-mostly for subscriber data.
 
-## 5. Plans / limits (future-proof, free only now)
+## 5. Plans / limits
 
-- Tables `plans` and `subscriptions` exist from day one. Seed one plan: `free` (no price, no expiry).
-- Limits are stored as JSON on the plan (`max_companies`, `max_vouchers_per_month`, `features: [...]`) and checked through one service `PlanGate::allows($account, 'feature')`. In v1 every check returns true for Free, but code must call the gate so paid plans can be added later without refactoring.
-- No payment gateway, no trial in v1.
+See modules/32-plans.md. Limits and features are JSON on the plan and are checked through one service, `PlanGate`.
 
 ## 6. Application layers
 
