@@ -204,6 +204,7 @@ Conventions: `id` BIGINT unsigned PK; `created_at/updated_at`; `deleted_at` only
 | `shared_links` | id, voucher_id, token (random 40+), expires_at — public PDF link for WhatsApp share |
 | `tally_connections`, `tally_links`, `tally_tasks` | Two-way Tally sync (module 24): the connection, what belongs to what on both sides, work for the Windows connector |
 | `bank_password_patterns`, `bank_account_secrets`, `bank_statements`, `bank_statement_lines` | Bank statement import (module 25): password patterns per bank, encrypted password facts per account, statements read and their entries |
+| `salesmen`; `vouchers.salesman_id`, `billed_in_id`, `itc_eligible` | Salesman of a sale, the bill made from a challan, whether the GST of an expense is claimed (module 26) |
 | `jobs`, `failed_jobs`, `cache`, `sessions` | Laravel defaults (database driver) |
 
 ### 8.7 Seeded data per new company (`CompanyProvisioner`)

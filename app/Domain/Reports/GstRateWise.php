@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Reports;
 
+use App\Enums\VoucherType;
 use App\Models\VoucherItem;
 use App\Support\Money;
 use App\Support\Tenancy\CurrentCompany;
@@ -39,13 +40,14 @@ class GstRateWise extends Report
     protected function rows(array $f): array
     {
         $side = ($f['side'] ?? 'output') === 'input' ? 'input' : 'output';
-        [$main, $note] = $side === 'output' ? ['sales', 'credit_note'] : ['purchase', 'debit_note'];
+        [$main, $note] = $side === 'output' ? [['sales'], 'credit_note'] : [VoucherType::inputTaxValues(), 'debit_note'];
         $net = ! array_key_exists('net_of_notes', $f) || filter_var($f['net_of_notes'], FILTER_VALIDATE_BOOL);
 
         $data = VoucherItem::query()->join('vouchers', 'vouchers.id', '=', 'voucher_items.voucher_id')
             ->where('vouchers.company_id', app(CurrentCompany::class)->id())
             ->where('vouchers.status', 'posted')
-            ->whereIn('vouchers.voucher_type', $net ? [$main, $note] : [$main])
+            ->whereIn('vouchers.voucher_type', $net ? [...$main, $note] : $main)
+            ->where('vouchers.itc_eligible', true)
             ->whereBetween('vouchers.date', [$f['from'], $f['to']])
             ->groupBy('voucher_items.gst_rate', 'vouchers.voucher_type')
             ->selectRaw('voucher_items.gst_rate as rate, vouchers.voucher_type as vt, SUM(taxable_amount) as t, SUM(cgst_amount) as c, SUM(sgst_amount) as s, SUM(igst_amount) as i, SUM(line_total) as v')

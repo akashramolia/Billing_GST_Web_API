@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Domain\Reports;
 
 use App\Enums\VoucherStatus;
+use App\Enums\VoucherType;
 use App\Models\Voucher;
 use App\Support\Money;
 
 /**
- * GST bill by bill (GST utility menu). output = sales less credit notes; input (ITC) = purchases less debit notes.
+ * GST bill by bill (GST utility menu). output = sales less credit notes; input (ITC) = purchases,
+ * GST expenses and fixed assets less debit notes; expenses whose GST can not be claimed are left out.
  * Notes are shown as minus amounts, so the totals tie to the tax ledgers. filters: from, to, party_id
  */
 class GstRegister extends Report
@@ -45,10 +47,11 @@ class GstRegister extends Report
 
     protected function rows(array $f): array
     {
-        [$main, $note] = $this->input ? ['purchase', 'debit_note'] : ['sales', 'credit_note'];
+        [$main, $note] = $this->input ? [VoucherType::inputTaxValues(), 'debit_note'] : [['sales'], 'credit_note'];
         $rows = Voucher::query()->with('party')
             ->where('status', VoucherStatus::Posted->value)
-            ->whereIn('voucher_type', [$main, $note])
+            ->whereIn('voucher_type', [...$main, $note])
+            ->where('itc_eligible', true)
             ->whereBetween('date', [$f['from'], $f['to']])
             ->when(! empty($f['party_id']), fn ($q) => $q->where('party_ledger_id', (int) $f['party_id']))
             ->orderBy('date')->orderBy('id')->get()

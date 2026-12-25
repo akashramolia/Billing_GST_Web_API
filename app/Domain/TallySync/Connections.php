@@ -108,8 +108,8 @@ final class Connections
         }
 
         if (! $ownTypes) {
-            foreach (VoucherType::cases() as $type) {
-                $connection->putSetting('types.'.$type->value, $type->label());
+            foreach (VoucherType::sentToTally() as $type) {
+                $connection->putSetting('types.'.$type->value, $type->tallyParent());
             }
         } else {
             $connection->putSetting('types', []);

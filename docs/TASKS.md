@@ -244,10 +244,10 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | T-236 | Nine-heading menu as Akash's list of 24 Dec (web) | 16 | P1 | Review | 100% | `PanelMenu`; items he did not list kept under the closest heading |
 | T-237 | Fix: credit / debit note without stock could not be saved on the web; own menu items under Journals | 15 | P0 | Review | 100% | Ledger lines instead of products; re-saving no longer adds GST twice; API `duplicate` fixed the same way |
 | T-238 | Purchase reports (supplier, product, month), GST ITC / output registers, stock category register | 16 | P1 | Review | 100% | Web + API; app catalogue in the app repo |
-| T-239 | Salesman master, salesman on sales bills, salesman-wise sales report | 16 | P1 | Todo | 0% | Akash 25 Dec: build all missing items |
-| T-240 | Delivery challan, proforma invoice, purchase challan | 10 | P1 | Todo | 0% | |
-| T-241 | Stock voucher | 08 | P1 | Todo | 0% | |
-| T-242 | GST expenses voucher, fixed asset GST voucher | 10 | P1 | Todo | 0% | |
+| T-239 | Salesman master, salesman on sales bills, salesman-wise sales report | 16 | P1 | Review | 100% | `salesmen`, `sales-register-salesman`; module 26 |
+| T-240 | Delivery challan, proforma invoice, purchase challan | 10 | P1 | Review | 100% | Module 26: a challan moves stock until billed, the bill keeps the challan dates |
+| T-241 | Stock voucher | 08 | P1 | Review | 100% | Module 26 |
+| T-242 | GST expenses voucher, fixed asset GST voucher | 10 | P1 | Review | 100% | Module 26; ITC on / off per voucher; reverse charge not included |
 | T-243 | GSTR-1 monthly and IFF, GSTR-3B, GSTR-2A / 2B matching | 16 | P1 | Todo | 0% | Replaces T-202 |
 | T-244 | Yearly backup, company restore, yearly restore | 20 | P1 | Todo | 0% | Replaces T-210 |
 | T-245 | E-way bill and e-invoice: generate, cancel, register, print, login details | 23 | P1 | Todo | 0% | Replaces T-203, T-204 |
@@ -287,6 +287,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 
 | Date | Change |
 |---|---|
+| 2026-12-25 | T-239..T-242: salesmen and salesman-wise report, delivery / purchase challan, proforma, stock voucher, GST expense and fixed asset vouchers (module 26). |
 | 2026-12-25 | T-236..T-238: new nine-heading web menu, notes without stock work on the web, six new reports. |
 | 2026-12-25 | T-231 fix: a statement PDF also opens with its owner password; "Show password" on the password box. |
 | 2026-12-25 | T-231: Bank Book menu and bank statement import from PDF (admins only), web + API. |

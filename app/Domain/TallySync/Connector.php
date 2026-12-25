@@ -6,6 +6,7 @@ namespace App\Domain\TallySync;
 
 use App\Domain\Exceptions\DomainException;
 use App\Domain\Export\TallyMasters;
+use App\Enums\VoucherType;
 use App\Models\Company;
 use App\Models\TallyConnection;
 use App\Models\TallyLink;
@@ -214,7 +215,7 @@ final class Connector
     /** @return Builder<Voucher> */
     public static function unsent(TallyConnection $connection)
     {
-        return Voucher::query()->posted()->where('date', '>=', $connection->sync_from?->toDateString())
+        return Voucher::query()->posted()->whereNotIn('voucher_type', VoucherType::memoValues())->where('date', '>=', $connection->sync_from?->toDateString())
             ->whereNotIn('id', TallyLink::query()->where('kind', TallyLink::VOUCHER)->whereNotNull('record_id')->select('record_id'))
             // The same number with another bill in Tally: the user decides first.
             ->whereNotIn('voucher_number', TallyLink::query()->where('kind', TallyLink::VOUCHER)->where('reason', 'same_number')->whereNotNull('name')->select('name'));

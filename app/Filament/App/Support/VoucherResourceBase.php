@@ -16,6 +16,7 @@ use App\Pdf\InvoiceDesigns;
 use App\Support\Money;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Filament\Actions\BulkAction;
 use Filament\Actions\EditAction;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
@@ -27,11 +28,13 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
 
-/** Shared list/form/actions for the 7 voucher types. Writes go through VoucherService only. */
+/** Shared list/form/actions for every voucher type. Writes go through VoucherService only. */
 abstract class VoucherResourceBase extends Resource
 {
     protected static ?string $model = Voucher::class;
@@ -50,7 +53,7 @@ abstract class VoucherResourceBase extends Resource
     {
         return parent::getEloquentQuery()->where('voucher_type', static::type()->value)
             ->when(static::noteType() !== null, fn (Builder $q) => $q->where('note_type', static::noteType()))
-            ->with(['party', 'cashBankLedger', 'tallyLink']);
+            ->with(['party', 'cashBankLedger', 'tallyLink', 'billedIn']);
     }
 
     public static function form(Schema $schema): Schema
@@ -67,16 +70,22 @@ abstract class VoucherResourceBase extends Resource
             ->columns([
                 TextColumn::make('date')->date('d-m-Y')->sortable(),
                 TextColumn::make('voucher_number')->label('No.')->searchable()->sortable()->summarize(Totals::count('Vouchers')),
-                TextColumn::make('party_display')->label($type->hasItems() ? ($type->isSalesSide() ? 'Customer' : 'Supplier') : 'Account')
-                    ->state(fn (Voucher $r) => $r->party->name ?? $r->billing_name ?? $r->cashBankLedger->name ?? '—'),
+                TextColumn::make('party_display')->label(match (true) {
+                    $type === VoucherType::StockJournal => 'Reason', ! $type->hasItems() => 'Account', $type->isSalesSide() => 'Customer', default => 'Supplier'
+                })
+                    ->state(fn (Voucher $r) => $type === VoucherType::StockJournal ? $r->reason : $r->party->name ?? $r->billing_name ?? $r->cashBankLedger->name ?? '—'),
                 TextColumn::make('reference_no')->label('Ref.')->toggleable(isToggledHiddenByDefault: $type !== VoucherType::Purchase),
-                TextColumn::make('taxable_total')->label('Taxable')->alignEnd()->visible($type->hasItems())->formatStateUsing(fn ($state) => Money::format($state))
+                TextColumn::make('taxable_total')->label('Taxable')->alignEnd()->visible($type->hasItems())
+                    // Challans have a "Billed in" column instead, so the row fits at 1366 px.
+                    ->toggleable(isToggledHiddenByDefault: $type->billedAs() !== null)->formatStateUsing(fn ($state) => Money::format($state))
                     ->summarize(Totals::money('Total (posted)')->query(fn ($query) => $query->where('status', 'posted'))),
                 TextColumn::make('gst')->label('GST')->alignEnd()->visible($type->hasItems())
                     ->state(fn (Voucher $r) => Money::format(Money::sum([$r->cgst_total, $r->sgst_total, $r->igst_total])))
                     ->summarize(Totals::moneyOf(['cgst_total', 'sgst_total', 'igst_total'], 'Total (posted)')->query(fn ($query) => $query->where('status', 'posted'))),
                 TextColumn::make('grand_total')->label('Amount')->alignEnd()->weight('bold')->formatStateUsing(fn ($state) => Money::format($state))
                     ->summarize(Totals::money('Total (posted)')->query(fn ($query) => $query->where('status', 'posted'))),
+                TextColumn::make('billedIn.voucher_number')->label('Billed in')->placeholder('Not billed')->visible($type->billedAs() !== null)
+                    ->url(fn (Voucher $r): ?string => $r->billedIn !== null ? VoucherLinks::edit($r->billedIn) : null),
                 TextColumn::make('status')->badge()
                     ->icon(fn (Voucher $r): ?string => $r->isMonthLocked() ? 'heroicon-o-lock-closed' : null)
                     ->tooltip(fn (Voucher $r): ?string => $r->isMonthLocked() ? 'Month locked' : null)
@@ -88,6 +97,7 @@ abstract class VoucherResourceBase extends Resource
                     ->options(fn (): array => WorkingYear::options())
                     ->default(fn (): ?int => WorkingYear::id()),
                 SelectFilter::make('status')->options(['posted' => 'Posted', 'cancelled' => 'Cancelled']),
+                TernaryFilter::make('billed_in_id')->label('Billed')->nullable()->visible($type->billedAs() !== null),
                 Filter::make('period')->schema([
                     DateInput::make('from'),
                     DateInput::make('to'),
@@ -98,13 +108,17 @@ abstract class VoucherResourceBase extends Resource
             ->recordActions([
                 EditAction::make()->label(fn (Voucher $r) => $r->isReadOnly() ? 'View' : 'Edit'),
                 ActionGroup::make(static::recordMenu()),
-            ]);
+            ])
+            ->toolbarActions($type->billedAs() === null ? [] : [static::billSelected()]);
     }
 
     /** PDF, share, history, duplicate and cancel actions, used in the table and on the edit page. @return array<int, Action> */
     public static function recordMenu(): array
     {
         return [
+            Action::make('bill')->label(fn () => static::type()->billedAs() === VoucherType::Sales ? 'Make sales invoice' : 'Make purchase bill')->icon('heroicon-o-document-plus')
+                ->visible(fn (Voucher $record) => static::type()->billedAs() !== null && ! $record->isCancelled() && $record->billed_in_id === null)
+                ->url(fn (Voucher $record) => static::billUrl([$record->id])),
             Action::make('pdf')->label('Open PDF / print')->icon('heroicon-o-printer')
                 ->url(fn (Voucher $record) => self::pdfUrl($record))->openUrlInNewTab(),
             Action::make('pdfDesign')->label('PDF in another design')->icon('heroicon-o-swatch')->visible(static::type()->hasItems())
@@ -112,7 +126,7 @@ abstract class VoucherResourceBase extends Resource
                     Select::make('copy')->options(['original' => 'Original', 'duplicate' => 'Duplicate', 'triplicate' => 'Triplicate'])->default('original')])
                 ->action(fn (Voucher $record, array $data, $livewire) => $livewire->js('window.open('.json_encode(self::pdfUrl($record, $data)).', "_blank")')),
             Action::make('share')->label('Share on WhatsApp')->icon('heroicon-o-share')
-                ->visible(fn (Voucher $record) => ! $record->isCancelled())
+                ->visible(fn (Voucher $record) => ! $record->isCancelled() && static::type() !== VoucherType::StockJournal && ! static::type()->hasLedgerLines())
                 ->action(function (Voucher $record, $livewire): void {
                     $link = SharedLink::query()->create([
                         'voucher_id' => $record->id, 'token' => Str::random(48),
@@ -133,7 +147,7 @@ abstract class VoucherResourceBase extends Resource
             Action::make('duplicate')->label('Duplicate')->icon('heroicon-o-document-duplicate')
                 ->url(fn (Voucher $record) => static::getUrl('create', ['from' => $record->id])),
             Action::make('delete')->label('Delete voucher')->icon('heroicon-o-trash')->color('danger')
-                ->visible(fn (Voucher $record) => ! $record->isMonthLocked() && ! $record->isManagedInTally())
+                ->visible(fn (Voucher $record) => $record->billed_in_id === null && ! $record->isMonthLocked() && ! $record->isManagedInTally())
                 ->requiresConfirmation()->modalHeading(fn (Voucher $record) => 'Delete '.$record->voucher_number.'?')
                 ->modalDescription('The voucher and its accounting and stock entries are removed from books and reports. Its number is not reused. A copy stays in the audit log. This cannot be undone.')
                 ->action(function (Voucher $record, $livewire): void {
@@ -160,6 +174,26 @@ abstract class VoucherResourceBase extends Resource
                     }
                 }),
         ];
+    }
+
+    /** One bill for several challans of the same party. */
+    protected static function billSelected(): BulkAction
+    {
+        return BulkAction::make('billSelected')->label('Make one bill')->icon('heroicon-o-document-plus')
+            ->action(function (Collection $records, $livewire): void {
+                try {
+                    app(VoucherService::class)->billPayload(array_values($records->whereInstanceOf(Voucher::class)->sortBy('date')->all()));
+                    $livewire->redirect(static::billUrl($records->modelKeys()));
+                } catch (DomainException $e) {
+                    Notification::make()->danger()->title($e->getMessage())->persistent()->send();
+                }
+            });
+    }
+
+    /** @param array<int, int> $ids */
+    protected static function billUrl(array $ids): string
+    {
+        return VoucherLinks::resource(static::type()->billedAs() ?? VoucherType::Sales)::getUrl('create', ['bill' => implode(',', $ids)]);
     }
 
     /** @param array<string, string> $query */

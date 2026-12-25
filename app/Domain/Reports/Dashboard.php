@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Reports;
 
 use App\Domain\Accounting\LedgerBalances;
+use App\Enums\VoucherType;
 use App\Models\Ledger;
 use App\Models\Product;
 use App\Models\Voucher;
@@ -22,11 +23,11 @@ final class Dashboard
     {
         $today = CarbonImmutable::now()->toDateString();
         $monthStart = CarbonImmutable::now()->startOfMonth()->toDateString();
-        $sum = fn (string $type, string $from, string $to, string $col = 'grand_total') => Money::of((string) Voucher::query()->posted()
-            ->where('voucher_type', $type)->whereBetween('date', [$from, $to])->sum($col));
+        $sum = fn (string|array $type, string $from, string $to, string $col = 'grand_total') => Money::of((string) Voucher::query()->posted()
+            ->whereIn('voucher_type', (array) $type)->where('itc_eligible', true)->whereBetween('date', [$from, $to])->sum($col));
         $net = fn (string $from, string $to, string $col = 'grand_total') => $sum('sales', $from, $to, $col)->minus($sum('credit_note', $from, $to, $col));
         $tax = fn (string $from, string $to) => Money::sum(array_map(fn ($c) => $net($from, $to, $c), ['cgst_total', 'sgst_total', 'igst_total']))
-            ->minus(Money::sum(array_map(fn ($c) => $sum('purchase', $from, $to, $c)->minus($sum('debit_note', $from, $to, $c)), ['cgst_total', 'sgst_total', 'igst_total'])));
+            ->minus(Money::sum(array_map(fn ($c) => $sum(VoucherType::inputTaxValues(), $from, $to, $c)->minus($sum('debit_note', $from, $to, $c)), ['cgst_total', 'sgst_total', 'igst_total'])));
 
         [$lowRows] = $this->stock->run(['to' => $today, 'low_stock' => true]);
 

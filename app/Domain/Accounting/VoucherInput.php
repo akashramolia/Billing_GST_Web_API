@@ -39,6 +39,12 @@ final readonly class VoucherInput
         public ?string $billingMobile = null,
         public ?string $template = null,
         public ?string $clientUuid = null,
+        public ?int $salesmanId = null,
+        /** False when the form or app that sent this has no salesman field: an edit then keeps the one it had. */
+        public bool $salesmanGiven = false,
+        public bool $itcEligible = true,
+        /** @var list<int>|null challans and proformas billed in this invoice; null keeps the ones it has */
+        public ?array $sourceIds = null,
         /** Use this bill number instead of the next one (typed by the user, T-226, or from an import). */
         public ?string $voucherNumber = null,
         /** Keep this round-off (under ₹1 either way) so the total matches the bill as issued (imports only). */
@@ -81,6 +87,10 @@ final readonly class VoucherInput
             billingMobile: $s('billing_mobile'),
             template: $s('template'),
             clientUuid: $s('client_uuid'),
+            salesmanId: $i('salesman_id'),
+            salesmanGiven: array_key_exists('salesman_id', $a),
+            itcEligible: (bool) ($a['itc_eligible'] ?? true),
+            sourceIds: isset($a['source_voucher_ids']) ? array_values(array_unique(array_map(intval(...), (array) $a['source_voucher_ids']))) : null,
             voucherNumber: $s('voucher_number'),
         );
     }

@@ -9,11 +9,17 @@ use App\Filament\App\Resources\CreditNotes\CreditNoteResource;
 use App\Filament\App\Resources\CreditNotesWithoutStock\CreditNoteWithoutStockResource;
 use App\Filament\App\Resources\DebitNotes\DebitNoteResource;
 use App\Filament\App\Resources\DebitNotesWithoutStock\DebitNoteWithoutStockResource;
+use App\Filament\App\Resources\DeliveryChallans\DeliveryChallanResource;
+use App\Filament\App\Resources\FixedAssets\FixedAssetResource;
+use App\Filament\App\Resources\GstExpenses\GstExpenseResource;
 use App\Filament\App\Resources\Journals\JournalResource;
 use App\Filament\App\Resources\Payments\PaymentResource;
+use App\Filament\App\Resources\ProformaInvoices\ProformaInvoiceResource;
+use App\Filament\App\Resources\PurchaseChallans\PurchaseChallanResource;
 use App\Filament\App\Resources\Purchases\PurchaseResource;
 use App\Filament\App\Resources\Receipts\ReceiptResource;
 use App\Filament\App\Resources\SalesInvoices\SalesInvoiceResource;
+use App\Filament\App\Resources\StockVouchers\StockVoucherResource;
 use App\Models\Voucher;
 
 /** Web panel page for any voucher, by its type. */
@@ -30,6 +36,12 @@ final class VoucherLinks
             VoucherType::Journal => JournalResource::class,
             VoucherType::CreditNote => CreditNoteResource::class,
             VoucherType::DebitNote => DebitNoteResource::class,
+            VoucherType::DeliveryChallan => DeliveryChallanResource::class,
+            VoucherType::Proforma => ProformaInvoiceResource::class,
+            VoucherType::PurchaseChallan => PurchaseChallanResource::class,
+            VoucherType::StockJournal => StockVoucherResource::class,
+            VoucherType::GstExpense => GstExpenseResource::class,
+            VoucherType::AssetPurchase => FixedAssetResource::class,
         };
     }
 

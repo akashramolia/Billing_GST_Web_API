@@ -144,8 +144,8 @@ final class FifoStockService
             $qty = Money::of($m->qty);
             if ($m->direction === 'in') {
                 $rate = Money::of($m->rate);
-                // Returns (credit notes) without a known cost come back at the last known cost.
-                if ($m->source === 'credit_note' && $rate->isZero()) {
+                // Returns (credit notes) and stock vouchers without a cost come in at the last known cost.
+                if (in_array($m->source, ['credit_note', 'stock_journal'], true) && $rate->isZero()) {
                     $rate = $lastRate;
                     $inRates[$m->id] = [Money::round4($rate), Money::round2($qty->multipliedBy($rate))];
                 }

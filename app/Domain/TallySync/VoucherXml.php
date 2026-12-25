@@ -69,7 +69,7 @@ final class VoucherXml
         $this->new = self::writer();
         $typeName = self::typeName($this->connection, $v->voucher_type);
         if ($this->names->find(TallyLink::VOUCHER_TYPE, $typeName) === null) {
-            $this->voucherType($typeName, $v->voucher_type->label());
+            $this->voucherType($typeName, (string) $v->voucher_type->tallyParent());
         }
 
         $w = self::writer();

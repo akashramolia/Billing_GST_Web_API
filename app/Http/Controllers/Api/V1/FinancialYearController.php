@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\Masters\VoucherSeriesActions;
 use App\Domain\Accounting\CompanyProvisioner;
+use App\Enums\VoucherType;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ApiResponse;
 use App\Models\Company;
@@ -14,6 +15,7 @@ use App\Models\VoucherSeries;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 final class FinancialYearController extends Controller
 {
@@ -74,7 +76,7 @@ final class FinancialYearController extends Controller
     {
         $data = $request->validate([
             'financial_year_id' => ['required', 'integer'],
-            'voucher_type' => ['required', 'in:sales,purchase,receipt,payment,journal,credit_note,debit_note'],
+            'voucher_type' => ['required', Rule::enum(VoucherType::class)],
             'name' => ['required', 'string', 'max:50'],
             'prefix' => ['nullable', 'string', 'max:20'],
             'suffix' => ['nullable', 'string', 'max:20'],

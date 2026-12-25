@@ -6,6 +6,7 @@ namespace App\Filament\App\Support;
 
 use App\Domain\Accounting\VoucherInput;
 use App\Domain\Accounting\VoucherService;
+use App\Enums\VoucherType;
 use App\Filament\Concerns\RunsDomainActions;
 use App\Filament\Support\Records;
 use App\Models\Ledger;
@@ -19,6 +20,9 @@ trait CreatesVoucher
 
     protected function fillForm(): void
     {
+        if ($this->fillFromChallans()) {
+            return;
+        }
         $from = request()->integer('from');
         $source = $from ? Voucher::query()->where('voucher_type', static::getResource()::type()->value)->find($from) : null;
         if ($source === null) {
@@ -29,8 +33,29 @@ trait CreatesVoucher
         }
         $data = VoucherForm::fill($source);
         $data['date'] = now()->toDateString();
+        unset($data['voucher_number'], $data['reference_no'], $data['reference_date'], $data['source_voucher_ids']);
+        $this->form->fill($data);
+    }
+
+    /** ?bill=12,15 from a challan or proforma: a bill with their items (module 26). */
+    private function fillFromChallans(): bool
+    {
+        $type = static::getResource()::type();
+        $ids = array_filter(array_map(intval(...), explode(',', request()->string('bill')->toString())));
+        $sources = $ids === [] || $type->sources() === [] ? collect() : Voucher::query()->posted()->whereNull('billed_in_id')
+            ->whereIn('voucher_type', array_map(fn (VoucherType $t) => $t->value, $type->sources()))
+            ->whereIn('id', $ids)->orderBy('date')->orderBy('id')->get();
+        if ($sources->isEmpty()) {
+            return false;
+        }
+        $data = VoucherForm::fill($sources->firstOrFail());
+        $data['date'] = now()->toDateString();
+        $data['source_voucher_ids'] = $sources->pluck('id')->all();
+        $data['items'] = $sources->flatMap(fn (Voucher $v) => array_map(fn (array $row) => $row + ['source_id' => $v->id], VoucherForm::fill($v)['items']))->all();
         unset($data['voucher_number'], $data['reference_no'], $data['reference_date']);
         $this->form->fill($data);
+
+        return true;
     }
 
     /** ?party= from a client or supplier page: start the voucher for that party (same as the app's "New sales invoice"). */

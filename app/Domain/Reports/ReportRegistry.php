@@ -52,6 +52,7 @@ final class ReportRegistry
             // Billing & GST (module 16)
             'sales-register' => fn () => new SalesRegister,
             'sales-register-customer' => fn () => new ItemSalesReport('customer'),
+            'sales-register-salesman' => fn () => new ItemSalesReport('salesman'),
             'sales-register-product' => fn () => new ItemSalesReport('product'),
             'sales-summary-monthly' => fn () => new MonthlySalesSummary,
             'gst-rate-wise' => fn () => new GstRateWise,

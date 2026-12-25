@@ -6,6 +6,7 @@ namespace App\Filament\App\Support;
 
 use App\Actions\Masters\LedgerActions;
 use App\Actions\Masters\ProductActions;
+use App\Actions\Masters\SalesmanActions;
 use App\Domain\Exceptions\DomainException;
 use App\Enums\PartyType;
 use App\Models\AccountGroup;
@@ -50,6 +51,14 @@ final class QuickCreate
             ->createOptionUsing(fn (array $data): int => self::run(fn () => app(ProductActions::class)->save(array_map(
                 fn ($v) => is_int($v) || is_float($v) ? (string) $v : $v, $data
             ))->id));
+    }
+
+    public static function salesman(Select $select): Select
+    {
+        return $select
+            ->createOptionForm([TextInput::make('name')->required()->maxLength(100), TextInput::make('mobile')->tel()->maxLength(20)])
+            ->createOptionModalHeading('New salesman')
+            ->createOptionUsing(fn (array $data): int => self::run(fn () => app(SalesmanActions::class)->save($data)->id));
     }
 
     public static function ledger(Select $select): Select

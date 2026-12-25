@@ -27,6 +27,7 @@ final class CompanyBackup
         'units' => 'units',
         'product-categories' => 'product_categories',
         'products' => 'products',
+        'salesmen' => 'salesmen',
         'financial-years' => 'financial_years',
         'voucher-series' => 'voucher_series',
         'vouchers' => 'vouchers',

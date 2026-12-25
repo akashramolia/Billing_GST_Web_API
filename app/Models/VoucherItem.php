@@ -34,7 +34,7 @@ class VoucherItem extends Model
     public function isOtherCharge(Voucher $voucher): bool
     {
         return $this->product_id === null && $this->ledger_id !== null
-            && $voucher->voucher_type->hasItems() && $voucher->note_type !== 'financial';
+            && $voucher->voucher_type->hasItems() && ! $voucher->hasLedgerLines();
     }
 
     /** @return BelongsTo<Voucher, $this> */

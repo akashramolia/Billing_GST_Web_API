@@ -24,7 +24,7 @@ use Filament\Support\Icons\Heroicon;
  */
 final class PanelMenu
 {
-    public const GROUPS = ['Masters', 'Billing', 'Accounting voucher', 'Reports', 'Admin report', 'GST utility', 'Financial report', 'Tools & utilities'];
+    public const GROUPS = ['Masters', 'Billing', 'Accounting voucher', 'GST expenses voucher', 'Reports', 'Admin report', 'GST utility', 'Financial report', 'Tools & utilities'];
 
     /** Sub-headings: group => [label => [sort, icon]]. */
     private const HEADINGS = [
@@ -77,6 +77,7 @@ final class PanelMenu
         ['Admin report', 'Sales report', AdminReports::class, 'sales-register-customer', 'Customer-wise sales'],
         ['Admin report', 'Sales report', AdminReports::class, 'sales-register-product', 'Product-wise sales'],
         ['Admin report', 'Sales report', AdminReports::class, 'sales-summary-monthly', 'Monthly sales'],
+        ['Admin report', 'Sales report', AdminReports::class, 'sales-register-salesman', 'Salesman-wise sales'],
         ['Admin report', 'Purchase report', AdminReports::class, 'purchase-register-supplier', 'Supplier-wise purchase'],
         ['Admin report', 'Purchase report', AdminReports::class, 'purchase-register-product', 'Product-wise purchase'],
         ['Admin report', 'Purchase report', AdminReports::class, 'purchase-summary-monthly', 'Monthly purchase'],
@@ -106,7 +107,7 @@ final class PanelMenu
     /** @return list<NavigationGroup> the entry headings start open and the rest folded; the browser remembers what the user opens */
     public static function groups(): array
     {
-        return array_map(fn (string $name) => NavigationGroup::make($name)->collapsed(! in_array($name, ['Masters', 'Billing', 'Accounting voucher'], true)), self::GROUPS);
+        return array_map(fn (string $name) => NavigationGroup::make($name)->collapsed(! in_array($name, ['Masters', 'Billing', 'Accounting voucher', 'GST expenses voucher'], true)), self::GROUPS);
     }
 
     /** @return list<NavigationItem> */
