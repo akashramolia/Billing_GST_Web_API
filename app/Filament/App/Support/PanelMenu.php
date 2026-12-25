@@ -84,6 +84,10 @@ final class PanelMenu
         ['Admin report', 'Outstanding report', AdminReports::class, 'outstanding-customer', 'Customer outstanding'],
         ['Admin report', 'Outstanding report', AdminReports::class, 'outstanding-supplier', 'Supplier outstanding'],
         ['Admin report', 'Outstanding report', AdminReports::class, 'bill-wise', 'Bill-wise outstanding'],
+        ['GST utility', null, GstReports::class, 'gstr-1', 'GSTR-1 / IFF'],
+        ['GST utility', null, GstReports::class, 'gstr-3b', 'GSTR-3B'],
+        ['GST utility', null, GstReports::class, 'gstr-2a', 'GSTR-2A'],
+        ['GST utility', null, GstReports::class, 'gstr-2b', 'GSTR-2B'],
         ['GST utility', null, GstReports::class, 'gst-itc-register', 'GST ITC register'],
         ['GST utility', null, GstReports::class, 'gst-output-register', 'GST output register'],
         ['GST utility', 'Rate-wise reports', GstReports::class, 'gst-rate-wise', 'GST rate-wise'],
@@ -96,6 +100,10 @@ final class PanelMenu
 
     /** Icons of report items that sit straight under a heading. */
     private const ICONS = [
+        'gstr-1' => Heroicon::OutlinedArrowUpTray,
+        'gstr-3b' => Heroicon::OutlinedCalculator,
+        'gstr-2a' => Heroicon::OutlinedInboxArrowDown,
+        'gstr-2b' => Heroicon::OutlinedInboxStack,
         'gst-itc-register' => Heroicon::OutlinedArrowDownOnSquare,
         'gst-output-register' => Heroicon::OutlinedArrowUpOnSquare,
         'trial-balance' => Heroicon::OutlinedScale,

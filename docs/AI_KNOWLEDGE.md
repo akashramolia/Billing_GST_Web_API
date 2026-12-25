@@ -40,6 +40,7 @@
 | [`modules/24-tally-sync.md`](modules/24-tally-sync.md) | Tally sync, connector | Two-way sync rules, connector API, what is still to be checked on a real Tally |
 | [`modules/25-bank-book-statement-import.md`](modules/25-bank-book-statement-import.md) | Bank Book, statement PDFs, password patterns | Who may import, how PDFs are opened and read, rules for saving entries |
 | [`modules/26-challans-stock-expense-vouchers.md`](modules/26-challans-stock-expense-vouchers.md) | Challans, proforma, stock voucher, GST expense, fixed asset, salesmen | How a challan becomes a bill, who moves the stock, what posts to the accounts |
+| [`modules/27-gst-returns.md`](modules/27-gst-returns.md) | GSTR-1, IFF, GSTR-3B, GSTR-2A / 2B | Which bill goes in which table, how portal files are read and matched |
 
 ## 2. Product facts
 

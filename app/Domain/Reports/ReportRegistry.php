@@ -6,6 +6,8 @@ namespace App\Domain\Reports;
 
 use App\Domain\Accounting\LedgerBalances;
 use App\Domain\Accounting\PostingEngine;
+use App\Domain\Gst\Returns\Gstr1;
+use App\Domain\Gst\Returns\ReturnPeriod;
 use App\Domain\Inventory\FifoStockService;
 
 /** Report key → instance. Keys are the API's /reports/{key}. */
@@ -30,6 +32,15 @@ final class ReportRegistry
             'layout' => ['nullable', 'in:horizontal,vertical'], 'scale' => ['nullable', 'in:none,thousands,lakhs,crores'],
             'expand' => ['nullable', 'boolean'], 'percent' => ['nullable', 'boolean'], 'show_zero' => ['nullable', 'boolean'],
             'profit_to_capital' => ['nullable', 'boolean'], 'gross_profit' => ['nullable', 'boolean'],
+        ];
+    }
+
+    /** Validation for the return month, type and table of the GST returns (module 27). @return array<string, list<string>> */
+    public static function returnRules(): array
+    {
+        return [
+            'return_month' => ['nullable', 'date_format:Y-m'], 'return_type' => ['nullable', 'in:'.implode(',', ReturnPeriod::TYPES)],
+            'return_table' => ['nullable', 'in:summary,'.implode(',', array_keys(Gstr1::TABLES))], 'match' => ['nullable', 'in:'.implode(',', array_keys(GstStatementReport::MATCH))],
         ];
     }
 
@@ -91,6 +102,11 @@ final class ReportRegistry
             'debit-note-register' => fn () => new DayBook('debit_note', 'debit-note-register', 'Debit Note Register'),
             'gst-output-register' => fn () => new GstRegister,
             'gst-itc-register' => fn () => new GstRegister(input: true),
+            // GST returns (module 27)
+            'gstr-1' => fn () => new Gstr1Report,
+            'gstr-3b' => fn () => new Gstr3bReport,
+            'gstr-2a' => fn () => new GstStatementReport('2a'),
+            'gstr-2b' => fn () => new GstStatementReport('2b'),
             'gst-output' => fn () => new GstRateWise,
             'gst-input' => fn () => new class extends GstRateWise
             {

@@ -30,10 +30,13 @@ final class ReportController extends Controller
             'party_id' => ['nullable', 'integer'], 'product_id' => ['nullable', 'integer'], 'category_id' => ['nullable', 'integer'],
             'ledger_id' => ['nullable', 'integer'], 'group_id' => ['nullable', 'integer'], 'voucher_type' => ['nullable', 'string'],
             'side' => ['nullable', 'in:output,input'], 'net_of_notes' => ['nullable', 'boolean'], 'low_stock' => ['nullable', 'boolean'],
-            'include_cancelled' => ['nullable', 'boolean'], 'export' => ['nullable', 'in:pdf,xlsx'],
-            ...ReportRegistry::statementRules(),
+            'include_cancelled' => ['nullable', 'boolean'], 'export' => ['nullable', 'in:pdf,xlsx,json'],
+            ...ReportRegistry::statementRules(), ...ReportRegistry::returnRules(),
         ]);
         $report = ReportRegistry::make($key);
+        if (($filters['export'] ?? null) === 'json') {
+            return $exporter->portalFile($report, $filters);
+        }
         [$rows, $meta] = $report->run($filters);
 
         if (! empty($filters['export'])) {

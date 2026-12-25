@@ -24,7 +24,7 @@ abstract class Report
 
     abstract public function title(): string;
 
-    /** @return list<array{key: string, label: string, type: string}> type: text|date|money|qty|int */
+    /** @return list<array{key: string, label: string, type: string, print_only?: bool}> type: text|date|money|qty|int */
     abstract public function columns(array $filters): array;
 
     /**

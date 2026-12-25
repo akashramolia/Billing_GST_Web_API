@@ -101,6 +101,7 @@ it('allocates a receipt against a bill and keeps the trial balance equal', funct
 });
 
 it('serves every report key', function () {
+    $this->company->update(['gstin' => '24AAACC1206D1ZM']); // the GST returns need one
     $this->postJson($this->base.'/sales-invoices', [
         'date' => '2026-12-12', 'party_ledger_id' => $this->client->id,
         'items' => [['product_id' => $this->bolt->id, 'qty' => '1', 'rate' => '100']],

@@ -31,4 +31,5 @@ Launch scope (22 Dec 2026) is marked in `../TASKS.md` with priority `P0`.
 | 24 | Tally sync (both ways, Windows connector) | [24-tally-sync.md](24-tally-sync.md) |
 | 25 | Bank Book and bank statement import (PDF) | [25-bank-book-statement-import.md](25-bank-book-statement-import.md) |
 | 26 | Challans, proforma, stock, GST expense, fixed asset vouchers; salesmen | [26-challans-stock-expense-vouchers.md](26-challans-stock-expense-vouchers.md) |
+| 27 | GST returns: GSTR-1, IFF, GSTR-3B, GSTR-2A / 2B | [27-gst-returns.md](27-gst-returns.md) |
 | 23 | Future features (not in v1) | [23-future-features.md](23-future-features.md) |
