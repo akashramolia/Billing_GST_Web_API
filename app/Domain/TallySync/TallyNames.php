@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\TallySync;
 
+use App\Models\AccountGroup;
 use App\Models\Ledger;
 use App\Models\TallyConnection;
 use App\Models\TallyLink;
@@ -17,8 +18,11 @@ final class TallyNames
     /** @var array<string, array<string, object{id: int, name: string, type: ?string, record_id: ?int}>> kind => name key => link */
     private array $links = [];
 
-    /** @var array<int, object{id: int, name: string, system_key: ?string, party_type: ?string, group_key: ?string, nature: string, state_id: ?int}|null> */
+    /** @var array<int, object{id: int, name: string, group_id: int, system_key: ?string, party_type: ?string, group_key: ?string, nature: string, state_id: ?int}|null> */
     private array $ledgers = [];
+
+    /** @var list<int>|null Fixed Assets and every group under it */
+    private ?array $assetGroups = null;
 
     public function __construct(private readonly TallyConnection $connection) {}
 
@@ -53,7 +57,7 @@ final class TallyNames
         }
     }
 
-    /** Our ledger behind a Tally ledger name. @return object{id: int, name: string, system_key: ?string, party_type: ?string, group_key: ?string, nature: string, state_id: ?int}|null */
+    /** Our ledger behind a Tally ledger name. @return object{id: int, name: string, group_id: int, system_key: ?string, party_type: ?string, group_key: ?string, nature: string, state_id: ?int}|null */
     public function ledger(?string $name): ?object
     {
         $id = $this->recordId(TallyLink::LEDGER, $name);
@@ -61,16 +65,24 @@ final class TallyNames
         return $id === null ? null : $this->ledgerById($id);
     }
 
-    /** @return object{id: int, name: string, system_key: ?string, party_type: ?string, group_key: ?string, nature: string, state_id: ?int}|null */
+    /** @return object{id: int, name: string, group_id: int, system_key: ?string, party_type: ?string, group_key: ?string, nature: string, state_id: ?int}|null */
     public function ledgerById(int $id): ?object
     {
         if (! array_key_exists($id, $this->ledgers)) {
             $row = Ledger::withTrashed()->join('account_groups', 'account_groups.id', '=', 'ledgers.group_id')->where('ledgers.id', $id)
-                ->toBase()->first(['ledgers.id', 'ledgers.name', 'ledgers.system_key', 'ledgers.party_type', 'ledgers.state_id', 'account_groups.system_key as group_key', 'account_groups.nature']);
+                ->toBase()->first(['ledgers.id', 'ledgers.name', 'ledgers.group_id', 'ledgers.system_key', 'ledgers.party_type', 'ledgers.state_id', 'account_groups.system_key as group_key', 'account_groups.nature']);
             $this->ledgers[$id] = $row;
         }
 
         return $this->ledgers[$id];
+    }
+
+    /** Whether a ledger is in Fixed Assets or a group under it. */
+    public function isFixedAsset(int $ledgerId): bool
+    {
+        $this->assetGroups ??= AccountGroup::query()->where('system_key', 'fixed_assets')->first()?->descendantIds() ?? [];
+
+        return in_array((int) $this->ledgerById($ledgerId)?->group_id, $this->assetGroups, true);
     }
 
     /** Sales, purchase, receipt, payment, contra, journal, credit_note or debit_note; null for kinds Aristo does not keep. */

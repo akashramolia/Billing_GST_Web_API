@@ -182,6 +182,40 @@ test('tally entries of every kind come in with the same amounts', function () {
     expect(BillReference::query()->where('ref_type', 'against')->value('bill_no'))->toBe('SS/1');
 });
 
+test('a machine bought with other costs on one entry is an item with its gst, like the costs', function () {
+    $t = $this->tally;
+    $t->master('group', 'Plant & Machinery', '<PARENT>Fixed Assets</PARENT>');
+    $t->ledger('Lathe LX200', 'Fixed Assets');
+    $t->ledger('Voltage Stabilizer', 'Plant & Machinery');
+    $t->ledger('Transit Insurance', 'Indirect Expenses');
+    $buy = function (string $no, array $costs, string $tax, array $items = []) use ($t): void {
+        $total = Money::sum([...array_map(fn ($a) => ltrim($a, '-'), $costs), $tax, $tax]);
+        $t->voucher('Purchase', $no, '20260408', ['Shree Traders' => Money::str($total), ...$costs, 'CGST' => "-{$tax}", 'SGST' => "-{$tax}"], 'Shree Traders', $items);
+    };
+    // GST on all three; on the machine only; two machines at two rates, which no single rate explains; no GST; and next to a stock item.
+    $buy('1', ['Lathe LX200' => '-200000.00', 'Voltage Stabilizer' => '-50000.00', 'Transit Insurance' => '-1000.00'], '22590.00');
+    $buy('2', ['Lathe LX200' => '-200000.00', 'Transit Insurance' => '-1000.00'], '18000.00');
+    $buy('3', ['Lathe LX200' => '-100000.00', 'Voltage Stabilizer' => '-10000.00'], '9250.00');
+    $buy('4', ['Lathe LX200' => '-5000.00', 'Transit Insurance' => '-100.00'], '0.00');
+    $buy('5', ['Purchase A/c' => '-1000.00', 'Voltage Stabilizer' => '-50000.00'], '4590.00', ['Chair' => ['20 Nos', '50.00', '-1000.00', 'Purchase A/c', '18']]);
+    startTally();
+
+    expect(attention())->toBe([]);
+    $lines = Voucher::query()->with('items.product')->orderBy('id')->get()->mapWithKeys(fn (Voucher $v) => [
+        $v->voucher_number => $v->items->map(fn ($i) => ($i->product->name ?? 'charge')." {$i->taxable_amount} @ {$i->gst_rate}")->all(),
+    ])->all();
+    expect($lines)->toBe([
+        '1' => ['Lathe LX200 200000.00 @ 18.00', 'Voltage Stabilizer 50000.00 @ 18.00', 'Transit Insurance 1000.00 @ 18.00'],
+        '2' => ['Lathe LX200 200000.00 @ 18.00', 'Transit Insurance 1000.00 @ 0.00'],
+        '3' => ['Lathe LX200 100000.00 @ 0.00', 'Voltage Stabilizer 10000.00 @ 0.00'],
+        '4' => ['Lathe LX200 5000.00 @ 0.00', 'Transit Insurance 100.00 @ 0.00'],
+        '5' => ['Chair 1000.00 @ 18.00', 'Voltage Stabilizer 50000.00 @ 18.00'],
+    ]);
+    expect(Voucher::query()->where('voucher_number', '1')->first()->only(['taxable_total', 'cgst_total', 'sgst_total', 'grand_total']))
+        ->toBe(['taxable_total' => '251000.00', 'cgst_total' => '22590.00', 'sgst_total' => '22590.00', 'grand_total' => '296180.00']);
+    expect(array_map('balanceOf', ['Lathe LX200', 'Voltage Stabilizer', 'Transit Insurance']))->toBe(['505000.00', '110000.00', '2100.00']);
+});
+
 test('a change, a cancel and a delete in tally follow, and nothing is deleted by itself', function () {
     $a = saleInTally($this->tally);
     $b = saleInTally($this->tally, 'SS/2');
