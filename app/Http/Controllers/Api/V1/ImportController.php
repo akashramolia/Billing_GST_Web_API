@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\Backup\RestoreActions;
+use App\Domain\Import\FlipkartImporter;
 use App\Domain\Import\MasterImporter;
 use App\Domain\Import\MeeshoImporter;
+use App\Domain\Import\OnlineSalesImporter;
 use App\Domain\Import\SalesXmlImporter;
 use App\Exports\ImportTemplateExport;
 use App\Http\Controllers\Controller;
@@ -19,10 +21,10 @@ use Illuminate\Validation\Rule;
 use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
-/** Excel import of masters, XML import of sales bills (module 21) and Meesho sales (module 30). */
+/** Excel import of masters, XML import of sales bills (module 21) and Meesho / Flipkart sales (module 30). */
 final class ImportController extends Controller
 {
-    public function __construct(private readonly MasterImporter $importer, private readonly SalesXmlImporter $sales, private readonly MeeshoImporter $meesho) {}
+    public function __construct(private readonly MasterImporter $importer, private readonly SalesXmlImporter $sales, private readonly MeeshoImporter $meesho, private readonly FlipkartImporter $flipkart) {}
 
     public function template(string $type): BinaryFileResponse
     {
@@ -34,8 +36,8 @@ final class ImportController extends Controller
     public function store(Request $request, Company $company): JsonResponse
     {
         $xml = $request->input('type') === SalesXmlImporter::TYPE;
-        if ($request->input('type') === MeeshoImporter::TYPE) {
-            return $this->storeMeesho($request, $company);
+        if ($online = $this->online((string) $request->string('type'))) {
+            return $this->storeOnlineSales($request, $company, $online);
         }
         $data = $request->validate([
             'type' => ['required', Rule::in([...MasterImporter::TYPES, SalesXmlImporter::TYPE])],
@@ -58,21 +60,30 @@ final class ImportController extends Controller
         return ApiResponse::data($this->present($xml ? $this->sales->validate($import) : $this->importer->validate($import)), status: 201);
     }
 
-    private function storeMeesho(Request $request, Company $company): JsonResponse
+    private function online(string $type): ?OnlineSalesImporter
+    {
+        return match ($type) {
+            MeeshoImporter::TYPE => $this->meesho,
+            FlipkartImporter::TYPE => $this->flipkart,
+            default => null,
+        };
+    }
+
+    private function storeOnlineSales(Request $request, Company $company, OnlineSalesImporter $importer): JsonResponse
     {
         $file = ['file', 'mimes:xlsx', 'max:'.config('billing.import_max_kb')];
         $data = $request->validate([
             'file' => ['required', ...$file],
-            'returns_file' => ['nullable', ...$file],
+            'returns_file' => $importer instanceof MeeshoImporter ? ['nullable', ...$file] : ['prohibited'], // Flipkart has both in one file
             'month' => ['required', 'date_format:Y-m'],
             'reduce_stock' => ['nullable', 'boolean'],
         ]);
         $path = $request->file('file')->storeAs('imports/'.$company->id, bin2hex(random_bytes(12)).'.xlsx', 'local');
         $returns = $request->file('returns_file');
         $returns?->storeAs(dirname((string) $path), basename(MeeshoImporter::returnsPath((string) $path)), 'local');
-        $import = $this->meesho->start((string) $path, $data['month'], $returns !== null, (bool) ($data['reduce_stock'] ?? false), $request->user());
+        $import = $importer->start((string) $path, $data['month'], (bool) ($data['reduce_stock'] ?? false), $request->user(), $returns !== null);
 
-        return ApiResponse::data($this->present($this->meesho->validate($import)), status: 201);
+        return ApiResponse::data($this->present($importer->validate($import)), status: 201);
     }
 
     public function show(Company $company, Import $import): JsonResponse
@@ -89,8 +100,8 @@ final class ImportController extends Controller
             'mode' => ['nullable', Rule::in(['valid_only', 'all_or_nothing'])],
             'on_existing' => ['nullable', Rule::in(['skip', 'update'])],
         ]);
-        if ($import->type === MeeshoImporter::TYPE) {
-            return ApiResponse::data($this->present($this->meesho->commit($import, $request->user())));
+        if ($online = $this->online($import->type)) {
+            return ApiResponse::data($this->present($online->commit($import, $request->user())));
         }
         // The app sends the choices on screen when Import is pressed; they win over the upload's.
         MasterImporter::applyChoices($import, $data['mode'] ?? null, $data['on_existing'] ?? null);

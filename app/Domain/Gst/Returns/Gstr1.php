@@ -170,7 +170,7 @@ final class Gstr1
         }
         if ($online->isNotEmpty() && $this->period->type !== 'iff') {
             $net = Money::sum($online->map(fn (Voucher $v): BigDecimal => $v->voucher_type === VoucherType::CreditNote ? Money::of($v->taxable_total)->negated() : Money::of($v->taxable_total)));
-            $this->notes[] = 'Sales through Meesho ('.Money::format($net).' taxable, less returns) are in table 7. On the portal also fill table 14 (sales through e-commerce operators) and add the invoice numbers given by Meesho to table 13; they are not in this file.';
+            $this->notes[] = 'Sales through '.$online->pluck('sales_channel')->unique()->map(fn (string $c): string => ucfirst($c))->sort()->implode(' and ').' ('.Money::format($net).' taxable, less returns) are in table 7. On the portal also fill table 14 (sales through e-commerce operators) and add the invoice numbers given by them to table 13; they are not in this file.';
         }
     }
 

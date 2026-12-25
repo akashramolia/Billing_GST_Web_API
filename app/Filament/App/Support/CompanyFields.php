@@ -7,8 +7,8 @@ namespace App\Filament\App\Support;
 use App\Models\Ledger;
 use App\Models\State;
 use App\Pdf\InvoiceDesigns;
+use App\Pdf\UpiQr;
 use Filament\Forms\Components\CheckboxList;
-use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -64,13 +64,9 @@ final class CompanyFields
                 Textarea::make('settings.invoice_terms')->label('Terms & conditions')->rows(3)->columnSpanFull(),
                 Textarea::make('settings.bank_details')->label('Bank details on invoice')->rows(3),
                 Grid::make(1)->schema([
-                    FileUpload::make('qr_upload')->label('Payment QR code image (printed on invoices)')->image()->disk('local')
-                        ->directory('tmp-uploads')->maxSize((int) config('billing.logo_max_kb'))->dehydrated(true)
-                        ->helperText(fn ($record) => $record?->invoice_qr_path ? 'A QR code is saved. Upload a new image to replace it.' : 'PNG/JPG of your UPI QR from the bank app. Each bill prints it with the bill total filled in.'),
-                    Toggle::make('remove_qr')->label('Remove saved QR code')->dehydrated(true)
-                        ->visible(fn ($record) => (bool) $record?->invoice_qr_path),
-                    TextInput::make('settings.upi_id')->label('UPI ID')->maxLength(100)
-                        ->helperText('Used for the payment QR on bills when no QR image is uploaded.'),
+                    TextInput::make('settings.upi_id')->label('UPI ID')->maxLength(100)->placeholder('name@bank')
+                        ->regex(UpiQr::UPI_ID_PATTERN)->validationMessages(['regex' => UpiQr::UPI_ID_MESSAGE])
+                        ->helperText('Every sales bill prints a payment QR for this UPI ID with the bill total filled in. Leave empty for no QR.'),
                     TextInput::make('settings.signatory')->label('Authorised signatory name')->maxLength(100),
                 ]),
             ]),

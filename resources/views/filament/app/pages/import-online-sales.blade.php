@@ -87,9 +87,9 @@
                     </x-filament::button>
                 </div>
             @elseif ($import->status === 'committed')
-                <p style="margin-top:12px;font-size:14px;font-weight:600">{{ \App\Filament\App\Pages\ImportMeesho::resultLine($s) }}</p>
+                <p style="margin-top:12px;font-size:14px;font-weight:600">{{ \App\Filament\App\Pages\ImportOnlineSales::resultLine($s) }}</p>
             @elseif (! $import->errors)
-                <p style="margin-top:12px;font-size:14px;color:#b45309">This month is already in your books. To import it again, delete its Meesho bills first.</p>
+                <p style="margin-top:12px;font-size:14px;color:#b45309">This month is already in your books. To import it again, delete its bills first.</p>
             @endif
         </x-filament::section>
     @endif

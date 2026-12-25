@@ -73,7 +73,7 @@ function meeshoImport(string $sales, ?string $returns = null, string $month = '2
     }
     $importer = app(MeeshoImporter::class);
 
-    return $importer->validate($importer->start($path, $month, $returns !== null, $stock, test()->user));
+    return $importer->validate($importer->start($path, $month, $stock, test()->user, $returns !== null));
 }
 
 /** Gujarat (own state) two HSNs, Maharashtra two orders of one HSN, Kerala only a return. */
@@ -188,7 +188,7 @@ it('saves nothing when a row can not be used', function (array $row, string $mes
     'unknown state' => [['Atlantis', 6109, 5, 1, 100.00, 5.00], 'row 3: state "Atlantis" is not known'],
     'rate not allowed' => [['Gujarat', 7117, 3, 1, 100.00, 3.00], 'row 3: GST 3% is not in your GST tax masters'],
     'not a number' => [['Gujarat', 6109, 5, 1, 100.00, 5.00, ['total_taxable_sale_value' => 'abc']], 'row 3'],
-    'other month' => [['Gujarat', 6109, 5, 1, 100.00, 5.00, ['month_number' => 10]], 'marked October, but you chose November 2026'],
+    'other month' => [['Gujarat', 6109, 5, 1, 100.00, 5.00, ['month_number' => 10]], '1 row is of October, but you chose November 2026'],
 ]);
 
 it('refuses wrong, swapped and same files, another GSTIN and a month that is not over', function () {

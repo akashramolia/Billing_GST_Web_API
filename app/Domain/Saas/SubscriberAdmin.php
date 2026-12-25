@@ -134,6 +134,16 @@ final class SubscriberAdmin
         activity('admin')->performedOn($account)->causedBy($super)->withProperties(['tally_sync' => $on])->log($on ? 'tally sync turned on' : 'tally sync turned off');
     }
 
+    /** Turn the GST number lookup on or off for one subscriber (T-222, super admin only). */
+    public function setGstLookup(User $super, Account $account, bool $on): void
+    {
+        if (! $super->isSuperAdmin()) {
+            throw new DomainException('Only the platform admin can turn the GST lookup on or off.', 'FORBIDDEN');
+        }
+        $account->update(['gst_lookup' => $on]);
+        activity('admin')->performedOn($account)->causedBy($super)->withProperties(['gst_lookup' => $on])->log($on ? 'GST lookup turned on' : 'GST lookup turned off');
+    }
+
     /**
      * Create a group admin (super only). Without a password they get a set-password email.
      *
