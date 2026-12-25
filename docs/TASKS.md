@@ -258,6 +258,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | T-247 | Purchase bill from the supplier's PDF: read, check, save (web + API) | 29 | P1 | Review | 100% | Akash 25 Dec. Any layout with text; scans are refused |
 | T-248 | Purchase bill from PDF in the app | 29 | P1 | Review | 100% | App PR 39 (APP-PUR-07) |
 | T-266 | Purchase bill from PDF: read bills drawn in pieces (Crystal Reports) and charges below the table | 29 | P1 | Review | 100% | Akash 25 Dec, "Not working for this bill" |
+| T-273 | Charges on a purchase bill (loading, forwarding, freight, packing) go to an expense ledger, not to a product: PDF import, purchase form, API | 12, 29 | P1 | Review | 100% | Akash 25 Dec: "charges consider as product, it should goest to charges ladger". `ChargeLedgers`; ledger names are our choice. Bills imported before stay as they are until edited |
 | T-261 | Work with private GitHub repositories: server deploy key, connector download from our own site, fewer CI minutes | 24 | P1 | Review | 90% | Akash 25 Dec. Akash adds the deploy key and switches the repositories |
 | T-200 | Paid plans + Razorpay + trials + limit enforcement | 02, 23 | P2 | Todo | 0% | |
 | T-201 | Multi-user with roles and permissions (Akash 25 Dec, "Add functionality of Multi users with roles and permission"): the owner adds users, each with a role; web, API and app enforce it | 30 | P0 | Review | 100% | Our choices, not confirmed by Akash: the four starter roles, what stays with the owner, one role for all companies |
@@ -296,6 +297,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 |---|---|
 | 2026-12-25 | T-201: users with roles and permissions on web and API. |
 | 2026-12-25 | T-266: supplier bills made with Crystal Reports are read, with loading and forwarding charges. |
+| 2026-12-25 | T-273: charges on a purchase bill are booked to an expense ledger, from the PDF and by hand. |
 | 2026-12-25 | T-265: QR image upload removed; the payment QR on bills is made from the UPI ID, whose format is now checked. |
 | 2026-12-25 | T-222: on / off switch for the GST lookup, for everyone (admin → GST lookup) and per subscriber (admin → Subscribers). |
 | 2026-12-25 | T-245: e-way bill and e-invoice (new module 28). |

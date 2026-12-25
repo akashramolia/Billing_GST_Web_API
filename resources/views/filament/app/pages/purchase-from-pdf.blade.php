@@ -61,30 +61,43 @@
                 <datalist id="pbp-products">
                     @foreach ($this->productNames() as $name)<option value="{{ $name }}"></option>@endforeach
                 </datalist>
+                <datalist id="pbp-ledgers">
+                    @foreach ($this->ledgerNames() as $name)<option value="{{ $name }}"></option>@endforeach
+                </datalist>
                 <div class="pbp-scroll"><table>
-                    <thead><tr><th>#</th><th style="min-width:200px">Product</th><th>HSN / SAC</th><th style="min-width:84px">Qty</th><th style="min-width:92px">Unit</th><th style="min-width:96px">Rate</th><th style="min-width:66px">Disc %</th><th style="min-width:74px">GST %</th><th class="n">Amount</th><th class="n">GST</th><th></th></tr></thead>
+                    <thead><tr><th>#</th><th style="min-width:236px">Product / charge</th><th>HSN / SAC</th><th style="min-width:84px">Qty</th><th style="min-width:92px">Unit</th><th style="min-width:96px">Rate</th><th style="min-width:66px">Disc %</th><th style="min-width:74px">GST %</th><th class="n">Amount</th><th class="n">GST</th><th></th></tr></thead>
                     <tbody>
                         @foreach ($bill['items'] as $i => $item)
                             @php($l = $c['lines'][$i])
                             <tr wire:key="{{ $bill['client_uuid'] }}-{{ count($bill['items']) }}-{{ $i }}">
                                 <td class="n mut">{{ $i + 1 }}</td>
                                 <td>
+                                    @if ($item['charge'])
+                                        <input type="text" list="pbp-ledgers" aria-label="Charges ledger" maxlength="150" placeholder="{{ $l['ledger_name'] }}" wire:model.live.blur="bill.items.{{ $i }}.ledger">
+                                        <div class="note">
+                                            <div>Charge on the bill: {{ $item['bill_name'] }}</div>
+                                            @if ($l['ledger_id'])<span class="good">Goes to this ledger</span>@else<span class="warn">New ledger, will be added</span>@endif
+                                            <span class="mut">·</span> <button type="button" class="lnk" wire:click="toggleCharge({{ $i }})">It is a product</button>
+                                        </div>
+                                    @else
                                     <input type="text" list="pbp-products" aria-label="Product" maxlength="150" wire:model.live.blur="bill.items.{{ $i }}.name">
                                     <div class="note">
                                         @if ($l['product_id'])<span class="good">In your products</span>@else<span class="warn">New product, will be added</span>@endif
                                         @if (strcasecmp(trim((string) $item['name']), $item['bill_name']) !== 0)<span class="mut">· on the bill: {{ $item['bill_name'] }}</span>@endif
+                                        <span class="mut">·</span> <button type="button" class="lnk" wire:click="toggleCharge({{ $i }})">It is a charge</button>
                                         @if ($item['description'])<div class="mut">{{ $item['description'] }}</div>@endif
                                     </div>
+                                    @endif
                                 </td>
                                 <td class="mut" style="padding-top:13px">{{ $item['hsn_sac'] ?? '–' }}</td>
                                 <td><input class="r" type="text" inputmode="decimal" aria-label="Quantity" wire:model.live.blur="bill.items.{{ $i }}.qty"></td>
-                                <td>@if ($l['product_id'])<div style="padding-top:6px">{{ $this->units()[$item['unit_id']] ?? '' }}</div>@else<select aria-label="Unit" wire:model.live="bill.items.{{ $i }}.unit_id">@foreach ($this->units() as $id => $code)<option value="{{ $id }}">{{ $code }}</option>@endforeach</select>@endif</td>
+                                <td>@if ($item['charge'])@elseif ($l['product_id'])<div style="padding-top:6px">{{ $this->units()[$item['unit_id']] ?? '' }}</div>@else<select aria-label="Unit" wire:model.live="bill.items.{{ $i }}.unit_id">@foreach ($this->units() as $id => $code)<option value="{{ $id }}">{{ $code }}</option>@endforeach</select>@endif</td>
                                 <td><input class="r" type="text" inputmode="decimal" aria-label="Rate" wire:model.live.blur="bill.items.{{ $i }}.rate"></td>
                                 <td><input class="r" type="text" inputmode="decimal" aria-label="Discount %" wire:model.live.blur="bill.items.{{ $i }}.discount_pct"></td>
                                 <td><select aria-label="GST %" wire:model.live="bill.items.{{ $i }}.gst_rate"><option value="">–</option>@foreach (array_keys($rates) as $rate)<option value="{{ $rate }}">{{ $rate }}</option>@endforeach @if (filled($item['gst_rate']) && ! isset($rates[$item['gst_rate']]))<option value="{{ $item['gst_rate'] }}">{{ $item['gst_rate'] }}</option>@endif</select></td>
                                 <td class="n">{{ Money::format($l['taxable']) }}</td>
                                 <td class="n">{{ Money::format($l['tax']) }}</td>
-                                <td class="n">@if (count($bill['items']) > 1)<button type="button" class="lnk" wire:click="removeLine({{ $i }})">Remove</button>@endif</td>
+                                <td class="n">@if (count($bill['items']) > 1)<button type="button" class="lnk" title="Remove line" aria-label="Remove line" wire:click="removeLine({{ $i }})">✕</button>@endif</td>
                             </tr>
                         @endforeach
                     </tbody>

@@ -15,7 +15,7 @@ Akash 25 Dec 2026: "I want to add purchase bill base on pdf like this" (a suppli
 4. Warnings: total differs, no total found, bill made out to another GSTIN, IGST / CGST differs from the supplier's state, bill already in the books (the save is then refused as in module 12). Problems that stop the save: empty name, bill no. or date, wrong figures, a GST % not in the company's GST tax masters.
 5. Supplier, products and purchase are saved in one transaction. The draft carries a `client_uuid`, so saving twice makes one purchase.
 6. The PDF is deleted once read; nothing is stored until Save.
-7. Freight, packing and similar amounts before GST become a line with quantity 1 and a service product.
+7. Loading, freight, packing and similar amounts before GST are booked to an expense ledger, not to a product (T-273, Akash 25 Dec: "it should go to charges ledger"). `ChargeLedgers` picks the ledger: the one this supplier's charge went to before, else an expense ledger of that name or kind, else a new one under Direct Expenses (Loading & Unloading Charges, Packing Charges, Freight & Forwarding Charges, Insurance Charges, Other Purchase Charges). The user can choose another ledger, or say "It is a product" / "It is a charge" on the line. Lines of the item table count as charges when their name has only such words.
 
 ## Reading (`BillParser`)
 Words with their place come from `StatementPdf`. The heading row of the item table is found by its names; each figure goes under the nearest heading and is proved with quantity × rate − discount = amount. GST % is taken from the line, the HSN tax summary, or the bill's only rate. Rates that include GST are worked back. Copies (original, duplicate) in one file are read once.

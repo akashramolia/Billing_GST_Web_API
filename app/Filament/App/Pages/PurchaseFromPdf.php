@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\App\Pages;
 
 use App\Domain\Exceptions\DomainException;
+use App\Domain\Purchases\ChargeLedgers;
 use App\Domain\Purchases\PurchaseBillImporter;
 use App\Filament\App\Support\DateInput;
 use App\Filament\App\Support\LimitedPage;
@@ -113,6 +114,15 @@ class PurchaseFromPdf extends Page implements HasForms
         $this->bill['items'] = array_values($this->bill['items']);
     }
 
+    /** Books the line to a charges ledger instead of a product, or back. */
+    public function toggleCharge(int $line): void
+    {
+        if (isset($this->bill['items'][$line])) {
+            $this->bill['items'][$line]['charge'] = ! ($this->bill['items'][$line]['charge'] ?? false);
+            $this->bill['items'][$line]['ledger'] = null; // the one that fits
+        }
+    }
+
     public function saveBill(PurchaseBillImporter $importer): void
     {
         $this->getSchema('head')?->validate();
@@ -155,6 +165,12 @@ class PurchaseFromPdf extends Page implements HasForms
     public function productNames(): array
     {
         return array_values(Product::query()->where('is_active', true)->orderBy('name')->pluck('name')->all());
+    }
+
+    /** Ledgers a charge can go to. @return list<string> */
+    public function ledgerNames(): array
+    {
+        return array_values(app(ChargeLedgers::class)->all()->pluck('name')->all());
     }
 
     /** @return array<int, string> */

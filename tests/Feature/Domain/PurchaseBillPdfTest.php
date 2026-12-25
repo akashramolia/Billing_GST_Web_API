@@ -6,10 +6,14 @@ use App\Actions\Masters\LedgerActions;
 use App\Domain\BankStatements\StatementPdf;
 use App\Domain\Exceptions\DomainException;
 use App\Domain\Purchases\BillParser;
+use App\Domain\Purchases\ChargeLedgers;
 use App\Domain\Purchases\PurchaseBillImporter;
 use App\Enums\PartyType;
+use App\Enums\SystemLedger;
 use App\Enums\VoucherType;
 use App\Filament\App\Pages\PurchaseFromPdf;
+use App\Filament\App\Resources\Purchases\Pages\EditPurchase;
+use App\Models\AccountGroup;
 use App\Models\Ledger;
 use App\Models\Product;
 use App\Models\StockMovement;
@@ -17,6 +21,7 @@ use App\Models\Voucher;
 use App\Pdf\InvoiceDesigns;
 use App\Pdf\VoucherPdf;
 use App\Support\Money;
+use App\Support\Tenancy\CurrentCompany;
 use Filament\Facades\Filament;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -161,6 +166,83 @@ it('keeps a customer of the same name apart and saves nothing when a line fails'
         ->and(Ledger::query()->where('name', 'SHIV INDUSTRIES (Supplier)')->exists())->toBeFalse()->and(Product::query()->count())->toBe(0);
 });
 
+it('books loading and forwarding to expense ledgers, not to products', function () {
+    $freight = app(LedgerActions::class)->save(['name' => 'Freight Inward', 'group_id' => AccountGroup::idForKey('direct_expenses')]);
+    $draft = $this->importer->read($this->company, billPdf('pieces'));
+    expect(array_map(fn (array $i): array => [$i['charge'], $i['ledger']], $draft['items']))->toBe([[false, null], [true, 'Loading & Unloading Charges'], [true, 'Freight Inward']]);
+    $check = $this->importer->check($this->company, $draft);
+    expect($check['matches'])->toBeTrue()->and($check['totals']['qty'])->toBe('154')
+        ->and(array_map(fn (array $l): array => [$l['product_id'], $l['ledger_id'], $l['ledger_name']], $check['lines']))->toBe([[null, null, null], [null, null, 'Loading & Unloading Charges'], [null, $freight->id, 'Freight Inward']]);
+
+    $v = $this->importer->save($this->company, $draft, $this->user);
+    $loading = Ledger::query()->where('name', 'Loading & Unloading Charges')->sole();
+    expect($loading->group_id)->toBe(AccountGroup::idForKey('direct_expenses'))->and(Product::query()->pluck('name')->all())->toBe(['BRIGHT BAR - EN8D - HEX - 12.70 MM (0500)'])
+        ->and(StockMovement::query()->count())->toBe(1);
+    $posted = $v->entries()->with('ledger')->get()->mapWithKeys(fn ($e) => [$e->ledger->name => $e->debit.' / '.$e->credit])->all();
+    expect($posted)->toMatchArray([
+        Ledger::system(SystemLedger::Purchase)->name => '13552.00 / 0.00', 'Loading & Unloading Charges' => '40.00 / 0.00', 'Freight Inward' => '250.00 / 0.00',
+        Ledger::system(SystemLedger::InputCgst)->name => '1245.78 / 0.00', Ledger::system(SystemLedger::InputSgst)->name => '1245.78 / 0.00', 'SHREE NOVA BRIGHT STEEL LTD' => '0.00 / 16334.00',
+    ])->and((string) $v->entries()->sum('debit'))->toBe((string) $v->entries()->sum('credit'));
+
+    // Printed and sent to the app as charges.
+    $html = view('pdf.invoices.classic', app(VoucherPdf::class)->viewData($this->company, $v->fresh()))->render();
+    expect($html)->toContain('FORWORDING')->toContain('250.00');
+
+    // The edit page shows them apart from the products, and saving changes nothing.
+    $this->actingAs($this->user);
+    Filament::setCurrentPanel('app');
+    Filament::setTenant($this->company);
+    $page = Livewire::test(EditPurchase::class, ['record' => $v->id])->assertOk();
+    expect($page->get('data.items'))->toHaveCount(1)->and(array_map(floatval(...), array_column($page->get('data.charges'), 'amount')))->toBe([40.0, 250.0]);
+    $page->call('save')->assertHasNoErrors();
+    expect((string) $v->refresh()->grand_total)->toBe('16334.00')->and($v->items()->pluck('ledger_id')->all())->toBe([null, $loading->id, $freight->id])
+        ->and((string) $freight->entries()->sum('debit'))->toBe('250.00');
+});
+
+it('lets the user choose the ledger of a charge, or make it a product, and remembers the ledger', function () {
+    $own = app(LedgerActions::class)->save(['name' => 'Hamali', 'group_id' => AccountGroup::idForKey('indirect_expenses')]);
+    $draft = $this->importer->read($this->company, billPdf('pieces'));
+    expect($draft['items'][1]['ledger'])->toBe('Hamali'); // a ledger of that kind is used
+    $draft['items'][1]['ledger'] = 'Site costs';
+    $draft['items'][2]['charge'] = false;
+    $v = $this->importer->save($this->company, $draft, $this->user);
+    expect($v->items()->with('ledger')->get()->map(fn ($i) => $i->ledger?->name)->all())->toBe([null, 'Site costs', null])->and(Product::query()->pluck('name')->all())->toContain('FORWORDING')
+        ->and($own->entries()->count())->toBe(0);
+    expect($this->importer->read($this->company, billPdf('pieces'))['items'][1]['ledger'])->toBe('Site costs');
+
+    $draft['bill_no'] = 'N-4';
+    $draft['items'][1]['ledger'] = 'SHREE NOVA BRIGHT STEEL LTD';
+    expect($this->importer->check($this->company, $draft)['problems'])->toBe(['Line 2: SHREE NOVA BRIGHT STEEL LTD is not an expense ledger in use. Choose another ledger for this charge.']);
+});
+
+it('takes charges on a purchase typed by hand, only on expense ledgers of the company', function () {
+    Sanctum::actingAs($this->user);
+    $url = '/api/v1/companies/'.$this->company->id.'/purchases';
+    $supplier = app(LedgerActions::class)->save(['name' => 'Bolt Mart', 'state_id' => $this->state('27')], null, PartyType::Supplier);
+    $freight = app(LedgerActions::class)->save(['name' => 'Freight', 'group_id' => AccountGroup::idForKey('direct_expenses')]);
+    $bolt = $this->product('Bolt', '18');
+    $body = fn (int $ledger, string $amount = '100'): array => ['date' => '2026-12-12', 'party_ledger_id' => $supplier->id, 'reference_no' => 'B-1', 'items' => [
+        ['product_id' => $bolt->id, 'qty' => '10', 'rate' => '50', 'gst_rate' => '18'], ['ledger_id' => $ledger, 'amount' => $amount, 'gst_rate' => '5'],
+    ]];
+    $r = $this->postJson($url, $body($freight->id))->assertCreated()->assertJsonPath('data.igst_total', '95.00')->assertJsonPath('data.grand_total', '695.00')
+        ->assertJsonPath('data.items.1.is_purchase_charge', true)->assertJsonPath('data.items.1.is_other_charge', false)->assertJsonPath('data.items.1.ledger_name', 'Freight');
+    expect((string) $freight->entries()->sum('debit'))->toBe('100.00');
+    $this->putJson($url.'/'.$r->json('data.id'), $body($freight->id, '200'))->assertOk()->assertJsonPath('data.grand_total', '800.00');
+
+    $this->postJson($url, ['reference_no' => 'B-2'] + $body($supplier->id))->assertStatus(422)->assertJsonPath('message', 'Bolt Mart is not an expense ledger.');
+    $this->postJson($url, ['reference_no' => 'B-2'] + $body($freight->id, '0'))->assertStatus(422);
+    $other = $this->makeCompany($this->makeUser());
+    $foreign = app(CurrentCompany::class)->runAs($other, fn () => Ledger::system(SystemLedger::Purchase)->id);
+    $this->postJson($url, ['reference_no' => 'B-2'] + $body($foreign))->assertStatus(422)->assertJsonPath('message', 'Choose a ledger for each charge.');
+});
+
+it('tells charges from products by the name', function (string $name, ?string $hsn, bool $charge) {
+    expect(ChargeLedgers::isCharge($name, $hsn))->toBe($charge);
+})->with([
+    ['Freight Charges', null, true], ['LOADING & UNLOADING', '9967', true], ['P & F Charges', null, true], ['Packing and Forwarding', null, true], ['Transport Charges @ 18%', '7318', true],
+    ['Packing Machine', null, false], ['Packing', '4819', false], ['Insurance policy book', null, false], ['Loading ramp', null, false], ['Other', null, false], ['Memory chess', '9503', false],
+]);
+
 it('works on the web page: read, correct, save, open', function () {
     $this->actingAs($this->user);
     Filament::setCurrentPanel('app');
@@ -172,6 +254,7 @@ it('works on the web page: read, correct, save, open', function () {
     expect(Storage::disk('local')->allFiles('tmp-uploads'))->toBe([]);
     $page->set('bill.items.0.qty', '31')->assertSee('The PDF says ₹ 2,048.00')
         ->set('bill.items.0.qty', '30')->assertSee('Same as the PDF')
+        ->call('toggleCharge', 0)->assertSee('New ledger, will be added')->call('toggleCharge', 0)->assertSee('It is a charge')
         ->call('saveBill')->assertHasNoErrors()->assertSee('Open purchase');
     expect((string) Voucher::query()->sole()->grand_total)->toBe('2048.00');
 });

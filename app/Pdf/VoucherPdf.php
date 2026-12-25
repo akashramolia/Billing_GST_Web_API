@@ -44,8 +44,8 @@ final class VoucherPdf
             }
         }
 
-        // Expense and asset lines are named by their ledger.
-        if ($voucher->hasLedgerLines()) {
+        // Expense and asset lines, and charges on a purchase bill, are named by their ledger.
+        if ($voucher->hasLedgerLines() || $voucher->items->contains(fn (VoucherItem $i) => $i->isPurchaseCharge($voucher))) {
             $voucher = (clone $voucher)->setRelation('items', $voucher->items->map(function (VoucherItem $i): VoucherItem {
                 $line = clone $i;
                 $line->description ??= $i->ledger?->name;
