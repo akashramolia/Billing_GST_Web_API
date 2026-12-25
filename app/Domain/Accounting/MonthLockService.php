@@ -50,7 +50,19 @@ final class MonthLockService
     /** May the person behind this request unlock months? An admin logged in as the subscriber counts as the admin. */
     public function canUnlock(): bool
     {
-        return config('billing.month_unlock_by') === 'owner' || SubscriberAdmin::currentImpersonator() !== null;
+        if (SubscriberAdmin::currentImpersonator() !== null) {
+            return true;
+        }
+        $user = auth()->user();
+
+        // A user the owner added may lock a month when the role allows it, but not unlock it (module 30).
+        return config('billing.month_unlock_by') === 'owner' && (! $user instanceof User || $user->account_id === null || $user->isOwner());
+    }
+
+    /** Who to ask, for people who may not unlock. */
+    public function unlockHint(): string
+    {
+        return config('billing.month_unlock_by') === 'owner' ? 'Only the owner of the business can unlock a month.' : self::UNLOCK_HINT;
     }
 
     public function lock(Company $company, string $month, ?User $user): MonthLock
@@ -84,7 +96,7 @@ final class MonthLockService
     {
         $this->start($month);
         if (! $this->canUnlock()) {
-            throw new DomainException(self::UNLOCK_HINT, 'MONTH_UNLOCK_NOT_ALLOWED');
+            throw new DomainException($this->unlockHint(), 'MONTH_UNLOCK_NOT_ALLOWED');
         }
         $this->remove($company, $month, SubscriberAdmin::currentImpersonator() ?? $user);
     }

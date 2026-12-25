@@ -7,6 +7,7 @@ namespace App\Filament\App\Pages;
 use App\Domain\Accounting\MonthLockService;
 use App\Domain\Exceptions\DomainException;
 use App\Domain\Saas\SubscriberAdmin;
+use App\Filament\App\Support\LimitedPage;
 use App\Filament\App\Support\WorkingYear;
 use App\Filament\Support\Records;
 use App\Models\MonthLock;
@@ -21,6 +22,8 @@ use UnitEnum;
 /** Month-wise bill locking (T-227): months of the working year with Lock and Unlock (see MonthLockService::canUnlock). */
 class MonthLocks extends Page
 {
+    use LimitedPage;
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedLockClosed;
 
     protected static string|UnitEnum|null $navigationGroup = 'Tools & utilities';
@@ -34,6 +37,11 @@ class MonthLocks extends Page
     protected static ?string $slug = 'month-lock';
 
     protected string $view = 'filament.app.pages.month-locks';
+
+    public static function roleNeeds(): string
+    {
+        return 'company.use';
+    }
 
     public function getSubheading(): ?string
     {
@@ -51,7 +59,7 @@ class MonthLocks extends Page
         return [
             'months' => $year !== null ? $service->months(Records::company(), $year) : [],
             'canUnlock' => $service->canUnlock(),
-            'hint' => MonthLockService::UNLOCK_HINT,
+            'hint' => $service->unlockHint(),
         ];
     }
 

@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Model;
 /** Edit page behaviour for voucher resources: Tally-way edit via VoucherService; cancelled vouchers and locked months are read-only. */
 trait EditsVoucher
 {
+    use ReadOnlyWithoutEdit;
     use RunsDomainActions;
 
     /** Why the form is read-only: made in Tally (module 24) or a locked month (T-227). */
@@ -62,7 +63,7 @@ trait EditsVoucher
 
     protected function getFormActions(): array
     {
-        return Records::as($this->getRecord(), Voucher::class)->isReadOnly() ? [] : parent::getFormActions();
+        return Records::as($this->getRecord(), Voucher::class)->isReadOnly() || ! static::getResource()::may('edit') ? [] : parent::getFormActions();
     }
 
     public function mount(int|string $record): void

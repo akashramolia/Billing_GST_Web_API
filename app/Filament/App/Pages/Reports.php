@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Filament\App\Pages;
 
+use App\Domain\Access\Access;
+use App\Domain\Access\Permissions;
 use App\Domain\BankStatements\BankStatementService;
 use App\Domain\Exceptions\DomainException;
 use App\Domain\Gst\Returns\Gstr1;
@@ -12,6 +14,7 @@ use App\Domain\Reports\FinalStatement;
 use App\Domain\Reports\GstStatementReport;
 use App\Domain\Reports\ReportRegistry;
 use App\Filament\App\Support\DateInput;
+use App\Filament\App\Support\LimitedPage;
 use App\Filament\App\Support\VoucherLinks;
 use App\Filament\App\Support\WorkingYear;
 use App\Models\AccountGroup;
@@ -39,6 +42,7 @@ use UnitEnum;
 class Reports extends Page implements HasForms
 {
     use InteractsWithForms;
+    use LimitedPage;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedChartBar;
 
@@ -182,6 +186,11 @@ class Reports extends Page implements HasForms
     /** Section this page shows (a key of SECTIONS); null = the hidden all-reports page kept for old links. */
     protected static ?string $section = null;
 
+    public static function roleNeeds(): string
+    {
+        return implode('|', array_unique(array_map(Permissions::report(...), static::sectionKeys())));
+    }
+
     /** The menu lists reports one by one (PanelMenu), not these pages. */
     public static function shouldRegisterNavigation(): bool
     {
@@ -210,7 +219,11 @@ class Reports extends Page implements HasForms
         return self::getUrl($parameters);
     }
 
-    /** Report keys on this page, in menu order. @return list<string> */
+    /**
+     * Report keys on this page, in menu order.
+     *
+     * @return list<string>
+     */
     public static function sectionKeys(): array
     {
         $sections = static::$section === null ? self::SECTIONS : [static::$section => self::SECTIONS[static::$section]];
@@ -224,7 +237,11 @@ class Reports extends Page implements HasForms
         return $keys;
     }
 
-    /** Chip groups shown at the top of the page. @return array<string, array<string, string>> group => [key => title] */
+    /**
+     * Chip groups shown at the top of the page.
+     *
+     * @return array<string, array<string, string>> group => [key => title]
+     */
     public function pickerGroups(): array
     {
         $catalogue = ReportRegistry::catalogue();
@@ -233,7 +250,7 @@ class Reports extends Page implements HasForms
         foreach ($sections as $section) {
             foreach ($section['groups'] as $name => $keys) {
                 foreach ($keys as $k) {
-                    if (isset($catalogue[$k])) {
+                    if (isset($catalogue[$k]) && self::allowed($k)) {
                         $out[$name][$k] = $catalogue[$k];
                     }
                 }
@@ -358,11 +375,15 @@ class Reports extends Page implements HasForms
         ] : []), fn ($v) => $v !== null && $v !== '');
     }
 
-    /** Ledger statement links for the T statement's ledger lines. @param array<string, mixed> $st @return array<int, string> */
+    /**
+     * Ledger statement links for the T statement's ledger lines. @param array<string, mixed> $st
+     *
+     * @return array<int, string>
+     */
     public function statementLinks(array $st): array
     {
         $out = [];
-        foreach ($st['sections'] as $s) {
+        foreach (self::allowed('ledger') ? $st['sections'] : [] as $s) {
             foreach ([...$s['left'], ...$s['right']] as $b) {
                 foreach ($b['lines'] as $ln) {
                     if (! empty($ln['ledger_id'])) {
@@ -375,15 +396,21 @@ class Reports extends Page implements HasForms
         return $out;
     }
 
+    /** May this user's role open the report? */
+    protected static function allowed(string $key): bool
+    {
+        return Access::can(Permissions::report($key));
+    }
+
     /** Selected report, falling back to the first report of this page's section. */
     public function reportKey(): string
     {
         $keys = static::sectionKeys();
-        if ($this->report !== null && $this->report !== '' && (static::$section === null || in_array($this->report, $keys, true))) {
+        if ($this->report !== null && $this->report !== '' && self::allowed($this->report) && (static::$section === null || in_array($this->report, $keys, true))) {
             return $this->report;
         }
 
-        return $keys[0] ?? 'sales-register';
+        return collect($keys)->first(fn (string $key): bool => self::allowed($key)) ?? $keys[0] ?? 'sales-register';
     }
 
     /** @return array{rows: list<array<string, mixed>>, meta: array<string, mixed>, error: ?string} */
@@ -421,7 +448,11 @@ class Reports extends Page implements HasForms
         return self::SECTIONS[static::$section ?? 'registers']['menu'];
     }
 
-    /** Extra button beside Print / PDF / Excel. @return array{label: string, icon: string, url: string}|null */
+    /**
+     * Extra button beside Print / PDF / Excel.
+     *
+     * @return array{label: string, icon: string, url: string}|null
+     */
     public function mainButton(): ?array
     {
         return null;
@@ -568,7 +599,11 @@ class Reports extends Page implements HasForms
         return ['rows' => $rows, 'totals' => $totals, 'filtered' => $filtered];
     }
 
-    /** Where a row opens: its voucher, else its ledger statement. @param list<array<string, mixed>> $rows @return array<int, string> row index => url */
+    /**
+     * Where a row opens: its voucher, else its ledger statement. @param list<array<string, mixed>> $rows
+     *
+     * @return array<int, string> row index => url
+     */
     public function links(array $rows): array
     {
         $key = $this->reportKey();
@@ -588,12 +623,15 @@ class Reports extends Page implements HasForms
                 continue;
             }
             if (isset($voucherIds[$i]) && $vouchers->has($voucherIds[$i])) {
-                $out[$i] = VoucherLinks::edit($vouchers->get($voucherIds[$i]));
+                $url = VoucherLinks::edit($vouchers->get($voucherIds[$i]));
+                if ($url !== null) {
+                    $out[$i] = $url;
+                }
 
                 continue;
             }
             $ledgerId = $row['ledger_id'] ?? (($row['kind'] ?? null) === 'ledger' ? ($row['id'] ?? null) : null);
-            if (is_numeric($ledgerId) && $key !== 'ledger') {
+            if (is_numeric($ledgerId) && $key !== 'ledger' && self::allowed('ledger')) {
                 $out[$i] = self::link(array_filter(['report' => 'ledger', 'ledger_id' => (int) $ledgerId, 'from' => $this->from, 'to' => $this->to]));
             }
         }

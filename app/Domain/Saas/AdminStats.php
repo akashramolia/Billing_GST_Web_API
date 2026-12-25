@@ -27,7 +27,7 @@ final class AdminStats
             ['new_7_days', 'New in 7 days', $accounts()->where('created_at', '>=', now()->subDays(7))->count()],
             ['suspended', 'Suspended', $accounts()->where('status', Account::STATUS_SUSPENDED)->count()],
             ['deletion_requested', 'Deletion requested', $accounts()->whereNotNull('deletion_requested_at')->count()],
-            ['users', 'Users', User::query()->whereIn('account_id', $accountIds)->count()],
+            ['users', 'Users', User::query()->whereNull('removed_at')->whereIn('account_id', $accountIds)->count()],
             ['companies', 'Companies', $companyIds->count()],
             ['vouchers_today', 'Vouchers today', $vouchers()->whereDate('created_at', today())->count()],
             ['vouchers_total', 'Vouchers total', $vouchers()->count()],

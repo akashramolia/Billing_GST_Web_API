@@ -16,6 +16,7 @@ use App\Filament\Support\ThemeMenuAction;
 use App\Http\Controllers\Web\PanelReportExportController;
 use App\Http\Controllers\Web\PanelVoucherPdfController;
 use App\Http\Middleware\ApplyUserTheme;
+use App\Http\Middleware\EnsurePanelRole;
 use App\Http\Middleware\SetCurrentCompanyFromTenant;
 use App\Models\Company;
 use Filament\Http\Middleware\Authenticate;
@@ -89,6 +90,7 @@ class AppPanelProvider extends PanelProvider
             })
             ->tenantMiddleware([
                 SetCurrentCompanyFromTenant::class,
+                EnsurePanelRole::class,
             ], isPersistent: true);
     }
 }

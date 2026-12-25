@@ -9,6 +9,7 @@ use App\Domain\Gst\Portal\EwayBillFile;
 use App\Domain\Gst\Portal\PortalDocument;
 use App\Enums\VoucherType;
 use App\Filament\App\Support\DateInput;
+use App\Filament\App\Support\LimitedPage;
 use App\Filament\App\Support\PortalTablePage;
 use App\Filament\Support\Records;
 use App\Filament\Support\Totals;
@@ -32,6 +33,8 @@ use Illuminate\Support\Collection;
 /** Billing → E-way bill → Generate (module 28). */
 class EwayBillGenerate extends PortalTablePage
 {
+    use LimitedPage;
+
     protected static ?string $navigationParentItem = 'E-way bill';
 
     protected static ?string $navigationLabel = 'Generate e-way bill';
@@ -41,6 +44,11 @@ class EwayBillGenerate extends PortalTablePage
     protected static ?string $title = 'Generate e-way bill';
 
     protected static ?string $slug = 'eway-bill-generate';
+
+    public static function roleNeeds(): string
+    {
+        return 'eway.create';
+    }
 
     public function getSubheading(): string
     {

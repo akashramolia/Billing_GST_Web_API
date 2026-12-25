@@ -28,6 +28,7 @@ use App\Http\Controllers\Api\V1\RestoreController;
 use App\Http\Controllers\Api\V1\SalesmanController;
 use App\Http\Controllers\Api\V1\TallyConnectorController;
 use App\Http\Controllers\Api\V1\TallyExportController;
+use App\Http\Controllers\Api\V1\TeamController;
 use App\Http\Controllers\Api\V1\VoucherController;
 use App\Http\Resources\ApiResponse;
 use App\Models\AccountGroup;
@@ -113,12 +114,25 @@ Route::name('api.')->group(function () {
         Route::get('tools/fetch-gstin', [LookupController::class, 'gstinLookupStatus']);
         Route::post('tools/fetch-gstin', [LookupController::class, 'fetchGstin']);
         Route::get('reports', [ReportController::class, 'index']);
-        Route::get('exports/{export}', [BackupExportController::class, 'show'])->whereNumber('export');
+        Route::get('exports/{export}', [BackupExportController::class, 'show'])->middleware('role:backup.use')->whereNumber('export');
 
         Route::get('companies', [CompanyController::class, 'index']);
-        Route::post('companies', [CompanyController::class, 'store']);
+        Route::post('companies', [CompanyController::class, 'store'])->middleware('role:owner');
 
-        Route::prefix('companies/{company}')->middleware('company')->group(function () {
+        // The owner's users and their roles (module 30).
+        Route::middleware('role:owner')->group(function () {
+            Route::get('users', [TeamController::class, 'users']);
+            Route::post('users', [TeamController::class, 'storeUser']);
+            Route::put('users/{id}', [TeamController::class, 'updateUser'])->whereNumber('id');
+            Route::delete('users/{id}', [TeamController::class, 'destroyUser'])->whereNumber('id');
+            Route::post('users/{id}/password-link', [TeamController::class, 'passwordLink'])->whereNumber('id')->middleware('throttle:exports');
+            Route::get('roles', [TeamController::class, 'roles']);
+            Route::post('roles', [TeamController::class, 'storeRole']);
+            Route::put('roles/{id}', [TeamController::class, 'updateRole'])->whereNumber('id');
+            Route::delete('roles/{id}', [TeamController::class, 'destroyRole'])->whereNumber('id');
+        });
+
+        Route::prefix('companies/{company}')->middleware(['company', 'role'])->group(function () {
             Route::get('/', [CompanyController::class, 'show']);
             Route::put('/', [CompanyController::class, 'update']);
             Route::delete('/', [CompanyController::class, 'destroy']);

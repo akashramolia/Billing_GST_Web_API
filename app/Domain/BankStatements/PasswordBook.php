@@ -122,7 +122,7 @@ final class PasswordBook
                 $out[$kind] = self::merge($out[$kind] ?? [], $values);
             }
         }
-        $owner = $company->account?->users()->orderBy('id')->first();
+        $owner = $company->account?->users()->orderByDesc('is_owner')->orderBy('id')->first();
         $more = [
             'name' => [$company->name, $owner?->name, $company->account?->name],
             'acct' => [preg_replace('/\D/', '', (string) $ledger->bank_account_no)],

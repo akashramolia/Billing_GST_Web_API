@@ -7,6 +7,7 @@ namespace App\Filament\App\Pages;
 use App\Domain\Exceptions\DomainException;
 use App\Domain\Purchases\PurchaseBillImporter;
 use App\Filament\App\Support\DateInput;
+use App\Filament\App\Support\LimitedPage;
 use App\Filament\App\Support\VoucherLinks;
 use App\Filament\Support\Records;
 use App\Models\Ledger;
@@ -32,6 +33,7 @@ use UnitEnum;
 class PurchaseFromPdf extends Page implements HasForms
 {
     use InteractsWithForms;
+    use LimitedPage;
 
     protected static ?string $slug = 'purchase-from-pdf';
 
@@ -59,6 +61,11 @@ class PurchaseFromPdf extends Page implements HasForms
 
     /** The purchase saved last, to open it. */
     public ?int $savedId = null;
+
+    public static function roleNeeds(): string
+    {
+        return 'purchases.create';
+    }
 
     public function form(Schema $schema): Schema
     {
@@ -139,7 +146,7 @@ class PurchaseFromPdf extends Page implements HasForms
         return $this->savedId === null ? null : Voucher::query()->with('party')->find($this->savedId);
     }
 
-    public function voucherUrl(int $id): string
+    public function voucherUrl(int $id): ?string
     {
         return VoucherLinks::edit(Voucher::query()->findOrFail($id));
     }

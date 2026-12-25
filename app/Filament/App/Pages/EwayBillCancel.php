@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\App\Pages;
 
 use App\Actions\Gst\EwayBillActions;
+use App\Filament\App\Support\LimitedPage;
 use App\Filament\App\Support\PortalTablePage;
 use App\Filament\Support\Totals;
 use App\Models\EwayBill;
@@ -14,6 +15,8 @@ use Filament\Tables\Table;
 /** Billing → E-way bill → Cancel (module 28). */
 class EwayBillCancel extends PortalTablePage
 {
+    use LimitedPage;
+
     protected static ?string $navigationParentItem = 'E-way bill';
 
     protected static ?string $navigationLabel = 'Cancel e-way bill';
@@ -23,6 +26,11 @@ class EwayBillCancel extends PortalTablePage
     protected static ?string $title = 'Cancel e-way bill';
 
     protected static ?string $slug = 'eway-bill-cancel';
+
+    public static function roleNeeds(): string
+    {
+        return 'eway.delete';
+    }
 
     public function table(Table $table): Table
     {

@@ -6,6 +6,7 @@ namespace App\Filament\App\Pages;
 
 use App\Domain\Exceptions\DomainException;
 use App\Domain\Import\MasterImporter;
+use App\Filament\App\Support\LimitedPage;
 use App\Filament\Support\Records;
 use App\Models\Import;
 use BackedEnum;
@@ -26,6 +27,7 @@ use UnitEnum;
 class ImportData extends Page implements HasForms
 {
     use InteractsWithForms;
+    use LimitedPage;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedArrowUpTray;
 
@@ -45,6 +47,11 @@ class ImportData extends Page implements HasForms
     public array $data = ['type' => 'clients', 'mode' => 'valid_only', 'on_existing' => 'skip'];
 
     public ?int $importId = null;
+
+    public static function roleNeeds(): string
+    {
+        return 'import.use';
+    }
 
     public function form(Schema $schema): Schema
     {

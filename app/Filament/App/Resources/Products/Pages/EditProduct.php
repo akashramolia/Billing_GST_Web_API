@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Filament\App\Resources\Products\Pages;
 
 use App\Actions\Masters\ProductActions;
+use App\Domain\Access\Access;
 use App\Filament\App\Pages\Reports;
 use App\Filament\App\Resources\Products\ProductResource;
 use App\Filament\App\Support\HistoryAction;
+use App\Filament\App\Support\ReadOnlyWithoutEdit;
 use App\Filament\App\Support\VoucherForm;
 use App\Filament\Concerns\RunsDomainActions;
 use App\Filament\Support\Records;
@@ -19,11 +21,16 @@ use Illuminate\Database\Eloquent\Model;
 
 class EditProduct extends EditRecord
 {
+    use ReadOnlyWithoutEdit;
     use RunsDomainActions;
 
     protected static string $resource = ProductResource::class;
 
-    /** Never pass floats to the domain layer. @param array<string, mixed> $data @return array<string, mixed> */
+    /**
+     * Never pass floats to the domain layer. @param array<string, mixed> $data
+     *
+     * @return array<string, mixed>
+     */
     public static function strings(array $data): array
     {
         foreach (['gst_rate', 'purchase_rate', 'sales_rate', 'opening_qty', 'opening_rate', 'min_stock_alert'] as $k) {
@@ -64,10 +71,10 @@ class EditProduct extends EditRecord
     {
         return [
             ActionGroup::make([
-                Action::make('stock')->label('Stock register')->icon('heroicon-o-queue-list')
+                Action::make('stock')->label('Stock register')->icon('heroicon-o-queue-list')->visible(fn (): bool => Access::can('stock_reports.view'))
                     ->url(fn () => Reports::link(['report' => 'stock-register', 'product_id' => Records::as($this->record, Product::class)->id])),
                 HistoryAction::make(),
-                Action::make('delete')->color('danger')->icon('heroicon-o-trash')->requiresConfirmation()
+                Action::make('delete')->visible(fn (): bool => ProductResource::may('delete'))->color('danger')->icon('heroicon-o-trash')->requiresConfirmation()
                     ->action(function () {
                         $this->domain(fn () => app(ProductActions::class)->delete(Records::as($this->record, Product::class)));
                         $this->redirect(ProductResource::getUrl());

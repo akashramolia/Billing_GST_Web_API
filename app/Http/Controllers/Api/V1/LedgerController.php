@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\Masters\LedgerActions;
+use App\Domain\Access\Access;
+use App\Domain\Access\Permissions;
 use App\Domain\Accounting\AuditTrail;
 use App\Domain\Accounting\LedgerBalances;
 use App\Domain\Accounting\PostingEngine;
@@ -20,6 +22,7 @@ use App\Models\AccountGroup;
 use App\Models\BillReference;
 use App\Models\Company;
 use App\Models\Ledger;
+use App\Models\User;
 use App\Models\Voucher;
 use App\Support\Money;
 use Illuminate\Http\JsonResponse;
@@ -85,7 +88,16 @@ final class LedgerController extends Controller
         $allIds = (clone $q)->reorder()->pluck('id')->map(fn ($id) => (int) $id)->all();
         $balances = $this->balances->closing(null, $allIds);
         $page = $q->paginate(ApiResponse::perPage());
-        $page->getCollection()->each(fn (Ledger $l) => $l->balance = $balances[$l->id] ?? Money::zero());
+        // A role that only needs the names (dropdowns) gets no balances.
+        $page->getCollection()->each(function (Ledger $l) use ($balances): void {
+            if (self::mayView($l->party_type)) {
+                $l->balance = $balances[$l->id] ?? Money::zero();
+            }
+        });
+        $areas = $party !== null ? [$party] : [null, ...PartyType::cases()];
+        if (array_filter($areas, fn (?PartyType $p): bool => ! self::mayView($p)) !== []) {
+            return ApiResponse::paginated($page, LedgerResource::class, ['count' => count($allIds)]);
+        }
 
         // Closing balances of the whole filtered list (T-106).
         $dr = Money::zero();
@@ -101,7 +113,9 @@ final class LedgerController extends Controller
     {
         $this->assertParty($request, $ledger);
         $ledger->load(['group', 'state']);
-        $ledger->balance = $this->balances->balance($ledger);
+        if (self::mayView($ledger->party_type)) {
+            $ledger->balance = $this->balances->balance($ledger);
+        }
 
         return ApiResponse::data(new LedgerResource($ledger));
     }
@@ -170,7 +184,10 @@ final class LedgerController extends Controller
     public function history(Request $request, Company $company, Ledger $ledger): JsonResponse
     {
         $this->assertParty($request, $ledger);
+        /** @var User $user */
+        $user = $request->user();
         $page = Voucher::query()->with('party')->whereNotIn('voucher_type', VoucherType::memoValues())
+            ->whereIn('voucher_type', Permissions::visibleTypes($user))
             ->where(fn ($w) => $w->where('party_ledger_id', $ledger->id)->orWhereHas('items', fn ($q) => $q->where('ledger_id', $ledger->id)))
             ->orderByDesc('date')->orderByDesc('id')->paginate(ApiResponse::perPage());
 
@@ -183,6 +200,11 @@ final class LedgerController extends Controller
         $this->assertParty($request, $ledger);
 
         return ApiResponse::data(AuditTrail::present($ledger));
+    }
+
+    private static function mayView(?PartyType $party): bool
+    {
+        return Access::can(Permissions::partyArea($party).'.view');
     }
 
     private function assertParty(Request $request, Ledger $ledger): void

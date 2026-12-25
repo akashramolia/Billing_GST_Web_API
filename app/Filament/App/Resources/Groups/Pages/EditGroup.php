@@ -7,6 +7,7 @@ namespace App\Filament\App\Resources\Groups\Pages;
 use App\Actions\Masters\GroupActions;
 use App\Filament\App\Resources\Groups\GroupResource;
 use App\Filament\App\Support\HistoryAction;
+use App\Filament\App\Support\ReadOnlyWithoutEdit;
 use App\Filament\Concerns\RunsDomainActions;
 use App\Filament\Support\Records;
 use App\Models\AccountGroup;
@@ -17,6 +18,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class EditGroup extends EditRecord
 {
+    use ReadOnlyWithoutEdit;
     use RunsDomainActions;
 
     protected static string $resource = GroupResource::class;
@@ -35,7 +37,7 @@ class EditGroup extends EditRecord
             ActionGroup::make([
                 HistoryAction::make(),
                 Action::make('delete')->color('danger')->icon('heroicon-o-trash')->requiresConfirmation()
-                    ->hidden(fn () => Records::as($this->record, AccountGroup::class)->is_system)
+                    ->visible(fn (): bool => GroupResource::may('delete') && ! Records::as($this->record, AccountGroup::class)->is_system)
                     ->action(function () {
                         $this->domain(fn () => app(GroupActions::class)->delete(Records::as($this->record, AccountGroup::class)));
                         $this->redirect(GroupResource::getUrl());

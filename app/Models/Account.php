@@ -27,10 +27,20 @@ class Account extends Model
         return ['deletion_requested_at' => 'datetime', 'tally_sync' => 'boolean', 'gst_lookup' => 'boolean'];
     }
 
-    /** @return HasMany<User, $this> */
+    /**
+     * The owner and the users they added, without the removed ones.
+     *
+     * @return HasMany<User, $this>
+     */
     public function users(): HasMany
     {
-        return $this->hasMany(User::class);
+        return $this->hasMany(User::class)->whereNull('removed_at');
+    }
+
+    /** @return HasMany<AccountRole, $this> */
+    public function roles(): HasMany
+    {
+        return $this->hasMany(AccountRole::class);
     }
 
     /** @return HasMany<Company, $this> */
@@ -51,7 +61,11 @@ class Account extends Model
         return $this->hasOne(Subscription::class)->latestOfMany();
     }
 
-    /** Group admin that manages this subscriber (T-04A). @return BelongsTo<User, $this> */
+    /**
+     * Group admin that manages this subscriber (T-04A).
+     *
+     * @return BelongsTo<User, $this>
+     */
     public function admin(): BelongsTo
     {
         return $this->belongsTo(User::class, 'admin_id');

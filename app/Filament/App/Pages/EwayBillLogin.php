@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\App\Pages;
 
 use App\Actions\Gst\PortalLoginActions;
+use App\Filament\App\Support\LimitedPage;
 use App\Filament\Support\Records;
 use App\Models\PortalLogin;
 use App\Models\User;
@@ -19,6 +20,8 @@ use UnitEnum;
 /** Tools & utilities → E-way bill login: user name and password for the portal (module 28). */
 class EwayBillLogin extends Page
 {
+    use LimitedPage;
+
     /** A key of PortalLogin::SERVICES. */
     protected const SERVICE = 'eway';
 
@@ -35,6 +38,11 @@ class EwayBillLogin extends Page
     protected static ?string $slug = 'eway-bill-login';
 
     protected string $view = 'filament.app.pages.portal-login';
+
+    public static function roleNeeds(): string
+    {
+        return 'company.use';
+    }
 
     public function login(): ?PortalLogin
     {

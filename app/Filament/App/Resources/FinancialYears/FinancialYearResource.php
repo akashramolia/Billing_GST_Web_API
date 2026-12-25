@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Filament\App\Resources\FinancialYears;
 
+use App\Domain\Access\Access;
+use App\Filament\App\Support\LimitedResource;
 use App\Filament\Support\Totals;
 use App\Models\FinancialYear;
 use BackedEnum;
@@ -19,6 +21,8 @@ use UnitEnum;
 /** T-051: list financial years, create the next one, lock/unlock. */
 class FinancialYearResource extends Resource
 {
+    use LimitedResource;
+
     protected static ?string $model = FinancialYear::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCalendarDays;
@@ -30,6 +34,11 @@ class FinancialYearResource extends Resource
     protected static ?string $modelLabel = 'financial year';
 
     protected static ?string $slug = 'financial-years';
+
+    public static function roleArea(): string
+    {
+        return 'company';
+    }
 
     public static function canCreate(): bool
     {
@@ -55,7 +64,7 @@ class FinancialYearResource extends Resource
                         Notification::make()->success()->title("{$record->label} locked")->send();
                     }),
                 Action::make('unlock')->label('Unlock')->icon(Heroicon::OutlinedLockOpen)
-                    ->visible(fn (FinancialYear $record): bool => $record->is_locked)
+                    ->visible(fn (FinancialYear $record): bool => $record->is_locked && Access::owner())
                     ->requiresConfirmation()
                     ->action(function (FinancialYear $record): void {
                         $record->update(['is_locked' => false]);

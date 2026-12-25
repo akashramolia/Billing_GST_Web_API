@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\App\Support;
 
+use App\Domain\Access\Permissions;
 use App\Domain\Accounting\VoucherService;
 use App\Domain\Exceptions\DomainException;
 use App\Enums\VoucherStatus;
@@ -37,9 +38,16 @@ use Illuminate\Support\Str;
 /** Shared list/form/actions for every voucher type. Writes go through VoucherService only. */
 abstract class VoucherResourceBase extends Resource
 {
+    use LimitedResource;
+
     protected static ?string $model = Voucher::class;
 
     protected static ?string $recordTitleAttribute = 'voucher_number';
+
+    public static function roleArea(): string
+    {
+        return Permissions::voucherArea(static::type());
+    }
 
     abstract public static function type(): VoucherType;
 
@@ -106,18 +114,22 @@ abstract class VoucherResourceBase extends Resource
                     ->when($data['to'] ?? null, fn ($q, $d) => $q->whereDate('date', '<=', $d))),
             ])
             ->recordActions([
-                EditAction::make()->label(fn (Voucher $r) => $r->isReadOnly() ? 'View' : 'Edit'),
+                EditAction::make()->label(fn (Voucher $r) => $r->isReadOnly() || ! static::may('edit') ? 'View' : 'Edit')->authorize(fn (): bool => static::may('view')),
                 ActionGroup::make(static::recordMenu()),
             ])
             ->toolbarActions($type->billedAs() === null ? [] : [static::billSelected()]);
     }
 
-    /** PDF, share, history, duplicate and cancel actions, used in the table and on the edit page. @return array<int, Action> */
+    /**
+     * PDF, share, history, duplicate and cancel actions, used in the table and on the edit page.
+     *
+     * @return array<int, Action>
+     */
     public static function recordMenu(): array
     {
         return [
             Action::make('bill')->label(fn () => static::type()->billedAs() === VoucherType::Sales ? 'Make sales invoice' : 'Make purchase bill')->icon('heroicon-o-document-plus')
-                ->visible(fn (Voucher $record) => static::type()->billedAs() !== null && ! $record->isCancelled() && $record->billed_in_id === null)
+                ->visible(fn (Voucher $record) => static::mayBill() && ! $record->isCancelled() && $record->billed_in_id === null)
                 ->url(fn (Voucher $record) => static::billUrl([$record->id])),
             Action::make('pdf')->label('Open PDF / print')->icon('heroicon-o-printer')
                 ->url(fn (Voucher $record) => self::pdfUrl($record))->openUrlInNewTab(),
@@ -145,9 +157,10 @@ abstract class VoucherResourceBase extends Resource
                 }),
             HistoryAction::make(),
             Action::make('duplicate')->label('Duplicate')->icon('heroicon-o-document-duplicate')
+                ->visible(fn (): bool => static::may('create'))
                 ->url(fn (Voucher $record) => static::getUrl('create', ['from' => $record->id])),
             Action::make('delete')->label('Delete voucher')->icon('heroicon-o-trash')->color('danger')
-                ->visible(fn (Voucher $record) => $record->billed_in_id === null && ! $record->isMonthLocked() && ! $record->isManagedInTally())
+                ->visible(fn (Voucher $record) => static::may('delete') && $record->billed_in_id === null && ! $record->isMonthLocked() && ! $record->isManagedInTally())
                 ->requiresConfirmation()->modalHeading(fn (Voucher $record) => 'Delete '.$record->voucher_number.'?')
                 ->modalDescription('The voucher and its accounting and stock entries are removed from books and reports. Its number is not reused. A copy stays in the audit log. This cannot be undone.')
                 ->action(function (Voucher $record, $livewire): void {
@@ -162,7 +175,7 @@ abstract class VoucherResourceBase extends Resource
                     }
                 }),
             Action::make('cancel')->label('Cancel voucher')->icon('heroicon-o-x-circle')->color('danger')
-                ->visible(fn (Voucher $record) => ! $record->isReadOnly())
+                ->visible(fn (Voucher $record) => static::may('delete') && ! $record->isReadOnly())
                 ->requiresConfirmation()->modalDescription('The voucher keeps its number but its accounting and stock effect is removed. This cannot be undone.')
                 ->schema([TextInput::make('reason')->required()->maxLength(255)])
                 ->action(function (Voucher $record, array $data): void {
@@ -176,10 +189,18 @@ abstract class VoucherResourceBase extends Resource
         ];
     }
 
+    /** Challans and proformas: may this role make the bill from them? */
+    protected static function mayBill(): bool
+    {
+        $bill = static::type()->billedAs();
+
+        return $bill !== null && VoucherLinks::resource($bill)::may('create');
+    }
+
     /** One bill for several challans of the same party. */
     protected static function billSelected(): BulkAction
     {
-        return BulkAction::make('billSelected')->label('Make one bill')->icon('heroicon-o-document-plus')
+        return BulkAction::make('billSelected')->label('Make one bill')->icon('heroicon-o-document-plus')->visible(fn (): bool => static::mayBill())
             ->action(function (Collection $records, $livewire): void {
                 try {
                     app(VoucherService::class)->billPayload(array_values($records->whereInstanceOf(Voucher::class)->sortBy('date')->all()));

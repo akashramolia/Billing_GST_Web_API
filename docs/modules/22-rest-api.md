@@ -14,7 +14,7 @@ The web repo is the **source of truth** for the API. The Flutter repo (`billing_
 
 ## 2. Envelopes
 Success: `{ "data": ..., "meta": { ... } }`. Paginated `meta`: `{ "current_page", "per_page", "total", "last_page" }`. List params: `page`, `per_page` (≤100, default 25), `search`, `sort` (e.g. `-date`), plus filters.
-Error: `{ "message": "...", "code": "UNBALANCED_VOUCHER", "errors": { "field": ["..."] } }` — `errors` only on 422. Codes used: `VALIDATION_FAILED, UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, CONFLICT, RATE_LIMITED, UNBALANCED_VOUCHER, FY_LOCKED, FY_NOT_FOUND, LEDGER_IN_USE, PRODUCT_IN_USE, GROUP_IN_USE, DUPLICATE_BILL, RETURN_QTY_EXCEEDED, ACCOUNT_SUSPENDED, EMAIL_NOT_VERIFIED, PLAN_LIMIT`.
+Error: `{ "message": "...", "code": "UNBALANCED_VOUCHER", "errors": { "field": ["..."] } }` — `errors` only on 422. Codes used: `VALIDATION_FAILED, UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, CONFLICT, RATE_LIMITED, UNBALANCED_VOUCHER, FY_LOCKED, FY_NOT_FOUND, LEDGER_IN_USE, PRODUCT_IN_USE, GROUP_IN_USE, DUPLICATE_BILL, RETURN_QTY_EXCEEDED, ACCOUNT_SUSPENDED, EMAIL_NOT_VERIFIED, PLAN_LIMIT, ROLE_FORBIDDEN, USER_INACTIVE, ROLE_IN_USE`.
 HTTP: 200, 201, 204, 401, 403, 404, 409, 422, 429, 500.
 
 ## 3. Endpoints
@@ -104,6 +104,26 @@ Only while an admin has the subscriber open (impersonation token); everyone else
 | DELETE | `/{id}` | Drops a statement that is not saved |
 
 Other codes (422): `STATEMENT_UNREADABLE`, `STATEMENT_SCANNED`, `STATEMENT_EMPTY`, `STATEMENT_GONE`, `IMPORT_RUNNING`. The Bank Book itself is the `bank-book` report.
+
+### Users and roles (T-201, module 30), owner only, no company in the path
+
+User object of `/auth/me` and login gains `is_owner`, `role: {id, name}|null` (null for the owner) and `permissions: {area: [actions]}` (complete for the owner). Areas and actions: `App\Domain\Access\Permissions::AREAS`, also in `meta.areas` of `GET /roles`.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/users` | `{id, name, email, mobile, is_owner, is_active, role}`; `meta.totals {count, active}` |
+| POST | `/users` | `name, email, account_role_id`, optional `mobile, password`; without a password they get an email to set one |
+| PUT | `/users/{id}` | any of `name, mobile, account_role_id, is_active`; 422 for the owner |
+| DELETE | `/users/{id}` | 204; logs them out and frees the email |
+| POST | `/users/{id}/password-link` | emails a link to set a new password |
+| GET | `/roles` | `{id, name, permissions, users_count}`; `meta.areas [{key, group, label, actions: [{key, label}]}]` |
+| POST, PUT | `/roles`, `/roles/{id}` | `name, permissions`; other actions of an area add `view` |
+| DELETE | `/roles/{id}` | 204; 422 `ROLE_IN_USE` while a user has it |
+
+- 403 `ROLE_FORBIDDEN`: the role does not allow it (any company route, `POST /companies`, business name, delete account).
+- 403 `USER_INACTIVE` on login, 401 `USER_INACTIVE` with an old token: the owner turned the login off.
+- `balance`, `balance_type` and the debit/credit totals of masters are left out when the role may only pick names. `/vouchers`, bill payments and `/reports` list only what the role may view.
+- `can_unlock` of month locks is false for everyone but the owner.
 
 ### Admin (platform admins only; 403 `FORBIDDEN` for anyone else and for impersonation tokens) — T-049
 | Method | Path | Notes |

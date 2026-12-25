@@ -257,7 +257,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | T-248 | Purchase bill from PDF in the app | 29 | P1 | Todo | 0% | API ready with T-247 |
 | T-261 | Work with private GitHub repositories: server deploy key, connector download from our own site, fewer CI minutes | 24 | P1 | Review | 90% | Akash 25 Dec. Akash adds the deploy key and switches the repositories |
 | T-200 | Paid plans + Razorpay + trials + limit enforcement | 02, 23 | P2 | Todo | 0% | |
-| T-201 | Multi-user with roles | 23 | P2 | Todo | 0% | |
+| T-201 | Multi-user with roles and permissions (Akash 25 Dec, "Add functionality of Multi users with roles and permission"): the owner adds users, each with a role; web, API and app enforce it | 30 | P0 | Review | 100% | Our choices, not confirmed by Akash: the four starter roles, what stays with the owner, one role for all companies |
 | T-202 | GSTR-1 report + JSON export, GSTR-3B summary | 16, 23 | P2 | Done | 100% | Done in T-243 |
 | T-203 | e-Invoice (IRN/QR) | 23 | P2 | Todo | 0% | |
 | T-204 | e-Way Bill | 23 | P2 | Todo | 0% | |
@@ -291,6 +291,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 
 | Date | Change |
 |---|---|
+| 2026-12-25 | T-201: users with roles and permissions on web and API. |
 | 2026-12-25 | T-265: QR image upload removed; the payment QR on bills is made from the UPI ID, whose format is now checked. |
 | 2026-12-25 | T-222: on / off switch for the GST lookup, for everyone (admin → GST lookup) and per subscriber (admin → Subscribers). |
 | 2026-12-25 | T-245: e-way bill and e-invoice (new module 28). |

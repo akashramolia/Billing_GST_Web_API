@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\App\Resources\SalesInvoices\Pages;
 
 use App\Actions\Export\TallySalesExportActions;
+use App\Domain\Access\Access;
 use App\Filament\App\Pages\ImportSalesXml;
 use App\Filament\App\Resources\SalesInvoices\SalesInvoiceResource;
 use App\Filament\App\Support\DateInput;
@@ -29,7 +30,7 @@ class ListSalesInvoices extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('exportTally')->label('Export sales (XML)')->icon(Heroicon::OutlinedArrowDownTray)->color('gray')
+            Action::make('exportTally')->label('Export sales (XML)')->visible(fn (): bool => Access::can('backup.use'))->icon(Heroicon::OutlinedArrowDownTray)->color('gray')
                 ->modalDescription('Posted sales invoices in this period, as an XML file to import in your accounting software (Import → Transactions). Ledgers, stock items and units the invoices use are included.')
                 ->modalSubmitActionLabel('Download')
                 ->schema([
@@ -53,7 +54,7 @@ class ListSalesInvoices extends ListRecords
                         return null;
                     }
                 }),
-            Action::make('importXml')->label('Import sales (XML)')->icon(Heroicon::OutlinedArrowUpTray)->color('gray')
+            Action::make('importXml')->label('Import sales (XML)')->visible(fn (): bool => ImportSalesXml::canAccess())->icon(Heroicon::OutlinedArrowUpTray)->color('gray')
                 ->url(fn (): string => ImportSalesXml::getUrl()),
             CreateAction::make(),
         ];

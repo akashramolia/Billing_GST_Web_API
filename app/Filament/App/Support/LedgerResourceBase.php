@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\App\Support;
 
+use App\Domain\Access\Permissions;
 use App\Domain\Accounting\LedgerBalances;
 use App\Enums\PartyType;
 use App\Filament\Support\Totals;
@@ -22,9 +23,16 @@ use Illuminate\Database\Eloquent\Builder;
 /** Shared resource for clients, suppliers and other ledgers (all are rows in `ledgers`). */
 abstract class LedgerResourceBase extends Resource
 {
+    use LimitedResource;
+
     protected static ?string $model = Ledger::class;
 
     protected static ?string $recordTitleAttribute = 'name';
+
+    public static function roleArea(): string
+    {
+        return Permissions::partyArea(static::partyType());
+    }
 
     abstract public static function partyType(): ?PartyType;
 
@@ -66,6 +74,6 @@ abstract class LedgerResourceBase extends Resource
                 SelectFilter::make('group_id')->label('Group')->relationship('group', 'name')->searchable()->preload()->visible(! $party),
                 TernaryFilter::make('is_active')->label('Active'),
             ])
-            ->recordActions([EditAction::make()]);
+            ->recordActions([EditAction::make()->label(fn (): string => static::may('edit') ? 'Edit' : 'View')->authorize(fn (): bool => static::may('view'))]);
     }
 }
