@@ -54,7 +54,7 @@ class PortalRegister extends Report
                 $total = $total->plus(Money::of($v->grand_total));
             }
             $rows[] = [
-                'id' => $v->id, 'date' => $v->date->toDateString(), 'voucher_number' => $v->voucher_number, 'party' => $v->billing_name ?? $v->party->name ?? 'Cash',
+                'id' => $v->id, 'voucher_type' => $v->voucher_type->value, 'date' => $v->date->toDateString(), 'voucher_number' => $v->voucher_number, 'party' => $v->billing_name ?? $v->party->name ?? 'Cash',
                 'status' => EwayBill::STATUS[$r->status], 'amount' => self::money($v->grand_total),
             ] + ($r instanceof EwayBill
                 ? ['number' => $r->number, 'made_at' => $r->generated_at?->format('d-m-Y H:i'), 'valid_until' => $r->valid_until?->format('d-m-Y H:i'),

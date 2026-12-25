@@ -113,7 +113,7 @@ final class GstStatementMatcher
         $booksTax = $v !== null ? self::tax($v) : null;
 
         return [
-            'voucher_id' => $v?->id,
+            'voucher_id' => $v?->id, 'voucher_type' => $v?->voucher_type->value,
             'status' => match (true) {
                 $l === null => self::ONLY_BOOKS, $v === null => self::ONLY_PORTAL, $same => self::MATCHED, default => self::DIFFERS,
             },
