@@ -18,7 +18,7 @@ Connection status: `off → choose → reading → review → active ⇄ paused`
 
 ## Rules
 1. **Each entry is changed where it was made.** A voucher made in Tally is read-only here while the sync is on or paused (`MANAGED_IN_TALLY`; web, app and API). A voucher made here is sent again every time it is saved.
-2. **Nothing is deleted by itself.** Deleted on one side = listed under Needs attention with the choice to delete / cancel on the other side or leave it.
+2. **Nothing is deleted by itself.** Deleted on one side = listed under Needs attention with the choice to delete / cancel on the other side or leave it. An entry deleted here that is read from Tally again goes back to that list.
 3. Our bill changed in Tally = Needs attention: use Tally's version (it then belongs to Tally) or send ours again.
 4. **Tally's figures are kept to the paisa** (`MirrorFigures`): ledger amounts, tax and round-off are posted as Tally has them, not recalculated. Double entry is still checked by `PostingEngine`.
 5. Same bill on both sides (type, year, number, party, date and amount) = joined. Same number but another bill = the user decides.
@@ -27,8 +27,9 @@ Connection status: `off → choose → reading → review → active ⇄ paused`
 8. Voucher types: sales, purchase, receipt, payment, journal, credit note, debit note, and types made under them. Contra and shapes ours cannot hold (a receipt with bank charges) come in as a journal named `{Tally type}/{number}`. Stock journals, orders, delivery notes, payroll, memo and optional vouchers are left out and listed so.
 9. Freight, TDS or other ledgers after tax become product-less lines ("other charges"), printed under the tax on every invoice design. Bills without stock items use a service product that stands for the ledger: every income, expense and fixed asset ledger on the bill is an item line, a machine bought with insurance included. The GST rate goes on the ledgers whose amounts explain the tax (income and expense, those with the fixed assets, or the fixed assets alone); the others get 0%. On a bill with stock items such a ledger is an item line only when it explains the rest of the tax.
     After saving, `BillCheck` compares the bill's items × GST rates with Tally's GST (₹1 slack plus a paisa per line), and its charges with its items. A bill that does not add up is saved with Tally's total and ledgers and listed under Needs attention (reason `check`) until the user presses "I checked it, it is right". The XML import shows the same text in its Notes column.
-10. Our bills go in as voucher types "Aristo Sales", "Aristo Receipt" … with manual numbering, because Tally renumbers imported bills of a type with automatic numbering. The user can choose the usual types instead.
+10. Our bills go in as voucher types "Aristo Sales", "Aristo Receipt" … with manual numbering, because Tally renumbers imported bills of a type with automatic numbering. The user can choose the usual types instead: then a sale, credit note or debit note that got another number needs attention, while a receipt, payment, purchase or journal is accepted and its number in Tally is shown.
 11. Month lock and closed years hold for the sync too: the entry waits under Needs attention.
+    Every entry read from Tally must end as synced, skipped or Needs attention. One that stays `incoming` would be tried forever and hold up what goes to Tally, so `SyncRunner` turns it into Needs attention.
 12. More than 20 entries and over a fifth gone at once = the sync pauses (an old Tally backup was restored).
 13. Negative stock is allowed for entries from Tally, whatever the company setting.
 

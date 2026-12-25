@@ -11,6 +11,7 @@ use App\Domain\Inventory\FifoStockService;
 use App\Domain\Saas\SubscriberAdmin;
 use App\Domain\TallySync\Connections;
 use App\Domain\TallySync\VoucherReader;
+use App\Enums\SystemLedger;
 use App\Enums\VoucherType;
 use App\Filament\App\Pages\TallySync;
 use App\Filament\App\Resources\SalesInvoices\Pages\EditSalesInvoice;
@@ -394,6 +395,40 @@ test('refusals and renumbering by tally are shown to the user', function () {
     app(Connections::class)->act($link->connection, $link, 'send');
     runTally($token);
     expect(array_values(attention()))->toBe(['number']);
+});
+
+test('a receipt that tally numbers itself is in both, with its number in tally shown', function () {
+    $party = $this->party('New Client');
+    $this->voucher(VoucherType::Receipt, ['date' => '2026-05-03', 'party_ledger_id' => $party->id, 'cash_bank_ledger_id' => Ledger::system(SystemLedger::Cash)->id, 'items' => [['ledger_id' => $party->id, 'amount' => '500']]], $this->user);
+    $this->tally->autoNumber = true;
+    startTally();
+
+    expect(attention())->toBe([])->and($this->tally->vouchers)->toHaveCount(1);
+    expect(TallyLink::query()->where('kind', 'voucher')->first()->only(['state', 'message']))->toBe(['state' => 'synced', 'message' => 'In Tally this has the number 77.']);
+});
+
+test('an entry deleted here but not in tally does not hold up the others when the company is connected again', function () {
+    $gone = saleHere();
+    $token = startTally();
+    app(VoucherService::class)->delete($gone, $this->user);
+    expect(array_values(attention()))->toBe(['deleted_here']);
+
+    $c = app(Connections::class);
+    $c->disconnect($c->for($this->company));
+    $new = saleHere(['date' => '2026-05-09']);
+    startTally();
+
+    expect(TallyLink::query()->where('state', 'incoming')->count())->toBe(0)->and(array_values(attention()))->toBe(['deleted_here'])
+        ->and(TallyLink::query()->where('record_id', $new->id)->where('kind', 'voucher')->value('state'))->toBe('synced')
+        ->and($this->tally->vouchers)->toHaveCount(2);
+
+    // Then the user chooses, and Tally cancels its copy.
+    $link = TallyLink::query()->where('state', 'attention')->first();
+    $c->act($link->connection, $link, 'cancel');
+    app(CurrentCompany::class)->set($this->company);
+    $token = pairTally($this->company);
+    runTally($token);
+    expect(attention())->toBe([])->and(array_values($this->tally->vouchers)[0]['xml'])->toContain('<ISCANCELLED>Yes');
 });
 
 test('a locked month and an unknown ledger wait for the user, and go in once fixed', function () {

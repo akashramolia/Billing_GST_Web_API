@@ -114,7 +114,7 @@ final class VoucherApplier
         if ($ours === null) {
             if ($v['cancelled']) {
                 $link->done();
-            } elseif ($link->reason !== 'deleted_here') {
+            } else {
                 $link->attention('deleted_here', 'Deleted in Aristo, but it is still in Tally.');
             }
 
@@ -125,8 +125,12 @@ final class VoucherApplier
 
             return;
         }
+        // Tally numbers its own voucher types itself. That matters for the numbers we give out on bills and notes; a receipt
+        // or a purchase only needs to be found again.
+        $renumbered = $v['number'] !== $ours->voucher_number;
+        $ownNumber = in_array($ours->voucher_type, [VoucherType::Sales, VoucherType::CreditNote, VoucherType::DebitNote], true);
         $problem = match (true) {
-            $v['number'] !== $ours->voucher_number => ['number', "Tally gave this the number \"{$v['number']}\" instead of {$ours->voucher_number}. Set the voucher type in Tally to manual numbering."],
+            $renumbered && $ownNumber => ['number', "Tally gave this the number \"{$v['number']}\" instead of {$ours->voucher_number}. Set the voucher type in Tally to manual numbering."],
             $v['cancelled'] !== $ours->isCancelled() => ['changed', $v['cancelled'] ? 'Cancelled in Tally.' : 'Cancelled in Aristo, but not in Tally.'],
             ! $ours->isCancelled() && ! self::total($v)->isEqualTo(Money::of($ours->grand_total)) => ['changed', 'The total is ₹ '.Money::format(self::total($v)).' in Tally and ₹ '.Money::format($ours->grand_total).' in Aristo.'],
             $v['date'] !== $ours->date->toDateString() => ['changed', 'The date is '.date('d-m-Y', (int) strtotime((string) $v['date'])).' in Tally and '.$ours->date->format('d-m-Y').' in Aristo.'],
@@ -141,6 +145,9 @@ final class VoucherApplier
         }
         $link->tally_hash = $hash;
         $link->done();
+        if ($renumbered) {
+            $link->update(['message' => mb_substr("In Tally this has the number {$v['number']}.", 0, 500)]);
+        }
     }
 
     /** @param array<string, mixed> $v */
