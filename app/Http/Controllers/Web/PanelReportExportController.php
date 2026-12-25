@@ -12,7 +12,7 @@ use Filament\Facades\Filament;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-/** Web panel report export (PDF / XLSX). */
+/** Web panel report export (PDF / XLSX, and the portal file of a GST return). */
 final class PanelReportExportController extends Controller
 {
     public function __invoke(Request $request, ReportExporter $exporter): Response
@@ -23,12 +23,16 @@ final class PanelReportExportController extends Controller
             'from' => ['nullable', 'date'], 'to' => ['nullable', 'date'], 'group_by' => ['nullable', 'in:none,date,day,month,year,party'],
             'party_id' => ['nullable', 'integer'], 'product_id' => ['nullable', 'integer'], 'category_id' => ['nullable', 'integer'],
             'ledger_id' => ['nullable', 'integer'], 'group_id' => ['nullable', 'integer'], 'financial_year_id' => ['nullable', 'integer'],
-            'inline' => ['nullable', 'boolean'], ...ReportRegistry::statementRules(),
+            'inline' => ['nullable', 'boolean'], ...ReportRegistry::statementRules(), ...ReportRegistry::returnRules(),
         ]);
         unset($filters['inline']);
         $format = $request->route('format');
-        abort_unless(in_array($format, ['pdf', 'xlsx'], true), 404);
-        [$rows, $meta] = ReportRegistry::make((string) $request->route('key'))->run($filters);
+        abort_unless(in_array($format, ['pdf', 'xlsx', 'json'], true), 404);
+        $report = ReportRegistry::make((string) $request->route('key'));
+        if ($format === 'json') {
+            return $exporter->portalFile($report, $filters);
+        }
+        [$rows, $meta] = $report->run($filters);
 
         return $exporter->download($company, $rows, $meta, $format, $request->boolean('inline'));
     }

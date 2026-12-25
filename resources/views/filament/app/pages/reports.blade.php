@@ -4,6 +4,7 @@
     @php($meta = $r['meta'])
     @php($v = $this->view($r))
     @php($rows = $v['rows'])
+    @php($meta['columns'] = array_values(array_filter($meta['columns'], fn ($c) => empty($c['print_only']))))
     @php($totals = $v['totals'])
     @php($links = $this->links($rows))
     @php($sortable = $this->sortable($r['rows'], $meta))
@@ -73,6 +74,7 @@
         .rpt-pick-name i { width: 7px; height: 7px; border-radius: 999px; background: var(--p); display: inline-block; }
         .rpt-pick .rpt-chip { font-size: 12.5px; color: var(--txt); }
         .rpt-pick .rpt-chip.on { color: #fff; }
+        .rpt-notes { border-left: 3px solid var(--acc); padding: 4px 12px; font-size: 13px; overflow-wrap: anywhere; }
         .rpt-empty { padding: 40px; text-align: center; color: var(--mut); }
         /* Tally / Miracle T statement (T-142) */
         .rpt .st { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
@@ -121,6 +123,12 @@
                 @if ($main = $this->mainButton())
                     <a class="rpt-btn main" href="{{ $main['url'] }}"><x-filament::icon :icon="$main['icon']" class="h-4 w-4" /> {{ $main['label'] }}</a>
                 @endif
+                @if ($this instanceof \App\Filament\App\Pages\GstReports && $this->statementKind() !== null)
+                    {{ $this->uploadStatementAction }}
+                @endif
+                @if ($this->hasPortalFile() && ! $r['error'])
+                    <a class="rpt-btn main" href="{{ $this->exportUrl('json') }}"><x-filament::icon icon="heroicon-o-arrow-down-tray" class="h-4 w-4" /> JSON for GST portal</a>
+                @endif
                 <a class="rpt-btn" href="{{ $this->exportUrl('pdf', true) }}" target="_blank"><x-filament::icon icon="heroicon-o-printer" class="h-4 w-4" /> Print</a>
                 <a class="rpt-btn" href="{{ $this->exportUrl('pdf') }}"><x-filament::icon icon="heroicon-o-document-arrow-down" class="h-4 w-4" /> PDF</a>
                 <a class="rpt-btn xl" href="{{ $this->exportUrl('xlsx') }}"><x-filament::icon icon="heroicon-o-table-cells" class="h-4 w-4" /> Excel</a>
@@ -145,13 +153,22 @@
 
         <div class="rpt-card rpt-filters">
             {{ $this->form }}
+            @if ($this->presets() !== [])
             <div class="rpt-chips">
                 @foreach ($this->presets() as $key => $label)
                     <button type="button" wire:click="preset('{{ $key }}')" class="rpt-chip {{ $active === $key ? 'on' : '' }}">{{ $label }}</button>
                 @endforeach
             </div>
+            @endif
         </div>
 
+        @if (! empty($meta['notes']))
+            <div class="rpt-notes">
+                @foreach ($meta['notes'] as $note)
+                    <div>{{ $note }}</div>
+                @endforeach
+            </div>
+        @endif
 
         <div class="rpt-card" style="overflow:hidden">
             @if ($r['error'])
@@ -192,12 +209,15 @@
                                         @foreach ($meta['columns'] as $c)
                                             @php($val = $row[$c['key']] ?? null)
                                             @php($txt = $fmt($val, $c['type']))
-                                            <td class="{{ $numeric($c['type']) ? 'n' : '' }} {{ $c['type'] === 'date' || in_array($c['key'], ['voucher_no', 'voucher_number', 'bill_no'], true) ? 'one' : '' }} {{ $txt === '–' ? 'z' : '' }} {{ $numeric($c['type']) && is_numeric($val) && (float) $val < 0 ? 'neg' : '' }} {{ in_array($c['key'], \App\Domain\Reports\ReportSummary::MAIN, true) && $numeric($c['type']) ? 'b' : '' }}"
+                                            <td class="{{ $numeric($c['type']) ? 'n' : '' }} {{ $c['type'] === 'date' || in_array($c['key'], ['voucher_no', 'voucher_number', 'bill_no', 'status'], true) ? 'one' : '' }} {{ $txt === '–' ? 'z' : '' }} {{ $numeric($c['type']) && is_numeric($val) && (float) $val < 0 ? 'neg' : '' }} {{ in_array($c['key'], \App\Domain\Reports\ReportSummary::MAIN, true) && $numeric($c['type']) ? 'b' : '' }}"
                                                 @if ($loop->first && isset($row['level'])) style="padding-left:{{ 14 + 18 * (int) $row['level'] }}px" @endif>
                                                 @if ($loop->first && isset($links[$i]))
                                                     <a class="lnk" href="{{ $links[$i] }}">{{ $txt }}</a>
                                                 @else
                                                     {{ $txt }}
+                                                    @if ($c['key'] === 'supplier' && $this->isReturn())
+                                                        <div class="rpt-nar" style="min-width:0">{{ $row['gstin'] ?? '' }}</div>
+                                                    @endif
                                                     @if ($c['key'] === 'particulars' && $this->reportKey() === 'bank-book' && ! empty($row['narration']))
                                                         <div class="rpt-nar">{{ $row['narration'] }}</div>
                                                     @endif

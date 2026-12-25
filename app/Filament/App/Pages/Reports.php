@@ -6,7 +6,10 @@ namespace App\Filament\App\Pages;
 
 use App\Domain\BankStatements\BankStatementService;
 use App\Domain\Exceptions\DomainException;
+use App\Domain\Gst\Returns\Gstr1;
+use App\Domain\Gst\Returns\ReturnPeriod;
 use App\Domain\Reports\FinalStatement;
+use App\Domain\Reports\GstStatementReport;
 use App\Domain\Reports\ReportRegistry;
 use App\Filament\App\Support\DateInput;
 use App\Filament\App\Support\VoucherLinks;
@@ -105,6 +108,21 @@ class Reports extends Page implements HasForms
     /** Reports drawn as a Tally / Miracle T statement. */
     public const STATEMENTS = ['profit-loss', 'pl-summary', 'balance-sheet'];
 
+    /** GST returns cover a return month instead of two dates (module 27). */
+    #[Url]
+    public ?string $return_month = null;
+
+    #[Url]
+    public ?string $return_type = null;
+
+    #[Url]
+    public ?string $return_table = null;
+
+    #[Url]
+    public ?string $match = null;
+
+    public const RETURNS = ['gstr-1', 'gstr-3b', 'gstr-2a', 'gstr-2b'];
+
     /** Column to sort by (flat reports only) and direction. */
     #[Url]
     public ?string $sort = null;
@@ -145,7 +163,8 @@ class Reports extends Page implements HasForms
             'Purchase' => ['purchase-register-supplier', 'purchase-register-product', 'purchase-summary-monthly'],
             'Outstanding' => ['outstanding-customer', 'outstanding-supplier', 'bill-wise'],
         ]],
-        'gst' => ['menu' => 'GST utility', 'label' => 'GST registers', 'groups' => [
+        'gst' => ['menu' => 'GST utility', 'label' => 'GST utility', 'groups' => [
+            'GST returns' => ['gstr-1', 'gstr-3b', 'gstr-2a', 'gstr-2b'],
             'GST registers' => ['gst-itc-register', 'gst-output-register'],
             'Rate-wise' => ['gst-rate-wise', 'gst-input'],
         ]],
@@ -247,8 +266,18 @@ class Reports extends Page implements HasForms
 
         return $schema->components([
             Grid::make(4)->schema([
-                DateInput::make('from')->live(),
-                DateInput::make('to')->live(),
+                DateInput::make('from')->live()->hidden($is(...self::RETURNS)),
+                DateInput::make('to')->live()->hidden($is(...self::RETURNS)),
+                Select::make('return_month')->label('Return month')->live()->searchable()
+                    ->options(fn () => ReturnPeriod::months())->placeholder(fn () => ReturnPeriod::make(null)->label())
+                    ->visible($is(...self::RETURNS)),
+                Select::make('return_type')->label('Return')->live()->placeholder('Monthly')
+                    ->options(fn () => $this->reportKey() === 'gstr-3b' ? ['quarterly' => 'Quarterly'] : ['iff' => 'IFF', 'quarterly_iff' => 'Quarterly, IFF was sent', 'quarterly' => 'Quarterly, no IFF sent'])
+                    ->visible($is('gstr-1', 'gstr-3b')),
+                Select::make('return_table')->label('Table')->live()->placeholder('Summary of all tables')->columnSpan(2)
+                    ->options(Gstr1::TABLES)->visible($is('gstr-1')),
+                Select::make('match')->label('Show')->live()->placeholder('All bills')
+                    ->options(GstStatementReport::MATCH)->visible($is('gstr-2a', 'gstr-2b')),
                 Select::make('ledger_id')->searchable()->live()
                     ->label(fn () => $this->reportKey() === 'bank-book' ? 'Bank account' : 'Ledger')
                     ->placeholder(fn () => $this->reportKey() === 'bank-book' ? 'All bank accounts' : 'Select an option')
@@ -298,6 +327,16 @@ class Reports extends Page implements HasForms
     /** @return array<string, mixed> */
     public function filters(): array
     {
+        if ($this->isReturn()) {
+            $key = $this->reportKey();
+
+            return array_filter([
+                'return_month' => $this->return_month,
+                'return_type' => in_array($key, ['gstr-1', 'gstr-3b'], true) ? $this->return_type : null,
+                'return_table' => $key === 'gstr-1' ? $this->return_table : null,
+                'match' => $key === 'gstr-1' || $key === 'gstr-3b' ? null : $this->match,
+            ]);
+        }
         // With no dates picked, reports open in the panel's financial year (like the app's year picker).
         // A date still being typed, or typed wrong, counts as no date (T-148).
         $from = DateInput::parse($this->from);
@@ -385,10 +424,22 @@ class Reports extends Page implements HasForms
         return null;
     }
 
+    /** A GST return: picked by month, with a file for the portal. */
+    public function isReturn(): bool
+    {
+        return in_array($this->reportKey(), self::RETURNS, true);
+    }
+
+    /** The return can be downloaded as the file the GST portal reads. */
+    public function hasPortalFile(): bool
+    {
+        return in_array($this->reportKey(), ['gstr-1', 'gstr-3b'], true);
+    }
+
     /** @return array<string, string> preset => label */
     public function presets(): array
     {
-        return ['today' => 'Today', 'month' => 'This month', 'last_month' => 'Last month', 'quarter' => 'This quarter', 'fy' => 'This FY'];
+        return $this->isReturn() ? [] : ['today' => 'Today', 'month' => 'This month', 'last_month' => 'Last month', 'quarter' => 'This quarter', 'fy' => 'This FY'];
     }
 
     public function preset(string $key): void
@@ -437,6 +488,9 @@ class Reports extends Page implements HasForms
     {
         $this->sort = null;
         $this->search = '';
+        $this->return_type = null;
+        $this->return_table = null;
+        $this->match = null;
     }
 
     public function sortBy(string $key): void
@@ -525,6 +579,11 @@ class Reports extends Page implements HasForms
         $vouchers = $voucherIds === [] ? collect() : Voucher::query()->whereIn('id', array_unique($voucherIds))->get(['id', 'company_id', 'voucher_type'])->keyBy('id');
         $out = [];
         foreach ($rows as $i => $row) {
+            if (isset($row['return_table'])) {
+                $out[$i] = self::link(['report' => $key, 'return_table' => $row['return_table']] + $this->filters());
+
+                continue;
+            }
             if (isset($voucherIds[$i]) && $vouchers->has($voucherIds[$i])) {
                 $out[$i] = VoucherLinks::edit($vouchers->get($voucherIds[$i]));
 

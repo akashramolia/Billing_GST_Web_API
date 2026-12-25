@@ -248,13 +248,13 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | T-240 | Delivery challan, proforma invoice, purchase challan | 10 | P1 | Review | 100% | Module 26: a challan moves stock until billed, the bill keeps the challan dates |
 | T-241 | Stock voucher | 08 | P1 | Review | 100% | Module 26 |
 | T-242 | GST expenses voucher, fixed asset GST voucher | 10 | P1 | Review | 100% | Module 26; ITC on / off per voucher; reverse charge not included |
-| T-243 | GSTR-1 monthly and IFF, GSTR-3B, GSTR-2A / 2B matching | 16 | P1 | Todo | 0% | Replaces T-202 |
+| T-243 | GSTR-1 monthly and IFF, GSTR-3B, GSTR-2A / 2B matching | 27 | P1 | Review | 100% | Replaces T-202. JSON files not yet tried on the GST portal |
 | T-244 | Yearly backup, company restore, yearly restore | 20 | P1 | Todo | 0% | Replaces T-210 |
 | T-245 | E-way bill and e-invoice: generate, cancel, register, print, login details | 23 | P1 | Todo | 0% | Replaces T-203, T-204 |
 | T-246 | GST tax masters: company can choose its GST rates, including 40% | 09 | P1 | Todo | 0% | |
 | T-200 | Paid plans + Razorpay + trials + limit enforcement | 02, 23 | P2 | Todo | 0% | |
 | T-201 | Multi-user with roles | 23 | P2 | Todo | 0% | |
-| T-202 | GSTR-1 report + JSON export, GSTR-3B summary | 16, 23 | P2 | Todo | 0% | |
+| T-202 | GSTR-1 report + JSON export, GSTR-3B summary | 16, 23 | P2 | Done | 100% | Done in T-243 |
 | T-203 | e-Invoice (IRN/QR) | 23 | P2 | Todo | 0% | |
 | T-204 | e-Way Bill | 23 | P2 | Todo | 0% | |
 | T-205 | Reverse-charge (RCM) tax posting | 09 | P2 | Todo | 0% | |
@@ -287,6 +287,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 
 | Date | Change |
 |---|---|
+| 2026-12-25 | T-243: GSTR-1 (monthly, IFF, quarterly), GSTR-3B, GSTR-2A / 2B matching, files for the GST portal (module 27). |
 | 2026-12-25 | T-239..T-242: salesmen and salesman-wise report, delivery / purchase challan, proforma, stock voucher, GST expense and fixed asset vouchers (module 26). |
 | 2026-12-25 | T-236..T-238: new nine-heading web menu, notes without stock work on the web, six new reports. |
 | 2026-12-25 | T-231 fix: a statement PDF also opens with its owner password; "Show password" on the password box. |

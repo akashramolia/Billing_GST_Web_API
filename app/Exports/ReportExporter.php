@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Exports;
 
+use App\Domain\Reports\PortalFileReport;
+use App\Domain\Reports\Report;
 use App\Models\Company;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Dompdf\Canvas;
@@ -40,6 +42,15 @@ final class ReportExporter
         }
 
         return $this->pdf($company, $rows, $meta)->{$inline ? 'stream' : 'download'}($name.'.pdf');
+    }
+
+    /** The file of a GST return for the GST portal. @param array<string, mixed> $filters */
+    public function portalFile(Report $report, array $filters): Response
+    {
+        abort_unless($report instanceof PortalFileReport, 404);
+        $file = $report->portalFile($filters);
+
+        return new Response($file['json'], 200, ['Content-Type' => 'application/json', 'Content-Disposition' => 'attachment; filename="'.$file['name'].'"']);
     }
 
     /**

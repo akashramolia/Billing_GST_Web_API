@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\V1\BankStatementController;
 use App\Http\Controllers\Api\V1\CompanyController;
 use App\Http\Controllers\Api\V1\FinancialYearController;
 use App\Http\Controllers\Api\V1\GroupController;
+use App\Http\Controllers\Api\V1\GstStatementController;
 use App\Http\Controllers\Api\V1\ImportController;
 use App\Http\Controllers\Api\V1\LedgerController;
 use App\Http\Controllers\Api\V1\LookupController;
@@ -211,6 +212,10 @@ Route::name('api.')->group(function () {
             Route::put('bank-statements/{bankStatement}/lines/{line}', [BankStatementController::class, 'updateLine'])->whereNumber('line');
             Route::post('bank-statements/{bankStatement}/commit', [BankStatementController::class, 'commit']);
             Route::delete('bank-statements/{bankStatement}', [BankStatementController::class, 'destroy']);
+
+            Route::get('gst-statements', [GstStatementController::class, 'index']);
+            Route::post('gst-statements', [GstStatementController::class, 'store'])->middleware('throttle:exports');
+            Route::delete('gst-statements/{gstStatement}', [GstStatementController::class, 'destroy']);
 
             Route::post('imports', [ImportController::class, 'store']);
             Route::get('imports/{import}', [ImportController::class, 'show']);
