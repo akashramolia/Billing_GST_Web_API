@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Web;
 
+use App\Actions\Account\ProfileActions;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -47,6 +48,9 @@ final class PublicPagesController extends Controller
         $user = User::query()->where('email', $data['email'])->first();
         if ($user === null || ! Hash::check($data['password'], $user->password) || $user->account === null) {
             return view('public.delete-account', ['failed' => true, 'email' => $data['email']]);
+        }
+        if (! $user->isOwner()) {
+            return view('public.delete-account', ['refused' => ProfileActions::OWNER_ONLY, 'email' => $data['email']]);
         }
 
         if ($user->account->deletion_requested_at === null) {

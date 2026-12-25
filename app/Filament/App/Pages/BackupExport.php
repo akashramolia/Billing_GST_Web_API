@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\App\Pages;
 
 use App\Actions\Backup\BackupExportActions;
+use App\Filament\App\Support\LimitedPage;
 use App\Filament\Support\Totals;
 use App\Models\Company;
 use App\Models\Export;
@@ -24,6 +25,7 @@ use UnitEnum;
 class BackupExport extends Page implements HasTable
 {
     use InteractsWithTable;
+    use LimitedPage;
 
     /** Backups of one financial year instead of the whole company. */
     protected const YEARLY = false;
@@ -41,6 +43,11 @@ class BackupExport extends Page implements HasTable
     protected static ?string $slug = 'backup';
 
     protected string $view = 'filament.app.pages.backup-export';
+
+    public static function roleNeeds(): string
+    {
+        return 'backup.use';
+    }
 
     protected function getHeaderActions(): array
     {

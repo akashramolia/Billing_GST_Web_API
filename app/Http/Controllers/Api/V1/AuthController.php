@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\Account\PasswordActions;
 use App\Actions\Account\ProfileActions;
+use App\Domain\Access\Permissions;
 use App\Domain\Saas\AccountProvisioner;
 use App\Domain\Saas\SubscriberAdmin;
 use App\Http\Controllers\Controller;
@@ -70,6 +71,9 @@ final class AuthController extends Controller
             : ($user->account->isSuspended() || $user->account->deletion_requested_at !== null);
         if ($blocked) {
             return response()->json(['message' => 'Account suspended or scheduled for deletion. Contact support.', 'code' => 'ACCOUNT_SUSPENDED'], 403);
+        }
+        if ($user->account_id !== null && ! $user->isActiveMember()) {
+            return response()->json(['message' => User::TURNED_OFF, 'code' => 'USER_INACTIVE'], 403);
         }
         $user->forceFill(['last_login_at' => now()])->save();
 
@@ -155,6 +159,7 @@ final class AuthController extends Controller
             'theme' => ['sometimes', Rule::in(Themes::keys())],
             'business_name' => ['sometimes', 'required', 'string', 'max:150'],
         ], self::MOBILE_MESSAGES);
+        abort_if(isset($data['business_name']) && $data['business_name'] !== $request->user()->account?->name && ! $request->user()->allows(Permissions::OWNER), 403, 'Only the owner can change the business name.');
         app(ProfileActions::class)->update($request->user(), $data);
 
         return ApiResponse::data(self::user($request->user()));
@@ -196,6 +201,7 @@ final class AuthController extends Controller
     public function deleteAccount(Request $request): JsonResponse
     {
         $request->validate(['password' => ['required', 'current_password:sanctum']]);
+        abort_unless($request->user()->allows(Permissions::OWNER), 403, ProfileActions::OWNER_ONLY);
         app(ProfileActions::class)->requestDeletion($request->user(), 'app');
 
         return ApiResponse::data(null, message: 'Your account is scheduled for deletion in 30 days. Contact support to cancel.');
@@ -217,6 +223,10 @@ final class AuthController extends Controller
             'is_platform_admin' => (bool) $user->is_platform_admin,
             'admin_role' => $user->adminRole(),
             'impersonator' => $impersonator ? ['id' => $impersonator->id, 'name' => $impersonator->name] : null,
+            // The owner may do everything; a user they added may do what the role allows (module 30).
+            'is_owner' => $user->isOwner(),
+            'role' => $user->isOwner() || $user->account_role_id === null ? null : ['id' => $user->account_role_id, 'name' => $user->loadMissing('role')->role?->name],
+            'permissions' => (object) $user->permissions(),
             // Bank Book → Import bank statement (T-231): admins and group admins, also while impersonating.
             'can_import_bank_statements' => $impersonator !== null || $user->isAdmin(),
             'plan' => ($plan = $user->account?->plan) ? ['code' => $plan->code, 'name' => $plan->name, 'limits' => $plan->limits ?? []] : null,

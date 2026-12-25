@@ -56,9 +56,12 @@ final class VoucherLinks
         };
     }
 
-    public static function edit(Voucher $voucher): string
+    /** Null when the user's role does not show this kind of voucher. */
+    public static function edit(Voucher $voucher): ?string
     {
-        return self::resourceOf($voucher)::getUrl('edit', ['record' => $voucher]);
+        $resource = self::resourceOf($voucher);
+
+        return $resource::may('view') ? $resource::getUrl('edit', ['record' => $voucher]) : null;
     }
 
     public static function create(VoucherType $type, ?int $partyId = null): string

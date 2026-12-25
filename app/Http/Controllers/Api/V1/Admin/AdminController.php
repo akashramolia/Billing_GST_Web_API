@@ -56,7 +56,7 @@ final class AdminController extends Controller
                 'totals' => [
                     'count' => $ids->count(),
                     'companies' => Company::query()->withoutGlobalScopes()->whereIn('account_id', $ids)->count(),
-                    'users' => User::query()->whereIn('account_id', $ids)->count(),
+                    'users' => User::query()->whereNull('removed_at')->whereIn('account_id', $ids)->count(),
                 ]],
         ]);
     }

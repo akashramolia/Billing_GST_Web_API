@@ -97,7 +97,7 @@ final class MonthLockController extends Controller
         return ApiResponse::data($rows, [
             'fy' => $year->label,
             'can_unlock' => $this->service->canUnlock(),
-            'unlock_hint' => MonthLockService::UNLOCK_HINT,
+            'unlock_hint' => $this->service->unlockHint(),
             'totals' => [
                 'count' => count($rows),
                 'locked' => count(array_filter($rows, fn ($r) => $r['is_locked'])),

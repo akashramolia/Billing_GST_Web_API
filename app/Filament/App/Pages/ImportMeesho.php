@@ -7,7 +7,7 @@ namespace App\Filament\App\Pages;
 use App\Domain\Import\MeeshoImporter;
 use Illuminate\Support\Facades\Storage;
 
-/** Meesho sales less returns (module 30). */
+/** Meesho sales less returns (module 31). */
 class ImportMeesho extends ImportOnlineSales
 {
     protected static ?string $navigationLabel = 'Import Meesho sales';

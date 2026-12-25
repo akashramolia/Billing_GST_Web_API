@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\App\Pages;
 
+use App\Filament\App\Support\LimitedPage;
 use App\Filament\App\Support\PortalTablePage;
 use App\Filament\Support\Records;
 use App\Models\EwayBill;
@@ -14,6 +15,8 @@ use Filament\Tables\Table;
 /** Billing → E-way bill → Print (module 28). */
 class EwayBillPrint extends PortalTablePage
 {
+    use LimitedPage;
+
     protected static ?string $navigationParentItem = 'E-way bill';
 
     protected static ?string $navigationLabel = 'Print e-way bill';
@@ -23,6 +26,11 @@ class EwayBillPrint extends PortalTablePage
     protected static ?string $title = 'Print e-way bill';
 
     protected static ?string $slug = 'eway-bill-print';
+
+    public static function roleNeeds(): string
+    {
+        return 'eway.view';
+    }
 
     public function table(Table $table): Table
     {

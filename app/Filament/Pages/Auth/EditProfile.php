@@ -24,22 +24,24 @@ class EditProfile extends BaseEditProfile
 {
     public function form(Schema $schema): Schema
     {
-        $hasAccount = fn (): bool => $this->profileUser()->account !== null;
+        $isOwner = fn (): bool => $this->profileUser()->isOwner();
 
         return $schema->components([
             $this->getNameFormComponent(),
-            TextInput::make('business_name')->label('Business name')->required()->maxLength(150)->visible($hasAccount)
+            TextInput::make('business_name')->label('Business name')->required()->maxLength(150)->visible($isOwner)
                 ->afterStateHydrated(fn (TextInput $component) => $component->state($this->profileUser()->account?->name)),
             $this->getEmailFormComponent(),
             TextInput::make('mobile')->label('Mobile')->tel()->regex('/^[6-9]\d{9}$/')->unique('users', 'mobile', ignoreRecord: true)
                 ->validationMessages(['regex' => 'Enter a 10 digit Indian mobile number.', 'unique' => 'This mobile number is already registered.']),
             Select::make('theme')->label('Theme')->options(Themes::options())->required()->native(false)
                 ->default(config('billing.default_theme'))->selectablePlaceholder(false),
-            TextEntry::make('plan')->label('Plan')->visible($hasAccount)
+            TextEntry::make('role')->label('Your role')->visible(fn (): bool => $this->profileUser()->account_role_id !== null)
+                ->state(fn (): string => $this->profileUser()->loadMissing('role')->role->name ?? ''),
+            TextEntry::make('plan')->label('Plan')->visible($isOwner)
                 ->state(fn (): string => $this->profileUser()->account->plan->name ?? 'Free'),
             Section::make('Password')->description('Change your password. Forgot it? Log out and use "Forgot password?" on the login page.')
                 ->schema([Actions::make([$this->changePasswordAction()])]),
-            Section::make('Delete account')->visible($hasAccount)->collapsed()
+            Section::make('Delete account')->visible($isOwner)->collapsed()
                 ->description('Deletes your account and all its companies after 30 days.')
                 ->schema([Actions::make([$this->deleteAccountAction()])]),
         ]);

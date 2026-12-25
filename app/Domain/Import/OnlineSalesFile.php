@@ -13,7 +13,7 @@ use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use Throwable;
 
 /**
- * Reads the Excel files of the marketplaces (module 30): Meesho's tcs_sales and tcs_sales_return, Flipkart's sales report.
+ * Reads the Excel files of the marketplaces (module 31): Meesho's tcs_sales and tcs_sales_return, Flipkart's sales report.
  * Columns are found by their heading, so their order and any extra columns do not matter. Buyer and order details are not kept.
  *
  * @phpstan-import-type SalesRow from OnlineSalesImporter

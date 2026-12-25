@@ -57,7 +57,11 @@ abstract class PortalTablePage extends Page implements HasActions, HasTable
         return $result;
     }
 
-    /** Date, number, party and amount of the bill; $prefix is "voucher." when the row is not the bill itself. @return array<string, TextColumn> */
+    /**
+     * Date, number, party and amount of the bill; $prefix is "voucher." when the row is not the bill itself.
+     *
+     * @return array<string, TextColumn>
+     */
     protected static function billColumns(string $prefix = ''): array
     {
         $bill = fn (mixed $r): Voucher => $r instanceof Voucher ? $r : $r->voucher;
@@ -65,7 +69,7 @@ abstract class PortalTablePage extends Page implements HasActions, HasTable
         return [
             'date' => TextColumn::make($prefix.'date')->label('Bill date')->date('d-m-Y')->sortable($prefix === ''),
             'number' => TextColumn::make($prefix.'voucher_number')->label('Bill no.')->searchable()
-                ->description(fn ($record): string => $bill($record)->voucher_type->label())->url(fn ($record): string => VoucherLinks::edit($bill($record))),
+                ->description(fn ($record): string => $bill($record)->voucher_type->label())->url(fn ($record): ?string => VoucherLinks::edit($bill($record))),
             'party' => TextColumn::make($prefix.'billing_name')->label('Party')->searchable()->wrap()
                 ->state(fn ($record): string => $bill($record)->billing_name ?? $bill($record)->party->name ?? 'Cash'),
             'amount' => TextColumn::make($prefix.'grand_total')->label('Amount')->alignEnd()->weight('bold')->formatStateUsing(fn ($state): string => Money::format((string) $state)),

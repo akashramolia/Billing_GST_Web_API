@@ -8,7 +8,10 @@ use App\Domain\Gst\Returns\ReturnPeriod;
 use App\Domain\Import\FlipkartImporter;
 use App\Enums\VoucherType;
 use App\Filament\App\Pages\ImportFlipkart;
+use App\Filament\App\Pages\ImportMeesho;
+use App\Models\AccountRole;
 use App\Models\Import;
+use App\Models\User;
 use App\Models\Voucher;
 use Filament\Facades\Filament;
 use Illuminate\Http\UploadedFile;
@@ -147,4 +150,14 @@ it('checks and saves the month on the web page', function () {
         ->call('check')->assertHasNoErrors()->assertSee('November 2026: 3 bills ready')->assertSee('Online Selling Through Flipkart')
         ->call('importNow')->assertSee('Saved 3 bills.');
     expect(Voucher::query()->count())->toBe(3);
+});
+
+it('is closed to users whose role has no import right', function () {
+    $role = AccountRole::query()->forceCreate(['account_id' => $this->user->account_id, 'name' => 'Viewer', 'permissions' => ['sales.view']]);
+    $user = User::factory()->create(['account_id' => $this->user->account_id]);
+    $user->forceFill(['is_owner' => false, 'account_role_id' => $role->id])->save();
+    $this->actingAs($user);
+    expect(ImportFlipkart::canAccess())->toBeFalse()->and(ImportMeesho::canAccess())->toBeFalse();
+    $this->actingAs($this->user);
+    expect(ImportFlipkart::canAccess())->toBeTrue();
 });

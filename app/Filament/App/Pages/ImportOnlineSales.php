@@ -6,6 +6,7 @@ namespace App\Filament\App\Pages;
 
 use App\Domain\Exceptions\DomainException;
 use App\Domain\Import\OnlineSalesImporter;
+use App\Filament\App\Support\LimitedPage;
 use App\Filament\Support\Records;
 use App\Models\Import;
 use App\Models\User;
@@ -25,10 +26,11 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use UnitEnum;
 
-/** A month of sales less returns of a marketplace, state-wise, with a preview before anything is saved (module 30, Akash 25 Dec). */
+/** A month of sales less returns of a marketplace, state-wise, with a preview before anything is saved (module 31, Akash 25 Dec). */
 abstract class ImportOnlineSales extends Page implements HasForms
 {
     use InteractsWithForms;
+    use LimitedPage;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedShoppingBag;
 
@@ -53,6 +55,11 @@ abstract class ImportOnlineSales extends Page implements HasForms
         return FileUpload::make($name)->disk('local')->directory('tmp-uploads')
             ->acceptedFileTypes(['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])
             ->maxSize((int) config('billing.import_max_kb'));
+    }
+
+    public static function roleNeeds(): string
+    {
+        return 'import.use';
     }
 
     public function mount(): void

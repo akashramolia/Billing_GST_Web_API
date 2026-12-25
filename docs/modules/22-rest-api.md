@@ -14,7 +14,7 @@ The web repo is the **source of truth** for the API. The Flutter repo (`billing_
 
 ## 2. Envelopes
 Success: `{ "data": ..., "meta": { ... } }`. Paginated `meta`: `{ "current_page", "per_page", "total", "last_page" }`. List params: `page`, `per_page` (≤100, default 25), `search`, `sort` (e.g. `-date`), plus filters.
-Error: `{ "message": "...", "code": "UNBALANCED_VOUCHER", "errors": { "field": ["..."] } }` — `errors` only on 422. Codes used: `VALIDATION_FAILED, UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, CONFLICT, RATE_LIMITED, UNBALANCED_VOUCHER, FY_LOCKED, FY_NOT_FOUND, LEDGER_IN_USE, PRODUCT_IN_USE, GROUP_IN_USE, DUPLICATE_BILL, RETURN_QTY_EXCEEDED, ACCOUNT_SUSPENDED, EMAIL_NOT_VERIFIED, PLAN_LIMIT`.
+Error: `{ "message": "...", "code": "UNBALANCED_VOUCHER", "errors": { "field": ["..."] } }` — `errors` only on 422. Codes used: `VALIDATION_FAILED, UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, CONFLICT, RATE_LIMITED, UNBALANCED_VOUCHER, FY_LOCKED, FY_NOT_FOUND, LEDGER_IN_USE, PRODUCT_IN_USE, GROUP_IN_USE, DUPLICATE_BILL, RETURN_QTY_EXCEEDED, ACCOUNT_SUSPENDED, EMAIL_NOT_VERIFIED, PLAN_LIMIT, ROLE_FORBIDDEN, USER_INACTIVE, ROLE_IN_USE`.
 HTTP: 200, 201, 204, 401, 403, 404, 409, 422, 429, 500.
 
 ## 3. Endpoints
@@ -104,6 +104,26 @@ Only while an admin has the subscriber open (impersonation token); everyone else
 | DELETE | `/{id}` | Drops a statement that is not saved |
 
 Other codes (422): `STATEMENT_UNREADABLE`, `STATEMENT_SCANNED`, `STATEMENT_EMPTY`, `STATEMENT_GONE`, `IMPORT_RUNNING`. The Bank Book itself is the `bank-book` report.
+
+### Users and roles (T-201, module 30), owner only, no company in the path
+
+User object of `/auth/me` and login gains `is_owner`, `role: {id, name}|null` (null for the owner) and `permissions: {area: [actions]}` (complete for the owner). Areas and actions: `App\Domain\Access\Permissions::AREAS`, also in `meta.areas` of `GET /roles`.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/users` | `{id, name, email, mobile, is_owner, is_active, role}`; `meta.totals {count, active}` |
+| POST | `/users` | `name, email, account_role_id`, optional `mobile, password`; without a password they get an email to set one |
+| PUT | `/users/{id}` | any of `name, mobile, account_role_id, is_active`; 422 for the owner |
+| DELETE | `/users/{id}` | 204; logs them out and frees the email |
+| POST | `/users/{id}/password-link` | emails a link to set a new password |
+| GET | `/roles` | `{id, name, permissions, users_count}`; `meta.areas [{key, group, label, actions: [{key, label}]}]` |
+| POST, PUT | `/roles`, `/roles/{id}` | `name, permissions`; other actions of an area add `view` |
+| DELETE | `/roles/{id}` | 204; 422 `ROLE_IN_USE` while a user has it |
+
+- 403 `ROLE_FORBIDDEN`: the role does not allow it (any company route, `POST /companies`, business name, delete account).
+- 403 `USER_INACTIVE` on login, 401 `USER_INACTIVE` with an old token: the owner turned the login off.
+- `balance`, `balance_type` and the debit/credit totals of masters are left out when the role may only pick names. `/vouchers`, bill payments and `/reports` list only what the role may view.
+- `can_unlock` of month locks is false for everyone but the owner.
 
 ### Admin (platform admins only; 403 `FORBIDDEN` for anyone else and for impersonation tokens) — T-049
 | Method | Path | Notes |
@@ -222,7 +242,7 @@ JSON: `{ data: rows[], meta: { title, columns: [{key, label, type}], totals: {..
 `{id, type, mode, status: "validated", summary: {total, valid, invalid, existing, on_existing, preview: [first 50 rows with row, ok, existing + columns]}, errors: [{row, column, message}]}`. Rows are matched to existing records by name.
 `GET /companies/{company}/imports/{id}` · `POST /companies/{company}/imports/{id}/commit` (optional body `mode`, `on_existing`: the choices on screen when Import is pressed; they replace the upload's) → `status: "committed"`, `summary.created|updated|skipped`. When nothing was written because every valid name already exists and `on_existing` is `skip`, `status` stays `"validated"` so the same import can be committed again with `on_existing: "update"`. `all_or_nothing` with any error → `422 IMPORT_HAS_ERRORS`, nothing saved. Committing twice → `422 IMPORT_ALREADY_COMMITTED`.
 **Sales bills from XML (T-217).** Same endpoints with `type=sales_xml` and an `.xml` file (UTF-16 or UTF-8). `summary` = `{total, valid, invalid, existing, new_clients: [names], new_products: [names], preview: [{row, ok, existing, number, date (d-m-Y), party, party_status: existing|gstin|new|null, items, new_products, file_total, total, status, notes}]}` (up to 500 bills); `errors` = `[{row, column (bill number), message}]`. `on_existing` is ignored: bills whose number is already used are always skipped. Commit → `summary.created|skipped|already_in_books` (`updated` always 0).
-**Meesho or Flipkart month (T-260, T-267, module 30).** Same endpoints with `type=meesho` or `type=flipkart`, `month` (`YYYY-MM`, a month that is over), `file` (tcs_sales, or Flipkart's sales report, .xlsx), for Meesho an optional `returns_file` (tcs_sales_return .xlsx) and `reduce_stock` (default false). `summary` = `{month, total, valid, invalid, existing, party, new_party, new_products: [names], totals: {sales_qty, sales_taxable, sales_total, returns_*, net_taxable, net_cgst, net_sgst, net_igst, net_total, file_total}, notes: [text], preview: [{type: sales|credit_note, type_label, state, existing, number, status, lines: [{product, qty, taxable, gst_rate, total, sales_qty, returns_qty, sales_taxable, returns_taxable}], taxable, cgst, sgst, igst, round_off, total}]}`. Any entry in `errors` stops the whole month: commit → `422 IMPORT_HAS_ERRORS`. Commit → `summary.created|skipped`. Vouchers carry `sales_channel` (`"meesho"`, `"flipkart"` or null).
+**Meesho or Flipkart month (T-260, T-267, module 31).** Same endpoints with `type=meesho` or `type=flipkart`, `month` (`YYYY-MM`, a month that is over), `file` (tcs_sales, or Flipkart's sales report, .xlsx), for Meesho an optional `returns_file` (tcs_sales_return .xlsx) and `reduce_stock` (default false). `summary` = `{month, total, valid, invalid, existing, party, new_party, new_products: [names], totals: {sales_qty, sales_taxable, sales_total, returns_*, net_taxable, net_cgst, net_sgst, net_igst, net_total, file_total}, notes: [text], preview: [{type: sales|credit_note, type_label, state, existing, number, status, lines: [{product, qty, taxable, gst_rate, total, sales_qty, returns_qty, sales_taxable, returns_taxable}], taxable, cgst, sgst, igst, round_off, total}]}`. Any entry in `errors` stops the whole month: commit → `422 IMPORT_HAS_ERRORS`. Commit → `summary.created|skipped`. Vouchers carry `sales_channel` (`"meesho"`, `"flipkart"` or null).
 **Everything from XML (T-272).** Same endpoints with `type=books_xml`, an `.xml` file and `openings` (boolean, default true). `summary` = `{openings, openings_in_file: count, total, valid, invalid, existing, left_out, amount, kinds: [{kind, total, ready, existing, problems, left_out, amount}], new_ledgers: [names], new_products: [names], preview: [{row, kind, number, date (d-m-Y), party, total, status: "Ready"|"Already in your books"|"Has problems"|"Left out", notes}]}` (up to 500 preview lines, those with problems first in line when cut; `kind` is `Ledger`, `Item` or an entry kind; `total` null for masters). `mode` works as above. At most 1,000 entries; the check and the commit can take a minute each for a large file. Commit → `summary.created|skipped|already_in_books`.
 `POST /companies/{company}/backup-export` → `202` `{export_id, id, status: "pending", url: null, expires_at: null, created_at}`; a second request within 10 minutes returns the export already being built (T-103). `GET /exports/{id}` (only exports of the signed-in account's companies, else `404`) → same shape with `status` = `pending|processing|done|failed|expired`; when done, `url` is a signed download link (no token needed) that works until `expires_at` (24 hours). The ZIP holds one `.xlsx` per table and `company.json`.
 `GET /companies/{company}/exports/tally-sales?from=YYYY-MM-DD&to=YYYY-MM-DD&voucher_type=Sales` → file download `Sales-XML-{Company}-{from}-to-{to}.xml` (`application/xml; charset=UTF-16LE`): posted sales invoices in the range as a Tally import file (T-105). `voucher_type` is the Tally voucher type name (optional, default `Sales`, max 50). `422` when there are no posted sales invoices in the range, `to` is before `from`, or the range is longer than 400 days. Export rate limit applies.

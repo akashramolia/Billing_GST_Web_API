@@ -26,8 +26,8 @@ Financial and GST data of many businesses lives in one database. A single tenant
 
 ## 3. Authorization
 
-- No per-user permissions in v1: a subscriber's user can do everything inside their own account.
-- Policies still exist per model (checking account ownership) so roles can be added later without touching controllers.
+- Users and roles (module 30): the owner may do everything inside their own account, other users only what their role allows. Deny by default: a company API route missing from `ApiPermissions`, or a panel page without `LimitedPage`/`LimitedResource`, is owner only.
+- Hiding a button is not enough: the API middleware and the page or action itself must refuse.
 - Suspended accounts (`accounts.status = suspended`) cannot log in; existing tokens rejected.
 
 ## 4. Input & output

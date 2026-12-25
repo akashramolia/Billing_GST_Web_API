@@ -8,6 +8,7 @@ use App\Http\Middleware\CheckAppVersion;
 use App\Http\Middleware\EnsureAccountActive;
 use App\Http\Middleware\EnsureCompanyAccess;
 use App\Http\Middleware\EnsurePlatformAdmin;
+use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\EnsureSuperAdmin;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Auth\AuthenticationException;
@@ -32,6 +33,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'company' => EnsureCompanyAccess::class,
+            'role' => EnsureRole::class,
             'account.active' => EnsureAccountActive::class,
             'platform.admin' => EnsurePlatformAdmin::class,
             'super.admin' => EnsureSuperAdmin::class,

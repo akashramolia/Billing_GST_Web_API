@@ -102,7 +102,11 @@ class AccountResource extends Resource
         ]);
     }
 
-    /** Locked months of a subscriber's companies (T-227): lock id => "Company: December 2026". @return array<int, string> */
+    /**
+     * Locked months of a subscriber's companies (T-227): lock id => "Company: December 2026".
+     *
+     * @return array<int, string>
+     */
     private static function lockedMonths(Account $account): array
     {
         return MonthLockService::ofAccount($account)
@@ -121,7 +125,7 @@ class AccountResource extends Resource
                 TextColumn::make('companies_count')->label('Companies')->sortable()
                     ->summarize(Totals::using(fn ($query) => (string) Company::query()->whereIn('account_id', $query->pluck('id'))->count(), 'Total')),
                 TextColumn::make('users_count')->label('Users')
-                    ->summarize(Totals::using(fn ($query) => (string) User::query()->whereIn('account_id', $query->pluck('id'))->count(), 'Total')),
+                    ->summarize(Totals::using(fn ($query) => (string) User::query()->whereNull('removed_at')->whereIn('account_id', $query->pluck('id'))->count(), 'Total')),
                 TextColumn::make('status')->badge()->color(fn ($state) => $state === Account::STATUS_SUSPENDED ? 'danger' : 'success'),
                 TextColumn::make('deletion_requested_at')->label('Deletion')->date('d-m-Y')->placeholder('—')->toggleable(),
                 TextColumn::make('created_at')->label('Signed up')->date('d-m-Y')->sortable(),
@@ -138,7 +142,11 @@ class AccountResource extends Resource
             ]);
     }
 
-    /** Impersonate / suspend / reactivate, shared by the table and the view page. @return list<Action> */
+    /**
+     * Impersonate / suspend / reactivate, shared by the table and the view page.
+     *
+     * @return list<Action>
+     */
     public static function recordActionsList(): array
     {
         return [

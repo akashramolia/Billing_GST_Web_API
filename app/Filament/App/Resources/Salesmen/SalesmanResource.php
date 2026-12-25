@@ -6,6 +6,7 @@ namespace App\Filament\App\Resources\Salesmen;
 
 use App\Actions\Masters\SalesmanActions;
 use App\Domain\Exceptions\DomainException;
+use App\Filament\App\Support\LimitedResource;
 use App\Filament\Support\Totals;
 use App\Models\Salesman;
 use App\Support\Tenancy\CurrentCompany;
@@ -27,6 +28,8 @@ use UnitEnum;
 /** Salesman master for the salesman-wise sales report (T-239). */
 class SalesmanResource extends Resource
 {
+    use LimitedResource;
+
     protected static ?string $model = Salesman::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedIdentification;
@@ -42,6 +45,11 @@ class SalesmanResource extends Resource
     protected static ?string $pluralModelLabel = 'salesmen';
 
     protected static ?string $slug = 'salesmen';
+
+    public static function roleArea(): string
+    {
+        return 'other_masters';
+    }
 
     public static function form(Schema $schema): Schema
     {

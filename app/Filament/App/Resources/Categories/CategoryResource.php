@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\App\Resources\Categories;
 
+use App\Filament\App\Support\LimitedResource;
 use App\Filament\Support\Totals;
 use App\Models\Product;
 use App\Models\ProductCategory;
@@ -24,6 +25,8 @@ use UnitEnum;
 
 class CategoryResource extends Resource
 {
+    use LimitedResource;
+
     protected static ?string $model = ProductCategory::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedTag;
@@ -37,6 +40,11 @@ class CategoryResource extends Resource
     protected static ?string $modelLabel = 'product category';
 
     protected static ?string $slug = 'categories';
+
+    public static function roleArea(): string
+    {
+        return 'products';
+    }
 
     public static function form(Schema $schema): Schema
     {

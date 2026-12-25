@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Filament\App\Pages;
 
+use App\Domain\Access\Access;
+use App\Domain\Access\Permissions;
 use App\Domain\BankStatements\BankStatementService;
 use App\Domain\Exceptions\DomainException;
+use App\Filament\App\Support\LimitedPage;
 use App\Filament\App\Support\VoucherLinks;
 use App\Filament\Support\Records;
 use App\Models\BankStatement;
@@ -29,6 +32,7 @@ use Livewire\Attributes\Url;
 class ImportBankStatement extends Page implements HasForms
 {
     use InteractsWithForms;
+    use LimitedPage;
 
     protected static ?string $slug = 'bank-book/import';
 
@@ -62,9 +66,14 @@ class ImportBankStatement extends Page implements HasForms
     /** Ledger for all picked entries. */
     public string $head = '';
 
+    public static function roleNeeds(): string
+    {
+        return Permissions::OWNER;
+    }
+
     public static function canAccess(): bool
     {
-        return BankStatementService::allowed();
+        return Access::owner() && BankStatementService::allowed();
     }
 
     public function mount(): void

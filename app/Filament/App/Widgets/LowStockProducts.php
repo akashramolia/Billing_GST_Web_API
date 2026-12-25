@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\App\Widgets;
 
+use App\Domain\Access\Access;
 use App\Domain\Inventory\FifoStockService;
 use App\Filament\App\Resources\Products\ProductResource;
 use App\Filament\Support\Totals;
@@ -19,6 +20,11 @@ class LowStockProducts extends TableWidget
     protected static ?int $sort = 4;
 
     protected int|string|array $columnSpan = 'full';
+
+    public static function canView(): bool
+    {
+        return Access::can('dashboard.view');
+    }
 
     public function table(Table $table): Table
     {

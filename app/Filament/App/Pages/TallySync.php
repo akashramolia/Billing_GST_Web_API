@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\App\Pages;
 
+use App\Domain\Access\Access;
 use App\Domain\Accounting\CompanyProvisioner;
 use App\Domain\Exceptions\DomainException;
 use App\Domain\TallySync\Connections;
@@ -12,6 +13,7 @@ use App\Domain\TallySync\TallyNames;
 use App\Enums\SystemLedger;
 use App\Enums\VoucherType;
 use App\Filament\App\Support\DateInput;
+use App\Filament\App\Support\LimitedPage;
 use App\Filament\App\Support\VoucherLinks;
 use App\Filament\Support\Records;
 use App\Filament\Support\Totals;
@@ -50,6 +52,7 @@ class TallySync extends Page implements HasActions, HasTable
 {
     use InteractsWithActions;
     use InteractsWithTable;
+    use LimitedPage;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedArrowPathRoundedSquare;
 
@@ -68,9 +71,14 @@ class TallySync extends Page implements HasActions, HasTable
     /** The pairing code, shown once. */
     public ?string $code = null;
 
+    public static function roleNeeds(): string
+    {
+        return 'tally_sync.use';
+    }
+
     public static function canAccess(): bool
     {
-        return parent::canAccess() && app(Connections::class)->allowed(Records::company());
+        return Access::can(static::roleNeeds()) && app(Connections::class)->allowed(Records::company());
     }
 
     public function getSubheading(): string
@@ -108,7 +116,11 @@ class TallySync extends Page implements HasActions, HasTable
         return ['done' => $all->filter(fn ($s) => $s === TallyTask::DONE)->count(), 'total' => $all->count(), 'failed' => $all->contains(TallyTask::FAILED)];
     }
 
-    /** What the first read found, for the check before the start. @return array{masters: list<array{0: string, 1: int}>, tally: list<array{0: string, 1: int, 2: string}>, ours: list<array{0: string, 1: int, 2: string}>} */
+    /**
+     * What the first read found, for the check before the start.
+     *
+     * @return array{masters: list<array{0: string, 1: int}>, tally: list<array{0: string, 1: int, 2: string}>, ours: list<array{0: string, 1: int, 2: string}>}
+     */
     private function found(TallyConnection $c): array
     {
         $names = new TallyNames($c);

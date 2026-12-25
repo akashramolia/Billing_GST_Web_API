@@ -174,7 +174,7 @@ final class Gstr1
         }
     }
 
-    /** GSTIN printed on the bill, else the party's own. A marketplace bill (module 30) adds up sales to unregistered buyers, so it has none. */
+    /** GSTIN printed on the bill, else the party's own. A marketplace bill (module 31) adds up sales to unregistered buyers, so it has none. */
     public static function gstin(Voucher $v): ?string
     {
         if ($v->sales_channel !== null) {

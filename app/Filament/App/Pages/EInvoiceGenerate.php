@@ -8,6 +8,7 @@ use App\Actions\Gst\EInvoiceActions;
 use App\Domain\Gst\Portal\EInvoiceAnswer;
 use App\Domain\Gst\Portal\EInvoiceFile;
 use App\Domain\Gst\Portal\PortalDocument;
+use App\Filament\App\Support\LimitedPage;
 use App\Filament\App\Support\PortalTablePage;
 use App\Filament\Support\Records;
 use App\Filament\Support\Totals;
@@ -28,6 +29,8 @@ use Illuminate\Support\Facades\Storage;
 /** Billing → E-invoice → Generate (module 28). */
 class EInvoiceGenerate extends PortalTablePage
 {
+    use LimitedPage;
+
     protected static ?string $navigationParentItem = 'E-invoice';
 
     protected static ?string $navigationLabel = 'Generate e-invoice';
@@ -37,6 +40,11 @@ class EInvoiceGenerate extends PortalTablePage
     protected static ?string $title = 'Generate e-invoice';
 
     protected static ?string $slug = 'e-invoice-generate';
+
+    public static function roleNeeds(): string
+    {
+        return 'eway.create';
+    }
 
     public function getSubheading(): string
     {

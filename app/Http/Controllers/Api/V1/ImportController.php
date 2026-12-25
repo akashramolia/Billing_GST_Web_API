@@ -22,7 +22,7 @@ use Illuminate\Validation\Rule;
 use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
-/** Excel import of masters, XML import of sales bills or of everything in the file (module 21), and Meesho / Flipkart sales (module 30). */
+/** Excel import of masters, XML import of sales bills or of everything in the file (module 21), and Meesho / Flipkart sales (module 31). */
 final class ImportController extends Controller
 {
     public function __construct(private readonly MasterImporter $importer, private readonly SalesXmlImporter $sales, private readonly BooksXmlImporter $books, private readonly MeeshoImporter $meesho, private readonly FlipkartImporter $flipkart) {}

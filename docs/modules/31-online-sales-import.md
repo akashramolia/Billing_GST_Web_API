@@ -1,4 +1,4 @@
-# 30 — Meesho and Flipkart sales and returns import
+# 31 — Meesho and Flipkart sales and returns import
 
 Asked by Akash on 25 Dec 2026: "I want to import meesho sales and sales return excel file. Import as B2C small. In that First merge all
 entry state wise and need to reduce sales return from sales. Then in ledger party name Online Selling Through Meesho, product name like

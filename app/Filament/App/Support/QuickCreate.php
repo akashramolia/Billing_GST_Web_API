@@ -7,12 +7,14 @@ namespace App\Filament\App\Support;
 use App\Actions\Masters\LedgerActions;
 use App\Actions\Masters\ProductActions;
 use App\Actions\Masters\SalesmanActions;
+use App\Domain\Access\Access;
 use App\Domain\Exceptions\DomainException;
 use App\Enums\PartyType;
 use App\Models\AccountGroup;
 use App\Models\GstRate;
 use App\Models\ProductCategory;
 use App\Models\Unit;
+use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -30,6 +32,7 @@ final class QuickCreate
         return $select
             ->createOptionForm(LedgerForm::components(true))
             ->createOptionModalHeading($type === PartyType::Customer ? 'New customer' : 'New supplier')
+            ->createOptionAction(fn (Action $action) => $action->visible(fn (): bool => Access::can($type === PartyType::Customer ? 'clients.create' : 'suppliers.create')))
             ->createOptionUsing(fn (array $data): int => self::run(fn () => app(LedgerActions::class)->save($data, null, $type)->id));
     }
 
@@ -49,6 +52,7 @@ final class QuickCreate
                 TextInput::make('purchase_rate')->numeric()->minValue(0)->prefix('₹'),
             ])
             ->createOptionModalHeading('New product')
+            ->createOptionAction(fn (Action $action) => $action->visible(fn (): bool => Access::can('products.create')))
             ->createOptionUsing(fn (array $data): int => self::run(fn () => app(ProductActions::class)->save(array_map(
                 fn ($v) => is_int($v) || is_float($v) ? (string) $v : $v, $data
             ))->id));
@@ -59,6 +63,7 @@ final class QuickCreate
         return $select
             ->createOptionForm([TextInput::make('name')->required()->maxLength(100), TextInput::make('mobile')->tel()->maxLength(20)])
             ->createOptionModalHeading('New salesman')
+            ->createOptionAction(fn (Action $action) => $action->visible(fn (): bool => Access::can('other_masters.create')))
             ->createOptionUsing(fn (array $data): int => self::run(fn () => app(SalesmanActions::class)->save($data)->id));
     }
 
@@ -71,6 +76,7 @@ final class QuickCreate
                     ->options(fn () => AccountGroup::query()->orderBy('name')->pluck('name', 'id')),
             ])
             ->createOptionModalHeading('New ledger')
+            ->createOptionAction(fn (Action $action) => $action->visible(fn (): bool => Access::can('ledgers.create')))
             ->createOptionUsing(fn (array $data): int => self::run(fn () => app(LedgerActions::class)->save($data)->id));
     }
 
@@ -79,6 +85,7 @@ final class QuickCreate
         return $select
             ->createOptionForm([TextInput::make('name')->required()->maxLength(100)])
             ->createOptionModalHeading('New category')
+            ->createOptionAction(fn (Action $action) => $action->visible(fn (): bool => Access::can('products.create')))
             ->createOptionUsing(function (array $data): int {
                 $name = trim((string) $data['name']);
 

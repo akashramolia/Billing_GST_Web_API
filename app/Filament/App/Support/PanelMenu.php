@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Filament\App\Support;
 
+use App\Domain\Access\Access;
+use App\Domain\Access\Permissions;
 use App\Filament\App\Pages\AdminReports;
 use App\Filament\App\Pages\BankBook;
 use App\Filament\App\Pages\FinalAccountsReports;
@@ -137,18 +139,37 @@ final class PanelMenu
         $items = [];
         foreach (self::HEADINGS as $group => $headings) {
             foreach ($headings as $label => [$sort, $icon]) {
-                $items[] = NavigationItem::make($label)->group($group)->icon($icon)->sort($sort)->extraAttributes(self::folding($group.'/'.$label));
+                $items[] = NavigationItem::make($label)->group($group)->icon($icon)->sort($sort)->extraAttributes(self::folding($group.'/'.$label))
+                    ->visible(fn (): bool => self::hasItems($group, $label));
             }
         }
         foreach (self::REPORTS as $n => [$group, $parent, $page, $key, $label]) {
             $items[] = NavigationItem::make($label)->group($group)->parentItem($parent)->sort(10 + $n)
                 ->icon($parent === null ? self::ICONS[$key] ?? Heroicon::OutlinedChartBar : null)
-                ->visible(fn (): bool => Filament::getTenant() !== null)
+                ->visible(fn (): bool => Filament::getTenant() !== null && Access::can(Permissions::report($key)))
                 ->url(fn (): string => $page::getUrl($page === BankBook::class ? [] : ['report' => $key]))
                 ->isActiveWhen(fn (): bool => request()->routeIs($page::getRouteName()) && ($page === BankBook::class || (request()->query('report') ?: $page::sectionKeys()[0]) === $key));
         }
 
         return $items;
+    }
+
+    /** A sub-heading shows only when the user's role opens something under it (module 30). */
+    private static function hasItems(string $group, string $heading): bool
+    {
+        foreach (self::REPORTS as [$g, $parent, , $key]) {
+            if ($g === $group && $parent === $heading && Access::can(Permissions::report($key))) {
+                return true;
+            }
+        }
+        $panel = Filament::getCurrentOrDefaultPanel();
+        foreach ([...($panel?->getResources() ?? []), ...($panel?->getPages() ?? [])] as $page) {
+            if ($page::getNavigationParentItem() === $heading && $page::getNavigationGroup() === $group && $page::shouldRegisterNavigation() && $page::canAccess()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -172,7 +193,11 @@ final class PanelMenu
         ];
     }
 
-    /** Every report key the menu opens. @return list<string> */
+    /**
+     * Every report key the menu opens.
+     *
+     * @return list<string>
+     */
     public static function reportKeys(): array
     {
         return array_values(array_unique(array_column(self::REPORTS, 3)));

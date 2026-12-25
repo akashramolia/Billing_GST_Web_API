@@ -31,7 +31,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
- * A month of sales less sales returns of an online marketplace (module 30, Akash 25 Dec): all orders are added up
+ * A month of sales less sales returns of an online marketplace (module 31, Akash 25 Dec): all orders are added up
  * state-wise per HSN and GST rate, and each state becomes one sales bill of the party "Online Selling Through ..." with
  * products "Product HSN 6109@5%". It is B2C small in GSTR-1. Where more came back than was sold, the difference is a
  * credit note. Nothing is saved until every row is understood, so a month is never half in the books.

@@ -6,7 +6,7 @@ namespace App\Filament\App\Pages;
 
 use App\Domain\Import\FlipkartImporter;
 
-/** Flipkart sales less returns (module 30). */
+/** Flipkart sales less returns (module 31). */
 class ImportFlipkart extends ImportOnlineSales
 {
     protected static ?string $navigationLabel = 'Import Flipkart sales';

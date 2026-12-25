@@ -206,7 +206,7 @@ final class SubscriberAdmin
         if ($account->isSuspended() || $account->deletion_requested_at !== null) {
             throw new DomainException('This subscriber is suspended or scheduled for deletion. Reactivate it first.');
         }
-        $owner = $account->users()->orderBy('id')->first();
+        $owner = $account->users()->orderByDesc('is_owner')->orderBy('id')->first();
         if ($owner === null) {
             throw new DomainException('This subscriber has no users.');
         }

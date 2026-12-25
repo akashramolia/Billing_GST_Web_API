@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Domain\Access\Permissions;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Models\Contracts\HasTenants;
@@ -35,8 +36,12 @@ class User extends Authenticatable implements FilamentUser, HasTenants, MustVeri
             'password' => 'hashed',
             'is_platform_admin' => 'boolean',
             'is_active' => 'boolean',
+            'is_owner' => 'boolean',
+            'removed_at' => 'datetime',
         ];
     }
+
+    public const TURNED_OFF = 'Your login has been turned off. Contact the owner of the business.';
 
     public const ROLE_SUPER = 'super';
 
@@ -64,7 +69,11 @@ class User extends Authenticatable implements FilamentUser, HasTenants, MustVeri
         return $this->is_platform_admin ? ($this->admin_role === self::ROLE_GROUP ? self::ROLE_GROUP : self::ROLE_SUPER) : null;
     }
 
-    /** Subscribers created by / assigned to this group admin. @return HasMany<Account, $this> */
+    /**
+     * Subscribers created by / assigned to this group admin.
+     *
+     * @return HasMany<Account, $this>
+     */
     public function managedAccounts(): HasMany
     {
         return $this->hasMany(Account::class, 'admin_id');
@@ -76,13 +85,76 @@ class User extends Authenticatable implements FilamentUser, HasTenants, MustVeri
         return $this->belongsTo(Account::class);
     }
 
+    /**
+     * Role of a user the owner added (module 30); the owner has none and may do everything.
+     *
+     * @return BelongsTo<AccountRole, $this>
+     */
+    public function role(): BelongsTo
+    {
+        return $this->belongsTo(AccountRole::class, 'account_role_id');
+    }
+
+    /** A user of the business whom the owner has not turned off or removed. */
+    public function isActiveMember(): bool
+    {
+        return $this->account_id !== null && $this->is_active !== false && $this->removed_at === null;
+    }
+
+    public function isOwner(): bool
+    {
+        return $this->is_owner === true && $this->account_id !== null;
+    }
+
+    /**
+     * May this user do it inside their own account? See Permissions for the names.
+     *
+     * @param  string  $permission  "area.action", a Permissions constant, or several joined with "|" of which one is enough
+     */
+    public function allows(string $permission): bool
+    {
+        if (! $this->isActiveMember()) {
+            return false;
+        }
+        if ($this->isOwner()) {
+            return true;
+        }
+        foreach (explode('|', $permission) as $one) {
+            if ($one === Permissions::ANY) {
+                return true;
+            }
+            foreach ($one === Permissions::LOOKUP ? Permissions::lookups() : [$one] as $p) {
+                [$area, $action] = explode('.', $p) + [1 => ''];
+                if ($this->loadMissing('role')->role?->allows($area, $action)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * What the user may do, for the app: area => actions.
+     *
+     * @return array<string, list<string>>
+     */
+    public function permissions(): array
+    {
+        return match (true) {
+            ! $this->isActiveMember() => [],
+            $this->isOwner() => Permissions::everything(),
+            default => Permissions::clean($this->loadMissing('role')->role->permissions ?? []),
+        };
+    }
+
     public function canAccessPanel(Panel $panel): bool
     {
         if ($panel->getId() === 'admin') {
             return $this->isAdmin();
         }
 
-        return $this->account_id !== null && $this->account !== null && ! $this->account->isSuspended() && $this->account->deletion_requested_at === null;
+        return $this->isActiveMember() && $this->account !== null && ! $this->account->isSuspended() && $this->account->deletion_requested_at === null;
     }
 
     public function getTenants(Panel $panel): Collection
@@ -95,7 +167,11 @@ class User extends Authenticatable implements FilamentUser, HasTenants, MustVeri
         return $tenant instanceof Company && $this->account_id !== null && $tenant->account_id === $this->account_id;
     }
 
-    /** Companies of the user's account. @return \Illuminate\Database\Eloquent\Relations\HasMany<Company, $this> */
+    /**
+     * Companies of the user's account.
+     *
+     * @return HasMany<Company, $this>
+     */
     public function companies(): HasMany
     {
         return $this->hasMany(Company::class, 'account_id', 'account_id');

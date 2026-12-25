@@ -6,6 +6,7 @@ namespace App\Filament\App\Resources\GstRates;
 
 use App\Actions\Masters\GstRateActions;
 use App\Domain\Exceptions\DomainException;
+use App\Filament\App\Support\LimitedResource;
 use App\Filament\Support\Totals;
 use App\Models\GstRate;
 use App\Support\Money;
@@ -27,6 +28,8 @@ use UnitEnum;
 /** GST tax masters: the rates offered on products and bills (T-246). */
 class GstRateResource extends Resource
 {
+    use LimitedResource;
+
     protected static ?string $model = GstRate::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedReceiptPercent;
@@ -42,6 +45,11 @@ class GstRateResource extends Resource
     protected static ?string $pluralModelLabel = 'GST tax masters';
 
     protected static ?string $slug = 'gst-rates';
+
+    public static function roleArea(): string
+    {
+        return 'other_masters';
+    }
 
     public static function form(Schema $schema): Schema
     {

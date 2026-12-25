@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\App\Resources\SalesInvoices\Pages;
 
 use App\Actions\Export\TallySalesExportActions;
+use App\Domain\Access\Access;
 use App\Filament\App\Pages\ImportFlipkart;
 use App\Filament\App\Pages\ImportMeesho;
 use App\Filament\App\Pages\ImportSalesXml;
@@ -32,7 +33,7 @@ class ListSalesInvoices extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('exportTally')->label('Export sales (XML)')->icon(Heroicon::OutlinedArrowDownTray)->color('gray')
+            Action::make('exportTally')->label('Export sales (XML)')->visible(fn (): bool => Access::can('backup.use'))->icon(Heroicon::OutlinedArrowDownTray)->color('gray')
                 ->modalDescription('Posted sales invoices in this period, as an XML file to import in your accounting software (Import → Transactions). Ledgers, stock items and units the invoices use are included.')
                 ->modalSubmitActionLabel('Download')
                 ->schema([
@@ -56,12 +57,12 @@ class ListSalesInvoices extends ListRecords
                         return null;
                     }
                 }),
-            Action::make('importXml')->label('Import sales (XML)')->icon(Heroicon::OutlinedArrowUpTray)->color('gray')
+            Action::make('importXml')->label('Import sales (XML)')->visible(fn (): bool => ImportSalesXml::canAccess())->icon(Heroicon::OutlinedArrowUpTray)->color('gray')
                 ->url(fn (): string => ImportSalesXml::getUrl(['only' => 'sales'])),
             ActionGroup::make([
                 Action::make('importMeesho')->label('Meesho')->icon(Heroicon::OutlinedShoppingBag)->url(fn (): string => ImportMeesho::getUrl()),
                 Action::make('importFlipkart')->label('Flipkart')->icon(Heroicon::OutlinedShoppingBag)->url(fn (): string => ImportFlipkart::getUrl()),
-            ])->label('Import online sales')->icon(Heroicon::OutlinedShoppingBag)->color('gray')->button(),
+            ])->label('Import online sales')->visible(fn (): bool => ImportMeesho::canAccess())->icon(Heroicon::OutlinedShoppingBag)->color('gray')->button(),
             CreateAction::make(),
         ];
     }
