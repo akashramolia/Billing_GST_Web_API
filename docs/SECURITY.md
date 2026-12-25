@@ -69,6 +69,7 @@ Financial and GST data of many businesses lives in one database. A single tenant
 
 - `composer audit` in CI; fail on high/critical.
 - Lock file committed; update monthly.
+- `openspout/openspout` is not installed (`replace` in `composer.json`, T-235). Filament asks for it only for its own `ExportAction`, which we don't use; its 4.x line has an open advisory (GHSA-84qc-g7hh-cwgg). Excel in and out goes through `maatwebsite/excel`. Don't use Filament's `ExportAction`/`ExportBulkAction`; `NoFilamentExcelExportTest` checks this. Never silence an advisory with `audit.ignore`; update or remove the package.
 
 ## 10. Abuse & rate limits
 
