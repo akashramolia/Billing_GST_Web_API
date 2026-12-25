@@ -7,6 +7,7 @@ namespace App\Filament\App\Resources\Products;
 use App\Domain\Inventory\FifoStockService;
 use App\Filament\App\Support\QuickCreate;
 use App\Filament\Support\Totals;
+use App\Models\GstRate;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\Unit;
@@ -57,7 +58,7 @@ class ProductResource extends Resource
                     ->options(fn () => Unit::query()->orderBy('code')->get()->mapWithKeys(fn (Unit $u) => [$u->id => $u->code.' - '.$u->name]))
                     ->default(fn () => Unit::query()->where('code', 'PCS')->value('id')),
                 TextInput::make('hsn_sac')->label('HSN / SAC')->regex('/^\d{4}(\d{2}(\d{2})?)?$/')->maxLength(8),
-                Select::make('gst_rate')->label('GST %')->options(collect(config('billing.gst_rates'))->mapWithKeys(fn ($r) => [$r => $r.'%']))->required()->default('18'),
+                Select::make('gst_rate')->label('GST %')->options(fn ($state) => GstRate::options($state))->required()->default('18'),
             ]),
             Section::make('Rates')->columnSpanFull()->columns(3)->schema([
                 TextInput::make('sales_rate')->numeric()->minValue(0)->prefix('₹'),

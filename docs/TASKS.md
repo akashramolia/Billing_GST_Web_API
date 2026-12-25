@@ -250,9 +250,9 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | T-242 | GST expenses voucher, fixed asset GST voucher | 10 | P1 | Review | 100% | Module 26; ITC on / off per voucher; reverse charge not included |
 | T-243 | GSTR-1 monthly and IFF, GSTR-3B, GSTR-2A / 2B matching | 27 | P1 | Review | 100% | Replaces T-202. JSON files not yet tried on the GST portal |
 | T-244 | Yearly backup, company restore, yearly restore | 20 | P1 | Review | 100% | Replaces T-210. Restore makes a new company, never overwrites |
-| T-245 | E-way bill and e-invoice: generate, cancel, register, print, login details | 23 | P1 | Todo | 0% | Replaces T-203, T-204 |
-| T-246 | GST tax masters: company can choose its GST rates, including 40% | 09 | P1 | Todo | 0% | |
-| T-260 | Import Meesho sales and sales returns (Akash 25 Dec): state-wise merge, returns taken off, B2C small, party "Online Selling Through Meesho", products "Product HSN 6109@5%" | 28 | P1 | Review | 90% | Web + API. Headings are from published guides: check with a real Meesho file. GST 3% (jewellery) is not an allowed rate yet (T-246). App screen not built |
+| T-245 | E-way bill and e-invoice: generate, cancel, register, print, login details | 28 | P1 | Review | 90% | Works with the portals' upload files; not yet tried on the real portals. Direct connection waits for Akash's choice of provider. Replaces T-203, T-204 |
+| T-246 | GST tax masters: company can choose its GST rates, including 40% | 09 | P1 | Review | 100% | Rates used in old data are added per company by the migration |
+| T-260 | Import Meesho sales and sales returns (Akash 25 Dec): state-wise merge, returns taken off, B2C small, party "Online Selling Through Meesho", products "Product HSN 6109@5%" | 30 | P1 | Review | 90% | Web + API. Headings are from published guides: check with a real Meesho file. GST 3% (jewellery) must first be added in GST tax masters. App screen not built |
 | T-200 | Paid plans + Razorpay + trials + limit enforcement | 02, 23 | P2 | Todo | 0% | |
 | T-201 | Multi-user with roles | 23 | P2 | Todo | 0% | |
 | T-202 | GSTR-1 report + JSON export, GSTR-3B summary | 16, 23 | P2 | Done | 100% | Done in T-243 |
@@ -288,7 +288,9 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 
 | Date | Change |
 |---|---|
-| 2026-12-25 | T-260: import of a month of Meesho sales less returns, one B2C small bill per state (module 28). |
+| 2026-12-25 | T-245: e-way bill and e-invoice (new module 28). |
+| 2026-12-25 | T-246: GST tax masters, 40% included (RULES C3, module 09). |
+| 2026-12-25 | T-260: import of a month of Meesho sales less returns, one B2C small bill per state (module 30). |
 | 2026-12-25 | T-244: yearly backup, company restore and yearly restore (module 20). |
 | 2026-12-25 | T-243: GSTR-1 (monthly, IFF, quarterly), GSTR-3B, GSTR-2A / 2B matching, files for the GST portal (module 27). |
 | 2026-12-25 | T-239..T-242: salesmen and salesman-wise report, delivery / purchase challan, proforma, stock voucher, GST expense and fixed asset vouchers (module 26). |

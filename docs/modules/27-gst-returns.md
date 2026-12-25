@@ -14,7 +14,7 @@ Posted sales and credit notes. The GSTIN printed on the bill decides B2B or B2C.
 |---|---|
 | 4A B2B | bills with a GSTIN, per GST rate |
 | 5A B2C large | inter-state bills without GSTIN above ₹1,00,000 |
-| 7 B2C small | other bills without GSTIN per place of supply and rate, less their credit notes; Meesho bills always (module 28) |
+| 7 B2C small | other bills without GSTIN per place of supply and rate, less their credit notes; Meesho bills always (module 30) |
 | 9B notes | registered; unregistered only when the bill was B2C large |
 | 8 nil | lines with GST 0%. The books don't tell nil rated, exempt and non-GST apart, so all go under nil rated |
 | 12 HSN | B2B and B2C apart, less credit notes; services as unit NA without quantity |

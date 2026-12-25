@@ -186,7 +186,7 @@ it('saves nothing when a row can not be used', function (array $row, string $mes
         ->and(Voucher::query()->count())->toBe(0)->and(Ledger::query()->where('name', MeeshoImporter::PARTY)->exists())->toBeFalse();
 })->with([
     'unknown state' => [['Atlantis', 6109, 5, 1, 100.00, 5.00], 'row 3: state "Atlantis" is not known'],
-    'rate not allowed' => [['Gujarat', 7117, 3, 1, 100.00, 3.00], 'row 3: GST 3% is not a rate'],
+    'rate not allowed' => [['Gujarat', 7117, 3, 1, 100.00, 3.00], 'row 3: GST 3% is not in your GST tax masters'],
     'not a number' => [['Gujarat', 6109, 5, 1, 100.00, 5.00, ['total_taxable_sale_value' => 'abc']], 'row 3'],
     'other month' => [['Gujarat', 6109, 5, 1, 100.00, 5.00, ['month_number' => 10]], 'marked October, but you chose November 2026'],
 ]);

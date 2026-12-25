@@ -10,6 +10,7 @@ use App\Actions\Masters\SalesmanActions;
 use App\Domain\Exceptions\DomainException;
 use App\Enums\PartyType;
 use App\Models\AccountGroup;
+use App\Models\GstRate;
 use App\Models\ProductCategory;
 use App\Models\Unit;
 use Filament\Forms\Components\Select;
@@ -43,7 +44,7 @@ final class QuickCreate
                     ->options(fn () => Unit::query()->orderBy('code')->get()->mapWithKeys(fn (Unit $u) => [$u->id => $u->code.' - '.$u->name]))
                     ->default(fn () => Unit::query()->where('code', 'PCS')->value('id')),
                 TextInput::make('hsn_sac')->label('HSN / SAC')->regex('/^\d{4}(\d{2}(\d{2})?)?$/')->maxLength(8),
-                Select::make('gst_rate')->label('GST %')->options(collect(config('billing.gst_rates'))->mapWithKeys(fn ($r) => [$r => $r.'%']))->required()->default('18'),
+                Select::make('gst_rate')->label('GST %')->options(fn () => GstRate::options())->required()->default('18'),
                 TextInput::make('sales_rate')->numeric()->minValue(0)->prefix('₹'),
                 TextInput::make('purchase_rate')->numeric()->minValue(0)->prefix('₹'),
             ])

@@ -29,8 +29,8 @@ use Illuminate\Support\Facades\DB;
 final class BackupData
 {
     /** Tables in the order they are restored. */
-    public const TABLES = ['units', 'account_groups', 'product_categories', 'products', 'salesmen', 'financial_years', 'voucher_series', 'ledgers',
-        'vouchers', 'voucher_items', 'ledger_entries', 'bill_references', 'stock_movements', 'month_locks'];
+    public const TABLES = ['units', 'account_groups', 'product_categories', 'products', 'salesmen', 'financial_years', 'voucher_series', 'gst_rates', 'ledgers',
+        'vouchers', 'voucher_items', 'ledger_entries', 'bill_references', 'stock_movements', 'month_locks', 'eway_bills', 'e_invoices'];
 
     /** @var array<int, array{0: string, 1: string}>|null ledger id => opening balance and side at the start of the year */
     private ?array $openings = null;
@@ -84,8 +84,8 @@ final class BackupData
         return match ($table) {
             'voucher_items' => $own->join('vouchers', 'vouchers.id', '=', 'voucher_items.voucher_id')->where('vouchers.company_id', $company)
                 ->when($year, fn (Builder $q) => $q->where('vouchers.financial_year_id', $year?->id))->select('voucher_items.*'),
-            'bill_references' => $own->when($year, fn (Builder $q) => $q->join('vouchers', 'vouchers.id', '=', 'bill_references.voucher_id')
-                ->where('vouchers.financial_year_id', $year?->id))->select('bill_references.*'),
+            'bill_references', 'eway_bills', 'e_invoices' => $own->when($year, fn (Builder $q) => $q->join('vouchers', 'vouchers.id', '=', $table.'.voucher_id')
+                ->where('vouchers.financial_year_id', $year?->id))->select($table.'.*'),
             // Products may use the built-in units (no company) as well as the company's own.
             'units' => DB::table('units')->where(fn (Builder $q) => $q->where('company_id', $company)->orWhereNull('company_id'))->orderBy('id')->select('units.*', DB::raw('company_id is null as is_global')),
             'financial_years' => $own->when($year, fn (Builder $q) => $q->where('id', $year?->id)),

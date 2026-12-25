@@ -102,6 +102,9 @@ final class ReportRegistry
             'debit-note-register' => fn () => new DayBook('debit_note', 'debit-note-register', 'Debit Note Register'),
             'gst-output-register' => fn () => new GstRegister,
             'gst-itc-register' => fn () => new GstRegister(input: true),
+            // E-way bills and e-invoices (module 28)
+            'eway-bill-register' => fn () => new PortalRegister(eway: true),
+            'e-invoice-register' => fn () => new PortalRegister(eway: false),
             // GST returns (module 27)
             'gstr-1' => fn () => new Gstr1Report,
             'gstr-3b' => fn () => new Gstr3bReport,

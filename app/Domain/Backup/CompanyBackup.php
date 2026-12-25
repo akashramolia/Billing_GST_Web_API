@@ -36,6 +36,7 @@ final class CompanyBackup
         'product-categories' => 'product_categories',
         'products' => 'products',
         'salesmen' => 'salesmen',
+        'gst-tax-masters' => 'gst_rates',
         'financial-years' => 'financial_years',
         'voucher-series' => 'voucher_series',
         'vouchers' => 'vouchers',
@@ -43,6 +44,8 @@ final class CompanyBackup
         'ledger-entries' => 'ledger_entries',
         'bill-references' => 'bill_references',
         'stock-movements' => 'stock_movements',
+        'e-way-bills' => 'eway_bills',
+        'e-invoices' => 'e_invoices',
     ];
 
     /** Builds the ZIP on the local disk and returns its path there. */

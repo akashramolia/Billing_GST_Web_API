@@ -1,4 +1,4 @@
-# 28 — Meesho sales and returns import
+# 30 — Meesho sales and returns import
 
 Asked by Akash on 25 Dec 2026: "I want to import meesho sales and sales return excel file. Import as B2C small. In that First merge all
 entry state wise and need to reduce sales return from sales. Then in ledger party name Online Selling Through Meesho, product name like
@@ -20,7 +20,7 @@ when there). **The headings come from published guides, not yet from a real file
 4. Where returns are more than sales for a state, HSN and rate, the difference is a **credit note** (a bill can not be minus).
    GSTR-1 then shows the minus in table 7.
 5. GST is worked out on the merged taxable value. A difference under ₹1 from the files is kept as round-off, so the party owes what the files say.
-6. Any row that can not be used (unknown state, GST rate not allowed, not a number) stops the whole month, so a month is never half in the books.
+6. Any row that can not be used (unknown state, GST rate not in GST tax masters, not a number) stops the whole month, so a month is never half in the books.
    Rows of another GSTIN are left out with a note.
 7. Same month again: states already in the books are skipped. Delete a bill to import it again.
 8. Numbers come from their own series (`MS/…`, credit notes `MSR/…`), so the company's own bill numbers have no gaps.

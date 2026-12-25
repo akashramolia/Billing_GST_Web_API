@@ -167,6 +167,7 @@
     {{-- The totals box is one row, so it never splits across pages; it sits on the footer of the last page. --}}
     <tr id="pdf-end">
         <td colspan="{{ $cols }}" style="padding:0; border-left:none">
+            @include('pdf.invoices._einvoice')
             <table class="bt">
                 <tr>
                     <td style="width:62%; padding:0" class="br">

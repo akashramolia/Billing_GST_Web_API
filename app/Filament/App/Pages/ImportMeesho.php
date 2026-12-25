@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use UnitEnum;
 
-/** A month of Meesho sales less returns, state-wise, with a preview before anything is saved (module 28, T-260, Akash 25 Dec). */
+/** A month of Meesho sales less returns, state-wise, with a preview before anything is saved (module 30, T-260, Akash 25 Dec). */
 class ImportMeesho extends Page implements HasForms
 {
     use InteractsWithForms;

@@ -12,7 +12,7 @@ use PhpOffice\PhpSpreadsheet\Reader\Xlsx;
 use Throwable;
 
 /**
- * Reads one Excel file of Meesho's GST report: tcs_sales or tcs_sales_return (module 28). Columns are found by their
+ * Reads one Excel file of Meesho's GST report: tcs_sales or tcs_sales_return (module 30). Columns are found by their
  * heading, so their order and any extra columns do not matter. Buyer and order details are not kept.
  */
 final class MeeshoFile

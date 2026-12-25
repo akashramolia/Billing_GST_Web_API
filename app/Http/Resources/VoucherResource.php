@@ -17,7 +17,7 @@ class VoucherResource extends JsonResource
     /** Relations the detail endpoints load so the app can show names, not just ids. */
     public const DETAIL_RELATIONS = [
         'items.product', 'items.ledger', 'items.unit', 'party.state', 'cashBankLedger', 'mainLedger',
-        'placeOfSupply', 'originalVoucher', 'entries.ledger', 'tallyLink', 'salesman', 'billedIn', 'sources',
+        'placeOfSupply', 'originalVoucher', 'entries.ledger', 'tallyLink', 'salesman', 'billedIn', 'sources', 'eInvoice', 'ewayBill',
     ];
 
     public function toArray(Request $request): array
@@ -53,6 +53,9 @@ class VoucherResource extends JsonResource
             // The bill made from this challan or proforma, and the challans a bill was made from (module 26).
             'billed_in' => $this->whenLoaded('billedIn', fn () => $this->billedIn === null ? null : self::brief($this->billedIn)),
             'sources' => $this->whenLoaded('sources', fn () => $this->sources->map(self::brief(...))->all()),
+            // Module 28: numbers of the GST portals.
+            'e_invoice' => $this->whenLoaded('eInvoice', fn () => $this->eInvoice === null ? null : ['id' => $this->eInvoice->id, 'status' => $this->eInvoice->status, 'irn' => $this->eInvoice->irn, 'ack_no' => $this->eInvoice->ack_no]),
+            'eway_bill' => $this->whenLoaded('ewayBill', fn () => $this->ewayBill === null ? null : ['id' => $this->ewayBill->id, 'status' => $this->ewayBill->status, 'number' => $this->ewayBill->number, 'valid_until' => $this->ewayBill->valid_until?->toIso8601String()]),
             'billing_name' => $this->billing_name,
             'billing_address' => $this->billing_address,
             'billing_gstin' => $this->billing_gstin,
@@ -65,7 +68,7 @@ class VoucherResource extends JsonResource
             'is_interstate' => $this->is_interstate,
             'reverse_charge' => $this->reverse_charge,
             'itc_eligible' => $this->itc_eligible,
-            // "meesho" on a monthly state-wise bill of marketplace sales (module 28).
+            // "meesho" on a monthly state-wise bill of marketplace sales (module 30).
             'sales_channel' => $this->sales_channel,
             'payment_terms' => $this->payment_terms,
             'credit_days' => $this->credit_days,

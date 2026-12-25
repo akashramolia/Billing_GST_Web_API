@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Backup;
 
+use App\Domain\Accounting\CompanyProvisioner;
 use App\Domain\Exceptions\DomainException;
 use App\Domain\Inventory\FifoStockService;
 use App\Models\Company;
@@ -38,7 +39,11 @@ final class CompanyRestore
         'ledger_entries' => ['financial_year_id' => 'financial_years', 'voucher_id' => 'vouchers', 'ledger_id' => 'ledgers'],
         'bill_references' => ['ledger_id' => 'ledgers', 'voucher_id' => 'vouchers', 'against_id' => 'bill_references'],
         'stock_movements' => ['product_id' => 'products', 'voucher_id' => 'vouchers', 'voucher_item_id' => 'voucher_items'],
+        'eway_bills' => ['voucher_id' => 'vouchers'],
+        'e_invoices' => ['voucher_id' => 'vouchers'],
     ];
+
+    private const NEWER = ['gst_rates', 'eway_bills', 'e_invoices'];
 
     private const CHUNK = 300;
 
@@ -109,6 +114,14 @@ final class CompanyRestore
                 $company->save();
 
                 foreach (BackupData::TABLES as $table) {
+                    // Tables that came after the first backups: such a file gets the usual GST rates and nothing else.
+                    if (in_array($table, self::NEWER, true) && ! isset($manifest['files']["data/{$table}.ndjson"])) {
+                        if ($table === 'gst_rates') {
+                            $this->current->runAs($company, CompanyProvisioner::createGstRates(...));
+                        }
+
+                        continue;
+                    }
                     $this->table($zip, $table, $company, $user);
                 }
                 $settings = is_string($manifest['company']['settings'] ?? null) ? (array) json_decode($manifest['company']['settings'], true) : [];

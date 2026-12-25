@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 return [
-    // GST slabs allowed on products and voucher lines (RULES C3). Strings to avoid float.
-    'gst_rates' => ['0', '5', '12', '18', '28'],
+    // GST rates a new company starts with; each company keeps its own list in GST tax masters (T-246). Strings to avoid float.
+    'gst_rates' => ['0', '5', '12', '18', '28', '40'],
 
     'default_settings' => [
         'round_off' => true,
@@ -25,6 +25,9 @@ return [
 
     // Who may unlock a locked month (T-227): 'owner' = the business itself and Aristo admins (Akash 25 Dec), 'admin' = Aristo platform/group admin only.
     'month_unlock_by' => 'owner',
+
+    // An e-way bill is needed for goods worth more than this (rupees); some states set a higher limit inside the state.
+    'eway_bill_above' => '50000',
 
     'share_link_days' => 7,
 

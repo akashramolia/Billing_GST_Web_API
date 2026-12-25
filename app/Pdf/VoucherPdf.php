@@ -8,6 +8,7 @@ use App\Enums\VoucherType;
 use App\Exports\ReportExporter;
 use App\Models\BillReference;
 use App\Models\Company;
+use App\Models\EInvoice;
 use App\Models\Voucher;
 use App\Models\VoucherItem;
 use App\Support\Money;
@@ -26,7 +27,7 @@ final class VoucherPdf
     /** @return array<string, mixed> */
     public function viewData(Company $company, Voucher $voucher, string $copy = 'original'): array
     {
-        $voucher->loadMissing(['items.unit', 'items.ledger', 'items.product', 'party.state', 'placeOfSupply', 'originalVoucher', 'sources', 'cashBankLedger']);
+        $voucher->loadMissing(['items.unit', 'items.ledger', 'items.product', 'party.state', 'placeOfSupply', 'originalVoucher', 'sources', 'cashBankLedger', 'eInvoice', 'ewayBill']);
         $company->loadMissing('state');
         // Charges after tax on a bill from Tally are printed under the tax, not as items (module 24).
         [$charges, $items] = $voucher->items->partition(fn (VoucherItem $i) => $i->isOtherCharge($voucher));
@@ -84,6 +85,8 @@ final class VoucherPdf
             'logo' => $this->dataUri($company->logo_path),
             'signature' => $this->dataUri($company->signature_path),
             'qr' => $this->qr($company, $voucher),
+            // The portal's signed QR code; large, because it holds about a thousand letters (module 28).
+            'irnQr' => $voucher->eInvoice?->status === EInvoice::ACTIVE && $voucher->eInvoice->signed_qr ? QrImage::dataUri($voucher->eInvoice->signed_qr, 4) : null,
             'hsn' => array_values($hsn),
             'words' => Money::inWords($voucher->grand_total),
             'm' => fn ($v) => Money::format($v),

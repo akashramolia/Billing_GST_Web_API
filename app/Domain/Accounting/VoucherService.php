@@ -8,6 +8,7 @@ use App\Domain\Exceptions\DomainException;
 use App\Domain\Gst\GstCalculator;
 use App\Domain\Gst\LineInput;
 use App\Domain\Gst\LineResult;
+use App\Domain\Gst\Portal\PortalDocuments;
 use App\Domain\TallySync\TallyOutbox;
 use App\Enums\DrCr;
 use App\Enums\GroupNature;
@@ -18,6 +19,7 @@ use App\Models\AccountGroup;
 use App\Models\BillReference;
 use App\Models\Company;
 use App\Models\FinancialYear;
+use App\Models\GstRate;
 use App\Models\Ledger;
 use App\Models\Product;
 use App\Models\Salesman;
@@ -43,6 +45,7 @@ final class VoucherService
         private readonly VoucherNumberService $numbers,
         private readonly MonthLockService $monthLocks,
         private readonly TallyOutbox $tally,
+        private readonly PortalDocuments $portal,
     ) {}
 
     /**
@@ -109,6 +112,7 @@ final class VoucherService
         }
         $this->tally->assertEditable($voucher);
         $this->assertNotBilled($voucher);
+        $this->portal->assertChangeable($voucher);
         if ($in->mirror === null && $voucher->items->contains(fn (VoucherItem $i) => $i->isOtherCharge($voucher))) {
             throw new DomainException('This bill came from Tally with extra charges, which cannot be edited here. Cancel it and make a new one instead.', 'VALIDATION_FAILED');
         }
@@ -150,6 +154,7 @@ final class VoucherService
         }
         $this->tally->assertEditable($voucher);
         $this->assertNotBilled($voucher);
+        $this->portal->assertChangeable($voucher);
         $fy = $voucher->financialYear()->firstOrFail();
         if ($fy->is_locked) {
             throw DomainException::fyLocked($fy->label);
@@ -181,6 +186,7 @@ final class VoucherService
     {
         $this->tally->assertEditable($voucher);
         $this->assertNotBilled($voucher);
+        $this->portal->assertDeletable($voucher);
         $fy = $voucher->financialYear()->firstOrFail();
         if ($fy->is_locked) {
             throw DomainException::fyLocked($fy->label);
@@ -806,14 +812,9 @@ final class VoucherService
         }
     }
 
+    /** A rate of the company's GST tax masters (T-246). An inactive one still works on old bills and products. */
     public static function isAllowedRate(string $rate): bool
     {
-        foreach (config('billing.gst_rates') as $allowed) {
-            if (Money::of($rate)->isEqualTo(Money::of((string) $allowed))) {
-                return true;
-            }
-        }
-
-        return false;
+        return GstRate::query()->where('rate', Money::str($rate))->exists() && Money::of($rate)->isEqualTo(Money::str($rate));
     }
 }

@@ -32,7 +32,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * A month of Meesho sales less sales returns (module 28, T-260, Akash 25 Dec): all orders are added up state-wise per
+ * A month of Meesho sales less sales returns (module 30, T-260, Akash 25 Dec): all orders are added up state-wise per
  * HSN and GST rate, and each state becomes one sales bill of the party "Online Selling Through Meesho" with products
  * "Product HSN 6109@5%". It is B2C small in GSTR-1. Where more came back than was sold, the difference is a credit note.
  * Nothing is saved until every row of both files is understood, so a month is never half in the books.
@@ -160,7 +160,7 @@ final class MeeshoImporter
 
         $problems = array_merge($sales->problems, $returns->problems ?? []);
         $notes = [];
-        $states = $lines = $unknown = $badRates = [];
+        $states = $lines = $unknown = $badRates = $rateOk = [];
         $files = ['sales' => [$sales, 'Sales file'], 'returns' => [$returns, 'Return file']];
         foreach ($files as $kind => [$file, $label]) {
             $otherGstin = [];
@@ -180,8 +180,8 @@ final class MeeshoImporter
 
                     continue;
                 }
-                if (! VoucherService::isAllowedRate($r['rate'])) {
-                    $badRates[$r['rate']] ??= "{$label}, row {$r['row']}: GST {$r['rate']}% is not a rate you can use here yet.";
+                if (! ($rateOk[$r['rate']] ??= VoucherService::isAllowedRate($r['rate']))) {
+                    $badRates[$r['rate']] ??= "{$label}, row {$r['row']}: GST {$r['rate']}% is not in your GST tax masters. Add it there first.";
 
                     continue;
                 }

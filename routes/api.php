@@ -10,13 +10,17 @@ use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BackupExportController;
 use App\Http\Controllers\Api\V1\BankStatementController;
 use App\Http\Controllers\Api\V1\CompanyController;
+use App\Http\Controllers\Api\V1\EInvoiceController;
+use App\Http\Controllers\Api\V1\EwayBillController;
 use App\Http\Controllers\Api\V1\FinancialYearController;
 use App\Http\Controllers\Api\V1\GroupController;
+use App\Http\Controllers\Api\V1\GstRateController;
 use App\Http\Controllers\Api\V1\GstStatementController;
 use App\Http\Controllers\Api\V1\ImportController;
 use App\Http\Controllers\Api\V1\LedgerController;
 use App\Http\Controllers\Api\V1\LookupController;
 use App\Http\Controllers\Api\V1\MonthLockController;
+use App\Http\Controllers\Api\V1\PortalLoginController;
 use App\Http\Controllers\Api\V1\ProductController;
 use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\RestoreController;
@@ -27,6 +31,7 @@ use App\Http\Controllers\Api\V1\VoucherController;
 use App\Http\Resources\ApiResponse;
 use App\Models\AccountGroup;
 use App\Models\Company;
+use App\Models\PortalLogin;
 use App\Models\Product;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -172,6 +177,10 @@ Route::name('api.')->group(function () {
             Route::get('products/{product}/audit', fn (Company $company, Product $product) => ApiResponse::data(AuditTrail::present($product)));
             Route::get('stock', [ProductController::class, 'stock']);
 
+            Route::get('gst-rates', [GstRateController::class, 'index']);
+            Route::post('gst-rates', [GstRateController::class, 'store']);
+            Route::put('gst-rates/{gstRate}', [GstRateController::class, 'update']);
+            Route::delete('gst-rates/{gstRate}', [GstRateController::class, 'destroy']);
             Route::get('salesmen', [SalesmanController::class, 'index']);
             Route::post('salesmen', [SalesmanController::class, 'store']);
             Route::put('salesmen/{salesman}', [SalesmanController::class, 'update']);
@@ -218,6 +227,24 @@ Route::name('api.')->group(function () {
             Route::get('gst-statements', [GstStatementController::class, 'index']);
             Route::post('gst-statements', [GstStatementController::class, 'store'])->middleware('throttle:exports');
             Route::delete('gst-statements/{gstStatement}', [GstStatementController::class, 'destroy']);
+
+            // E-way bills and e-invoices (module 28).
+            Route::get('eway-bills', [EwayBillController::class, 'index']);
+            Route::get('eway-bills/pending', [EwayBillController::class, 'pending']);
+            Route::post('eway-bills', [EwayBillController::class, 'store']);
+            Route::post('eway-bills/file', [EwayBillController::class, 'file'])->middleware('throttle:exports');
+            Route::post('eway-bills/{ewayBill}/number', [EwayBillController::class, 'number']);
+            Route::post('eway-bills/{ewayBill}/cancel', [EwayBillController::class, 'cancel']);
+            Route::get('eway-bills/{ewayBill}/pdf', [EwayBillController::class, 'pdf'])->middleware('throttle:exports');
+            Route::get('e-invoices', [EInvoiceController::class, 'index']);
+            Route::get('e-invoices/pending', [EInvoiceController::class, 'pending']);
+            Route::post('e-invoices', [EInvoiceController::class, 'store']);
+            Route::post('e-invoices/file', [EInvoiceController::class, 'file'])->middleware('throttle:exports');
+            Route::post('e-invoices/import', [EInvoiceController::class, 'import'])->middleware('throttle:exports');
+            Route::post('e-invoices/{eInvoice}/cancel', [EInvoiceController::class, 'cancel']);
+            Route::get('portal-logins', [PortalLoginController::class, 'index']);
+            Route::put('portal-logins/{service}', [PortalLoginController::class, 'update'])->whereIn('service', array_keys(PortalLogin::SERVICES));
+            Route::delete('portal-logins/{service}', [PortalLoginController::class, 'destroy'])->whereIn('service', array_keys(PortalLogin::SERVICES));
 
             Route::post('restores', [RestoreController::class, 'store'])->middleware('throttle:exports');
             Route::post('restores/{restore}/start', [RestoreController::class, 'start'])->whereNumber('restore')->middleware('throttle:exports');

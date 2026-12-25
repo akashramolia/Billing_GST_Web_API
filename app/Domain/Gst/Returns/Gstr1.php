@@ -115,7 +115,7 @@ final class Gstr1
                     }
                 } elseif ($table !== null) {
                     $this->tables[$table][] = [
-                        'voucher_id' => $v->id, 'gstin' => $gstin, 'party' => $v->billing_name ?? $v->party->name ?? 'Cash',
+                        'voucher_id' => $v->id, 'voucher_type' => $v->voucher_type->value, 'gstin' => $gstin, 'party' => $v->billing_name ?? $v->party->name ?? 'Cash',
                         'number' => $v->voucher_number, 'date' => $v->date->toDateString(), 'pos' => $pos,
                         'value' => (string) $v->grand_total, 'reverse_charge' => (bool) $v->reverse_charge, 'rate' => (string) $rate,
                     ] + array_map(fn ($a): string => Money::str($a), $sum);
@@ -174,7 +174,7 @@ final class Gstr1
         }
     }
 
-    /** GSTIN printed on the bill, else the party's own. A marketplace bill (module 28) adds up sales to unregistered buyers, so it has none. */
+    /** GSTIN printed on the bill, else the party's own. A marketplace bill (module 30) adds up sales to unregistered buyers, so it has none. */
     public static function gstin(Voucher $v): ?string
     {
         if ($v->sales_channel !== null) {
