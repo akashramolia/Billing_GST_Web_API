@@ -30,9 +30,15 @@ class TallyConnection extends Model
 
     public const PAUSED = 'paused';
 
+    /** The Windows connector's connection. */
+    public const PURPOSE_SYNC = 'sync';
+
+    /** Lives only while an XML file is read (BooksXmlImporter). */
+    public const PURPOSE_FILE = 'file';
+
     protected $guarded = ['id', 'company_id'];
 
-    protected $attributes = ['status' => self::OFF];
+    protected $attributes = ['status' => self::OFF, 'purpose' => self::PURPOSE_SYNC];
 
     protected $hidden = ['pair_code_hash', 'token_hash'];
 
