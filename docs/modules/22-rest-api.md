@@ -71,6 +71,12 @@ Every app request should send `X-App-Platform: android|ios` and `X-App-Version: 
 ### GSTR-2A / 2B files (T-243, module 27), under `/companies/{company}/gst-statements`
 `GET` lists the uploaded months. `POST` multipart `kind=2a|2b`, `file`, optional `month=YYYY-MM` (used when the file names none) → `{id, kind, month, file_name, lines_count}`; replaces the same month. `DELETE /{id}`. The comparison is the report `gstr-2a` / `gstr-2b`.
 
+### Purchase bill from PDF (T-247, module 28), under `/companies/{company}/purchases/from-pdf`
+Nothing is stored before `save`; the app keeps the draft and sends it back.
+- `POST /` multipart `file` (PDF): `data` = draft: `client_uuid`, `supplier {name, gstin, address, pincode}`, `bill_no`, `bill_date`, `date`, `items[] {name, bill_name, description, hsn_sac, unit_id, charge, qty, rate, discount_pct, gst_rate}`, `printed {total, igst, cgst}`, `buyer_gstins`; `meta.check` = `lines[] {taxable, tax, total, product_id}`, `totals {qty, taxable, cgst, sgst, igst, round_off, total}`, `matches` (true / false / null = no total printed), `supplier_id`, `problems[]` (stop the save), `warnings[]`, `voucher_id` (already in the books). `product_id` / `supplier_id` null = added on save.
+- `POST /check` the changed draft: same answer.
+- `POST /save` the draft: the purchase (201; 200 when that `client_uuid` is already saved). Error codes: `BILL_SCANNED`, `BILL_LOCKED`, `BILL_UNREADABLE`, `BILL_EMPTY`, `DUPLICATE_BILL`, `VALIDATION_FAILED`.
+
 ### Bank statements (T-231, module 25), under `/companies/{company}/bank-statements`
 Only while an admin has the subscriber open (impersonation token); everyone else gets `403 FORBIDDEN`. Show the option when the user object has `can_import_bank_statements: true`.
 

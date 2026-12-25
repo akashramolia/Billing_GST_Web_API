@@ -28,7 +28,7 @@ End clients of a subscriber (their customers/suppliers) **never log in**. They o
 | API auth | Laravel Sanctum personal access tokens | Simple, mobile friendly |
 | Money math | `brick/math` (BigDecimal) — **never PHP float** | Accuracy rule |
 | PDF | `barryvdh/laravel-dompdf` | Pure PHP, works on shared hosting |
-| Reading PDFs | `prinsfrank/pdfparser` (MIT) | Bank statements (module 25). Pure PHP, opens password-protected files (RC4, AES) and gives the place of each word |
+| Reading PDFs | `prinsfrank/pdfparser` (MIT) | Bank statements (module 25), supplier bills (module 28). Pure PHP, opens password-protected files (RC4, AES) and gives the place of each word |
 | Excel export / import | `maatwebsite/excel` (PhpSpreadsheet) | XLSX in/out |
 | Audit trail | `owen-it/laravel-auditing` or `spatie/laravel-activitylog` | Voucher create/edit/cancel history |
 | Backups | `spatie/laravel-backup` + Hostinger daily backup | Daily DB + storage backup |
