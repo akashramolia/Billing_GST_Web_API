@@ -50,7 +50,7 @@ class Plans extends Page
             'current' => $account->plan,
             'plans' => $plans,
             'groupPlans' => Plan::query()->where('is_active', true)->where('audience', Plan::GROUP_ADMIN)->orderBy('sort')->get(),
-            'used' => ['companies' => $account->companies()->count(), 'users' => $account->users()->count()],
+            'used' => ['companies' => $account->companies()->count(), 'users' => $account->userCount()],
             'rows' => [
                 'Price' => $plans->map(fn (Plan $p): string => $p->priceText()),
                 'Companies' => $plans->map($limit('max_companies')),

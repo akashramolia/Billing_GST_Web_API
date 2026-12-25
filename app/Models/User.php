@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Domain\Access\Permissions;
+use App\Domain\Saas\SubscriberAdmin;
+use App\Support\Tenancy\CurrentCompany;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Models\Contracts\HasTenants;
@@ -14,7 +16,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -43,7 +44,7 @@ class User extends Authenticatable implements FilamentUser, HasTenants, MustVeri
         ];
     }
 
-    public const TURNED_OFF = 'Your login has been turned off. Contact the owner of the business.';
+    public const TURNED_OFF = 'Your login has been turned off.';
 
     public const NO_COMPANY = 'No company is assigned to you yet. Ask the owner of the business.';
 
@@ -100,24 +101,71 @@ class User extends Authenticatable implements FilamentUser, HasTenants, MustVeri
     }
 
     /**
-     * Role of a user the owner added (module 30); the owner has none and may do everything.
+     * Subscribers this person works for because their owner added them, with a role in each (module 30).
      *
-     * @return BelongsTo<AccountRole, $this>
+     * @return HasMany<AccountMember, $this>
      */
-    public function role(): BelongsTo
+    public function memberships(): HasMany
     {
-        return $this->belongsTo(AccountRole::class, 'account_role_id');
+        return $this->hasMany(AccountMember::class);
     }
 
-    /** A user of the business whom the owner has not turned off or removed. */
-    public function isActiveMember(): bool
+    /** The login itself: not turned off (admins) and not removed. */
+    public function isActiveLogin(): bool
     {
-        return $this->account_id !== null && $this->is_active !== false && $this->removed_at === null;
+        return $this->is_active !== false && $this->removed_at === null;
     }
 
-    public function isOwner(): bool
+    /** Owns a subscriber account, whatever company is open now. */
+    public function hasOwnAccount(): bool
     {
         return $this->is_owner === true && $this->account_id !== null;
+    }
+
+    /**
+     * The subscriber this request is about: that of the open company; without one the person's own account,
+     * else the first they work for. Admins of the platform have none.
+     */
+    public function contextAccount(): ?Account
+    {
+        if ($this->is_platform_admin && $this->account_id === null) {
+            return null;
+        }
+        $company = app(CurrentCompany::class)->get();
+        if ($company !== null && $company->account_id !== $this->account_id) {
+            return $company->account;
+        }
+
+        return $this->account ?? $this->activeMemberships()->first()?->account;
+    }
+
+    /** Owner of the subscriber this request is about. */
+    public function isOwner(): bool
+    {
+        return $this->hasOwnAccount() && $this->contextAccount()?->id === $this->account_id;
+    }
+
+    /** Role in the subscriber this request is about; null for its owner. */
+    public function contextRole(): ?AccountRole
+    {
+        return $this->isOwner() ? null : $this->activeMemberships()->firstWhere('account_id', $this->contextAccount()?->id)?->role;
+    }
+
+    /** @return Collection<int, AccountMember> */
+    public function activeMemberships(): Collection
+    {
+        // An admin logged in as an owner sees only the subscriber they manage, not where else the owner works.
+        if ($this->isImpersonated()) {
+            return collect();
+        }
+
+        return $this->loadMissing(['memberships.role', 'memberships.account'])->memberships
+            ->filter(fn (AccountMember $m): bool => $m->is_active && $m->account !== null && $m->account->isOpen())->values()->toBase();
+    }
+
+    private function isImpersonated(): bool
+    {
+        return auth()->id() === $this->id && SubscriberAdmin::currentImpersonator() !== null;
     }
 
     /**
@@ -127,11 +175,15 @@ class User extends Authenticatable implements FilamentUser, HasTenants, MustVeri
      */
     public function allows(string $permission): bool
     {
-        if (! $this->isActiveMember()) {
+        if (! $this->isActiveLogin()) {
             return false;
         }
         if ($this->isOwner()) {
             return true;
+        }
+        $role = $this->contextRole();
+        if ($role === null) {
+            return false;
         }
         foreach (explode('|', $permission) as $one) {
             if ($one === Permissions::ANY) {
@@ -139,7 +191,7 @@ class User extends Authenticatable implements FilamentUser, HasTenants, MustVeri
             }
             foreach ($one === Permissions::LOOKUP ? Permissions::lookups() : [$one] as $p) {
                 [$area, $action] = explode('.', $p) + [1 => ''];
-                if ($this->loadMissing('role')->role?->allows($area, $action)) {
+                if ($role->allows($area, $action)) {
                     return true;
                 }
             }
@@ -156,9 +208,9 @@ class User extends Authenticatable implements FilamentUser, HasTenants, MustVeri
     public function permissions(): array
     {
         return match (true) {
-            ! $this->isActiveMember() => [],
+            ! $this->isActiveLogin() => [],
             $this->isOwner() => Permissions::everything(),
-            default => Permissions::clean($this->loadMissing('role')->role->permissions ?? []),
+            default => Permissions::clean($this->contextRole()->permissions ?? []),
         };
     }
 
@@ -168,12 +220,13 @@ class User extends Authenticatable implements FilamentUser, HasTenants, MustVeri
             return $this->isAdmin();
         }
 
-        return $this->isActiveMember() && $this->account !== null && ! $this->account->isSuspended() && $this->account->deletion_requested_at === null;
+        // Admins of the platform have a panel of their own.
+        return $this->isActiveLogin() && ($this->account?->isOpen() ?? ! $this->is_platform_admin);
     }
 
     public function getTenants(Panel $panel): Collection
     {
-        return $this->accessibleCompanies()->orderBy('id')->get();
+        return $this->accessibleCompanies()->with('account')->orderBy('name')->get();
     }
 
     public function canAccessTenant(Model $tenant): bool
@@ -182,24 +235,15 @@ class User extends Authenticatable implements FilamentUser, HasTenants, MustVeri
     }
 
     /**
-     * Companies the user may open: the owner all of the account, anyone else only those assigned to them (T-276).
+     * Companies the user may open: all of the account they own, and those assigned to them by other subscribers (T-279).
      * Every check of "may this user open this company?" goes through here.
      *
      * @return Builder<Company>
      */
     public function accessibleCompanies(): Builder
     {
-        return Company::query()->where('companies.account_id', $this->account_id ?? 0)
-            ->when(! $this->isOwner(), fn (Builder $q) => $q->whereIn('companies.id', $this->assignedCompanies()->select('companies.id')));
-    }
-
-    /**
-     * Companies the owner assigned to a user they added. Empty for the owner, who needs none.
-     *
-     * @return BelongsToMany<Company, $this>
-     */
-    public function assignedCompanies(): BelongsToMany
-    {
-        return $this->belongsToMany(Company::class)->orderBy('name');
+        return Company::query()->where(fn (Builder $q) => $q
+            ->where('companies.account_id', $this->hasOwnAccount() ? $this->account_id : 0)
+            ->orWhereHas('members', fn (Builder $m) => $m->whereKey($this->activeMemberships()->pluck('id')->all())));
     }
 }

@@ -6,12 +6,15 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\Masters\CompanyActions;
 use App\Domain\Exceptions\DomainException;
+use App\Domain\Saas\PlanGate;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ApiResponse;
 use App\Http\Resources\CompanyResource;
 use App\Models\Company;
+use App\Models\User;
 use App\Pdf\InvoiceDesigns;
 use App\Pdf\UpiQr;
+use App\Support\Tenancy\CurrentCompany;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -44,9 +47,24 @@ final class CompanyController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $companies = $request->user()->accessibleCompanies()->with('state')->orderBy('name')->get();
+        /** @var User $user */
+        $user = $request->user();
+        $companies = $user->accessibleCompanies()->with(['state', 'account.plan'])->orderBy('name')->get();
 
-        return ApiResponse::data(CompanyResource::collection($companies)->resolve());
+        // The same for all companies of a subscriber.
+        $access = $companies->unique('account_id')->mapWithKeys(fn (Company $c): array => [$c->account_id => self::access($c, $user)]);
+
+        return ApiResponse::data($companies->map(fn (Company $company): array => (new CompanyResource($company))->resolve() + [
+            'business_name' => $company->account?->name,
+            'access' => $access[$company->account_id],
+        ])->all());
+    }
+
+    /** @return array<string, mixed> what the user may do in the company, and what its subscriber does not have */
+    private static function access(Company $company, User $user): array
+    {
+        return app(CurrentCompany::class)->runAs($company, fn (): array => AuthController::access($user)
+            + ['unavailable' => $company->account !== null ? app(PlanGate::class)->hiddenInApp($company->account) : []]);
     }
 
     public function store(Request $request): JsonResponse

@@ -6,6 +6,7 @@ namespace App\Filament\Pages\Auth;
 
 use App\Actions\Account\ProfileActions;
 use App\Filament\Support\ChangePasswordAction;
+use App\Models\AccountMember;
 use App\Models\User;
 use App\Support\Ui\Themes;
 use Filament\Actions\Action;
@@ -24,7 +25,7 @@ class EditProfile extends BaseEditProfile
 {
     public function form(Schema $schema): Schema
     {
-        $isOwner = fn (): bool => $this->profileUser()->isOwner();
+        $isOwner = fn (): bool => $this->profileUser()->hasOwnAccount();
 
         return $schema->components([
             $this->getNameFormComponent(),
@@ -35,8 +36,9 @@ class EditProfile extends BaseEditProfile
                 ->validationMessages(['regex' => 'Enter a 10 digit Indian mobile number.', 'unique' => 'This mobile number is already registered.']),
             Select::make('theme')->label('Theme')->options(Themes::options())->required()->native(false)
                 ->default(config('billing.default_theme'))->selectablePlaceholder(false),
-            TextEntry::make('role')->label('Your role')->visible(fn (): bool => $this->profileUser()->account_role_id !== null)
-                ->state(fn (): string => $this->profileUser()->loadMissing('role')->role->name ?? ''),
+            TextEntry::make('works_for')->label('You also work for')->listWithLineBreaks()
+                ->visible(fn (): bool => $this->profileUser()->activeMemberships()->isNotEmpty())
+                ->state(fn (): array => $this->profileUser()->activeMemberships()->map(fn (AccountMember $m): string => $m->account?->name.' ('.($m->role->name ?? 'no role').')')->all()),
             TextEntry::make('plan')->label('Plan')->visible($isOwner)
                 ->state(fn (): string => $this->profileUser()->account->plan->name ?? 'Free'),
             Section::make('Password')->description('Change your password. Forgot it? Log out and use "Forgot password?" on the login page.')

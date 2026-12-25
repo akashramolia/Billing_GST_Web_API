@@ -68,12 +68,12 @@ final class AuthController extends Controller
             throw ValidationException::withMessages(['email' => ['These credentials do not match our records.']]);
         }
         $blocked = $user->account === null
-            ? ! $user->isAdmin()
-            : ($user->account->isSuspended() || $user->account->deletion_requested_at !== null);
+            ? $user->is_platform_admin && ! $user->isAdmin()
+            : ! $user->account->isOpen();
         if ($blocked) {
             return response()->json(['message' => 'Account suspended or scheduled for deletion. Contact support.', 'code' => 'ACCOUNT_SUSPENDED'], 403);
         }
-        if ($user->account_id !== null && ! $user->isActiveMember()) {
+        if (! $user->isActiveLogin()) {
             return response()->json(['message' => User::TURNED_OFF, 'code' => 'USER_INACTIVE'], 403);
         }
         $user->forceFill(['last_login_at' => now()])->save();
@@ -208,10 +208,28 @@ final class AuthController extends Controller
         return ApiResponse::data(null, message: 'Your account is scheduled for deletion in 30 days. Contact support to cancel.');
     }
 
+    /**
+     * What the user may do in the subscriber this request is about: the owner everything, others what their role allows (module 30).
+     *
+     * @return array{is_owner: bool, role: array{id: int, name: string}|null, permissions: object}
+     */
+    public static function access(User $user): array
+    {
+        $role = $user->contextRole();
+
+        return [
+            'is_owner' => $user->isOwner(),
+            'role' => $role !== null ? ['id' => $role->id, 'name' => $role->name] : null,
+            'permissions' => (object) $user->permissions(),
+        ];
+    }
+
     /** @return array<string, mixed> */
     public static function user(User $user, ?User $impersonator = null): array
     {
         $impersonator ??= SubscriberAdmin::impersonatorOf($user);
+
+        $account = $user->contextAccount();
 
         return [
             'id' => $user->id,
@@ -224,14 +242,12 @@ final class AuthController extends Controller
             'is_platform_admin' => (bool) $user->is_platform_admin,
             'admin_role' => $user->adminRole(),
             'impersonator' => $impersonator ? ['id' => $impersonator->id, 'name' => $impersonator->name] : null,
-            // The owner may do everything; a user they added may do what the role allows (module 30).
-            'is_owner' => $user->isOwner(),
-            'role' => $user->isOwner() || $user->account_role_id === null ? null : ['id' => $user->account_role_id, 'name' => $user->loadMissing('role')->role?->name],
-            'permissions' => (object) $user->permissions(),
+            // For app builds from before T-279. A person can have a role in several subscribers: see `access` of GET /companies.
+            ...self::access($user),
             // Bank Book → Import bank statement (T-231): admins and group admins, also while impersonating.
             'can_import_bank_statements' => $impersonator !== null || $user->isAdmin(),
             // Screens the app leaves out. Never send the plan itself: the app must not mention plans (module 32).
-            'unavailable' => $user->account ? app(PlanGate::class)->hiddenInApp($user->account)
+            'unavailable' => $account !== null ? app(PlanGate::class)->hiddenInApp($account)
                 : ($user->isGroupAdmin() && ! app(PlanGate::class)->allowsSubscriber($user) ? ['add_subscriber'] : []),
             'account' => $user->account ? [
                 'id' => $user->account->id,

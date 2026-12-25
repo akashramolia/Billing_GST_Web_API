@@ -17,7 +17,7 @@ final class PlanGate
 
         return match ($feature) {
             'create_company' => $this->underLimit($plan?->limit('max_companies'), fn (): int => $account->companies()->count()),
-            'add_user' => $this->underLimit($plan?->limit('max_users'), fn (): int => $account->users()->count()),
+            'add_user' => $this->underLimit($plan?->limit('max_users'), fn (): int => $account->userCount()),
             // Still being tried out: besides the plan, the platform admin turns it on per subscriber (module 24).
             'tally_sync' => $account->tally_sync && ($plan === null || $plan->includes($feature)),
             default => $plan === null || $plan->includes($feature),
@@ -57,7 +57,7 @@ final class PlanGate
                 $hidden[] = $limited;
             }
         }
-        if (in_array('add_user', $hidden, true) && $account->users()->count() <= 1) {
+        if (in_array('add_user', $hidden, true) && $account->userCount() <= 1) {
             $hidden[] = 'team';
         }
 

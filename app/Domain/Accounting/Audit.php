@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Accounting;
 
+use App\Models\AccountMember;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 
@@ -18,8 +19,8 @@ final class Audit
             $data['items'] = $model->items()->get()->map->attributesToArray()->all();
         }
 
-        if ($model instanceof User && $model->account_id !== null && ! $model->isOwner()) {
-            $data['companies'] = $model->assignedCompanies()->pluck('name')->implode(', ');
+        if ($model instanceof AccountMember) {
+            $data['companies'] = $model->companies()->pluck('companies.name')->implode(', ');
         }
 
         return $data;

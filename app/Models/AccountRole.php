@@ -29,10 +29,10 @@ class AccountRole extends Model
         return $this->belongsTo(Account::class);
     }
 
-    /** @return HasMany<User, $this> */
+    /** @return HasMany<AccountMember, $this> */
     public function users(): HasMany
     {
-        return $this->hasMany(User::class)->whereNull('removed_at');
+        return $this->hasMany(AccountMember::class);
     }
 
     public function allows(string $area, string $action): bool

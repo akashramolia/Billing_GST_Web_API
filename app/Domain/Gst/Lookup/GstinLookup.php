@@ -54,8 +54,10 @@ final class GstinLookup
     /** Whether this user gets the Fetch button: a key is saved, neither switch is off and it is in the plan. */
     public function isAvailable(?User $user): bool
     {
-        return $this->hasKey() && $this->isOn() && $user?->account?->gst_lookup !== false
-            && ($user?->account === null || app(PlanGate::class)->allows($user->account, 'gst_lookup'));
+        $account = $user?->contextAccount();
+
+        return $this->hasKey() && $this->isOn() && $account?->gst_lookup !== false
+            && ($account === null || app(PlanGate::class)->allows($account, 'gst_lookup'));
     }
 
     /** @return array<string, mixed> see GstinDetails::toArray() */
@@ -95,7 +97,8 @@ final class GstinLookup
     /** Keeps one subscriber from using up the platform's shared daily allowance. */
     private function countAgainstLimits(User $user): void
     {
-        $who = $user->account_id !== null ? 'account:'.$user->account_id : 'user:'.$user->id;
+        $account = $user->contextAccount();
+        $who = $account !== null ? 'account:'.$account->id : 'user:'.$user->id;
         foreach (['minute' => [self::PER_MINUTE, 60], 'day' => [self::PER_DAY, 86400]] as $name => [$max, $seconds]) {
             if (! RateLimiter::attempt("gstin-lookup:{$name}:{$who}", $max, fn () => true, $seconds)) {
                 throw self::fail($name === 'minute'

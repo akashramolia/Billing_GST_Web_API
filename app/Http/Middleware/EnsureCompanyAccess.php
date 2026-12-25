@@ -13,8 +13,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Resolves {company} for the logged-in account and makes it current (SECURITY §1).
- * Another account's company is a 404, never a 403. A company of the user's own account that the owner has not
- * assigned to them is a 403 with its own code, so the app can go back to the companies they do have (T-276).
+ * A company the user may not open is a 404, never a 403, whether it is there or not. The code tells the app to
+ * go back to the companies they do have, as the owner may have just taken this one away (module 30).
  */
 final class EnsureCompanyAccess
 {
@@ -28,9 +28,7 @@ final class EnsureCompanyAccess
 
         $company = $user instanceof User ? $user->accessibleCompanies()->whereKey($id)->first() : null;
         if ($company === null) {
-            abort_unless($user instanceof User && Company::query()->whereKey($id)->where('account_id', $user->account_id ?? 0)->exists(), 404);
-
-            return response()->json(['message' => 'This company is not assigned to you. Ask the owner of the business.', 'code' => 'COMPANY_NOT_ASSIGNED'], 403);
+            return response()->json(['message' => 'This company is not available to you.', 'code' => 'COMPANY_NOT_FOUND'], 404);
         }
 
         $this->current->set($company);

@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ApiResponse;
 use App\Models\Account;
+use App\Models\AccountMember;
 use App\Models\Company;
 use App\Models\Plan;
 use App\Models\User;
@@ -57,7 +58,7 @@ final class AdminController extends Controller
                 'totals' => [
                     'count' => $ids->count(),
                     'companies' => Company::query()->withoutGlobalScopes()->whereIn('account_id', $ids)->count(),
-                    'users' => User::query()->whereNull('removed_at')->whereIn('account_id', $ids)->count(),
+                    'users' => User::query()->whereNull('removed_at')->whereIn('account_id', $ids)->count() + AccountMember::query()->whereIn('account_id', $ids)->count(),
                 ]],
         ]);
     }
@@ -267,7 +268,7 @@ final class AdminController extends Controller
 
         return [
             ...self::account($a),
-            'users' => $a->users()->orderBy('id')->get()->map(fn (User $u) => [
+            'users' => $a->users()->orderBy('id')->get()->concat($a->members()->with('user')->orderBy('id')->get()->map(fn (AccountMember $m) => $m->user)->filter())->map(fn (User $u) => [
                 'id' => $u->id,
                 'name' => $u->name,
                 'email' => $u->email,

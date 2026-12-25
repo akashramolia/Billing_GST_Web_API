@@ -11,6 +11,7 @@ use App\Models\Company;
 use App\Models\Export;
 use App\Models\FinancialYear;
 use App\Models\User;
+use App\Support\Tenancy\CurrentCompany;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -37,6 +38,8 @@ final class BackupExportController extends Controller
         $record = Export::withoutGlobalScopes()->with('company')->find($export);
         // Only exports of a company the signed-in user may open.
         abort_if($record === null || $record->company === null || ! $user->canAccessTenant($record->company), 404);
+        app(CurrentCompany::class)->set($record->company);
+        abort_unless($user->allows('backup.use'), 403);
 
         return ApiResponse::data($this->actions->toArray($record));
     }

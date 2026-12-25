@@ -187,7 +187,8 @@ it('limits companies and users', function () {
     $this->postJson('/api/v1/companies', ['name' => 'Second', 'state_id' => $this->state('24'), 'books_begin_date' => '2026-04-01'])
         ->assertUnprocessable()->assertJsonPath('code', 'NOT_AVAILABLE')->assertJsonPath('message', DomainException::NOT_AVAILABLE);
 
-    $add = fn (string $email) => $this->postJson('/api/v1/users', ['name' => 'Staff', 'email' => $email, 'password' => 'password123',
+    $mobile = 9876543210;
+    $add = fn (string $email) => $this->postJson('/api/v1/users', ['name' => 'Staff', 'email' => $email, 'mobile' => (string) ($mobile + ord($email)),
         'account_role_id' => $this->user->account->roles()->value('id'), 'company_ids' => [$this->company->id]]);
     $add('a@example.com')->assertUnprocessable()->assertJsonPath('code', 'NOT_AVAILABLE');
     onPlan('premium');
@@ -197,8 +198,8 @@ it('limits companies and users', function () {
 
     // A smaller plan never locks out people who were added before.
     $owner = onPlan('free');
-    expect($owner->account->users()->count())->toBe(3);
-    expect(fn () => app(TeamActions::class)->addUser($owner, ['name' => 'X', 'email' => 'x@example.com', 'account_role_id' => 1]))
+    expect($owner->account->userCount())->toBe(3);
+    expect(fn () => app(TeamActions::class)->addUser($owner, ['name' => 'X', 'email' => 'x@example.com', 'mobile' => '9876543210', 'account_role_id' => 1]))
         ->toThrow(DomainException::class, 'Your plan does not allow more users.');
 });
 

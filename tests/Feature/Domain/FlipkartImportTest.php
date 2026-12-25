@@ -9,6 +9,7 @@ use App\Domain\Import\FlipkartImporter;
 use App\Enums\VoucherType;
 use App\Filament\App\Pages\ImportFlipkart;
 use App\Filament\App\Pages\ImportMeesho;
+use App\Models\AccountMember;
 use App\Models\AccountRole;
 use App\Models\Import;
 use App\Models\User;
@@ -154,8 +155,8 @@ it('checks and saves the month on the web page', function () {
 
 it('is closed to users whose role has no import right', function () {
     $role = AccountRole::query()->forceCreate(['account_id' => $this->user->account_id, 'name' => 'Viewer', 'permissions' => ['sales.view']]);
-    $user = User::factory()->create(['account_id' => $this->user->account_id]);
-    $user->forceFill(['is_owner' => false, 'account_role_id' => $role->id])->save();
+    $user = User::factory()->create(['account_id' => null]);
+    AccountMember::query()->forceCreate(['account_id' => $this->user->account_id, 'user_id' => $user->id, 'account_role_id' => $role->id, 'name' => 'Viewer']);
     $this->actingAs($user);
     expect(ImportFlipkart::canAccess())->toBeFalse()->and(ImportMeesho::canAccess())->toBeFalse();
     $this->actingAs($this->user);

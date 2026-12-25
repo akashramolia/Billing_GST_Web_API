@@ -11,6 +11,7 @@ use App\Filament\Support\Records;
 use App\Filament\Support\Totals;
 use App\Http\Controllers\Web\ImpersonationController;
 use App\Models\Account;
+use App\Models\AccountMember;
 use App\Models\Company;
 use App\Models\MonthLock;
 use App\Models\Plan;
@@ -52,7 +53,7 @@ class AccountResource extends Resource
     public static function getEloquentQuery(): Builder
     {
         // Group admins see only their own subscribers (T-04A); other ids 404.
-        $q = parent::getEloquentQuery()->with(['plan', 'admin'])->withCount(['companies', 'users']);
+        $q = parent::getEloquentQuery()->with(['plan', 'admin'])->withCount(['companies', 'users', 'members']);
         $me = self::me();
         if ($me === null || ! $me->isAdmin()) {
             $q->whereRaw('1 = 0');
@@ -83,11 +84,18 @@ class AccountResource extends Resource
                 TextEntry::make('vouchers')->label('Vouchers (all companies)')
                     ->state(fn (Account $record) => Voucher::query()->whereIn('company_id', $record->companies()->pluck('id'))->count()),
             ]),
-            Section::make('Users')->schema([
+            Section::make('Owner')->schema([
                 RepeatableEntry::make('users')->columns(4)->schema([
                     TextEntry::make('name'), TextEntry::make('email'),
                     TextEntry::make('email_verified_at')->label('Verified')->dateTime('d-m-Y')->placeholder('no'),
                     TextEntry::make('last_login_at')->label('Last login')->dateTime('d-m-Y H:i')->placeholder('—'),
+                ]),
+            ]),
+            Section::make('Users')->visible(fn (Account $record): bool => $record->members()->exists())->schema([
+                RepeatableEntry::make('members')->hiddenLabel()->columns(4)->schema([
+                    TextEntry::make('name'), TextEntry::make('user.email')->label('Email'),
+                    TextEntry::make('role.name')->label('Role')->placeholder('—'),
+                    TextEntry::make('user.last_login_at')->label('Last login')->dateTime('d-m-Y H:i')->placeholder('—'),
                 ]),
             ]),
             Section::make('Companies')->schema([
@@ -125,8 +133,8 @@ class AccountResource extends Resource
                 TextColumn::make('admin.name')->label('Group admin')->placeholder('—')->visible(fn () => (bool) self::me()?->isSuperAdmin())->toggleable(),
                 TextColumn::make('companies_count')->label('Companies')->sortable()
                     ->summarize(Totals::using(fn ($query) => (string) Company::query()->whereIn('account_id', $query->pluck('id'))->count(), 'Total')),
-                TextColumn::make('users_count')->label('Users')
-                    ->summarize(Totals::using(fn ($query) => (string) User::query()->whereNull('removed_at')->whereIn('account_id', $query->pluck('id'))->count(), 'Total')),
+                TextColumn::make('users_count')->label('Users')->state(fn (Account $record): int => (int) $record->getAttribute('users_count') + (int) $record->getAttribute('members_count'))
+                    ->summarize(Totals::using(fn ($query) => (string) (User::query()->whereNull('removed_at')->whereIn('account_id', $query->pluck('id'))->count() + AccountMember::query()->whereIn('account_id', $query->pluck('id'))->count()), 'Total')),
                 TextColumn::make('status')->badge()->color(fn ($state) => $state === Account::STATUS_SUSPENDED ? 'danger' : 'success'),
                 TextColumn::make('deletion_requested_at')->label('Deletion')->date('d-m-Y')->placeholder('—')->toggleable(),
                 TextColumn::make('created_at')->label('Signed up')->date('d-m-Y')->sortable(),
