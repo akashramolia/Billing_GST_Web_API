@@ -8,6 +8,7 @@ use App\Actions\Account\PasswordActions;
 use App\Actions\Account\ProfileActions;
 use App\Domain\Access\Permissions;
 use App\Domain\Saas\AccountProvisioner;
+use App\Domain\Saas\PlanGate;
 use App\Domain\Saas\SubscriberAdmin;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ApiResponse;
@@ -229,11 +230,11 @@ final class AuthController extends Controller
             'permissions' => (object) $user->permissions(),
             // Bank Book → Import bank statement (T-231): admins and group admins, also while impersonating.
             'can_import_bank_statements' => $impersonator !== null || $user->isAdmin(),
-            'plan' => ($plan = $user->account?->plan) ? ['code' => $plan->code, 'name' => $plan->name, 'limits' => $plan->limits ?? []] : null,
+            // Screens the app leaves out. Never send the plan itself: the app must not mention plans (module 32).
+            'unavailable' => $user->account ? app(PlanGate::class)->hiddenInApp($user->account) : [],
             'account' => $user->account ? [
                 'id' => $user->account->id,
                 'name' => $user->account->name,
-                'plan' => $user->account->plan?->code,
                 'status' => $user->account->status,
             ] : null,
         ];

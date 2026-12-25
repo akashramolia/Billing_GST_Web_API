@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Domain\Saas\AdminStats;
+use App\Domain\Saas\Features;
 use App\Domain\Saas\SubscriberAdmin;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Controller;
@@ -145,7 +146,11 @@ final class AdminController extends Controller
             'name' => [$req, 'string', 'max:60'],
             'price' => ['sometimes', 'nullable', 'numeric', 'min:0'],
             'interval' => ['sometimes', 'nullable', Rule::in(['month', 'year', 'none'])],
-            'limits' => ['sometimes', 'nullable', 'array'],
+            'limits' => ['sometimes', 'nullable', 'array:max_companies,max_users,features'],
+            'limits.max_companies' => ['nullable', 'integer', 'min:1'],
+            'limits.max_users' => ['nullable', 'integer', 'min:1'],
+            'limits.features' => ['required_with:limits', 'array'],
+            'limits.features.*' => [Rule::in(['*', ...array_keys(Features::ALL)])],
             'is_active' => ['sometimes', 'boolean'],
             'sort' => ['sometimes', 'integer', 'min:0'],
         ];

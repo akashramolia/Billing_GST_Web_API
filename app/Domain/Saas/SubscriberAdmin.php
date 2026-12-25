@@ -9,6 +9,7 @@ use App\Domain\TallySync\Connections;
 use App\Http\Controllers\Web\ImpersonationController;
 use App\Models\Account;
 use App\Models\Plan;
+use App\Models\Subscription;
 use App\Models\User;
 use App\Support\Tenancy\CurrentCompany;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -115,6 +116,25 @@ final class SubscriberAdmin
         }
         $account->update(['admin_id' => $groupAdminId]);
         activity('admin')->performedOn($account)->causedBy($super)->withProperties(['admin_id' => $groupAdminId])->log('group admin assigned');
+    }
+
+    /** Super admin: give a subscriber another plan (module 32). What they already entered stays, whatever the new plan allows. */
+    public function setPlan(User $super, Account $account, Plan $plan): void
+    {
+        if (! $super->isSuperAdmin()) {
+            throw new DomainException('Only the platform admin can change the plan.', 'FORBIDDEN');
+        }
+        $before = $account->plan;
+        if ($before?->id === $plan->id) {
+            return;
+        }
+        DB::transaction(function () use ($account, $plan): void {
+            Subscription::query()->where('account_id', $account->id)->where('status', 'active')->update(['status' => 'ended', 'ends_at' => now()]);
+            Subscription::query()->create(['account_id' => $account->id, 'plan_id' => $plan->id, 'status' => 'active', 'starts_at' => now()]);
+            $account->update(['plan_id' => $plan->id]);
+        });
+        $account->setRelation('plan', $plan);
+        activity('admin')->performedOn($account)->causedBy($super)->withProperties(['from' => $before?->name, 'to' => $plan->name])->log('plan changed');
     }
 
     /** Super admin: Tally sync on or off for one subscriber (module 24). */

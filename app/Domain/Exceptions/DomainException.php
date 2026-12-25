@@ -9,10 +9,19 @@ namespace App\Domain\Exceptions;
  */
 class DomainException extends \RuntimeException
 {
+    /** What the API says instead of naming a plan: the mobile app must never mention plans (module 32). */
+    public const NOT_AVAILABLE = "This isn't available for your account.";
+
     /** @param array<string, list<string>> $errors */
     public function __construct(string $message, public readonly string $errorCode = 'VALIDATION_FAILED', public readonly array $errors = [])
     {
         parent::__construct($message);
+    }
+
+    /** Refused by the plan. $message is for the web; the API replaces it (bootstrap/app.php). */
+    public static function notInPlan(string $message): self
+    {
+        return new self($message, 'PLAN_LIMIT');
     }
 
     public static function unbalanced(string $dr, string $cr): self

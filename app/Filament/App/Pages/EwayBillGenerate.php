@@ -50,6 +50,11 @@ class EwayBillGenerate extends PortalTablePage
         return 'eway.create';
     }
 
+    public static function planFeature(): string
+    {
+        return 'eway_bill';
+    }
+
     public function getSubheading(): string
     {
         return '1. Add the transport details. 2. Tick the bills and download the file. 3. Upload it on ewaybillgst.gov.in under "Generate bulk". 4. Enter the number you get.';

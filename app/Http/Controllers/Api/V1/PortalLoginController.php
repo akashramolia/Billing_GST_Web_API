@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\Gst\PortalLoginActions;
+use App\Domain\Saas\Features;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ApiResponse;
 use App\Models\Company;
@@ -21,7 +22,7 @@ final class PortalLoginController extends Controller
     {
         $saved = PortalLogin::query()->get()->keyBy('service');
 
-        return ApiResponse::data(array_map(fn (string $s): array => PortalLoginActions::present($s, $saved->get($s)), array_keys(PortalLogin::SERVICES)), ['totals' => ['count' => $saved->count()]]);
+        return ApiResponse::data(array_map(fn (string $s): array => PortalLoginActions::present($s, $saved->get($s)), Features::portals()), ['totals' => ['count' => $saved->count()]]);
     }
 
     public function update(Request $request, Company $company, string $service): JsonResponse

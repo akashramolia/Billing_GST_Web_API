@@ -46,6 +46,11 @@ class EInvoiceGenerate extends PortalTablePage
         return 'eway.create';
     }
 
+    public static function planFeature(): string
+    {
+        return 'e_invoice';
+    }
+
     public function getSubheading(): string
     {
         return '1. Tick the bills and download the file. 2. Upload it on the e-invoice portal under "Bulk upload". 3. Upload the portal\'s answer here, or enter the IRN of one bill.';

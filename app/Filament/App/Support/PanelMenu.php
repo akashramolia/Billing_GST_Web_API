@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Filament\App\Support;
 
 use App\Domain\Access\Access;
-use App\Domain\Access\Permissions;
 use App\Filament\App\Pages\AdminReports;
 use App\Filament\App\Pages\BankBook;
 use App\Filament\App\Pages\FinalAccountsReports;
@@ -146,7 +145,7 @@ final class PanelMenu
         foreach (self::REPORTS as $n => [$group, $parent, $page, $key, $label]) {
             $items[] = NavigationItem::make($label)->group($group)->parentItem($parent)->sort(10 + $n)
                 ->icon($parent === null ? self::ICONS[$key] ?? Heroicon::OutlinedChartBar : null)
-                ->visible(fn (): bool => Filament::getTenant() !== null && Access::can(Permissions::report($key)))
+                ->visible(fn (): bool => Filament::getTenant() !== null && Access::report($key))
                 ->url(fn (): string => $page::getUrl($page === BankBook::class ? [] : ['report' => $key]))
                 ->isActiveWhen(fn (): bool => request()->routeIs($page::getRouteName()) && ($page === BankBook::class || (request()->query('report') ?: $page::sectionKeys()[0]) === $key));
         }
@@ -158,7 +157,7 @@ final class PanelMenu
     private static function hasItems(string $group, string $heading): bool
     {
         foreach (self::REPORTS as [$g, $parent, , $key]) {
-            if ($g === $group && $parent === $heading && Access::can(Permissions::report($key))) {
+            if ($g === $group && $parent === $heading && Access::report($key)) {
                 return true;
             }
         }

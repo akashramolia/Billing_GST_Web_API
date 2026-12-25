@@ -68,6 +68,11 @@ class PurchaseFromPdf extends Page implements HasForms
         return 'purchases.create';
     }
 
+    public static function planFeature(): string
+    {
+        return 'purchase_pdf';
+    }
+
     public function form(Schema $schema): Schema
     {
         return $schema->statePath('data')->components([

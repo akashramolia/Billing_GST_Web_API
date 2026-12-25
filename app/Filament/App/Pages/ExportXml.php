@@ -57,6 +57,11 @@ class ExportXml extends Page implements HasForms
         return 'backup.use';
     }
 
+    public static function planFeature(): string
+    {
+        return 'xml_transfer';
+    }
+
     public function mount(): void
     {
         $year = WorkingYear::get();

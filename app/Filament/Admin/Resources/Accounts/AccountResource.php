@@ -13,6 +13,7 @@ use App\Http\Controllers\Web\ImpersonationController;
 use App\Models\Account;
 use App\Models\Company;
 use App\Models\MonthLock;
+use App\Models\Plan;
 use App\Models\User;
 use App\Models\Voucher;
 use BackedEnum;
@@ -133,6 +134,7 @@ class AccountResource extends Resource
             ->filters([
                 SelectFilter::make('admin_id')->label('Group admin')->visible(fn () => (bool) self::me()?->isSuperAdmin())
                     ->options(fn () => User::query()->where('admin_role', User::ROLE_GROUP)->orderBy('name')->pluck('name', 'id')->all()),
+                SelectFilter::make('plan_id')->label('Plan')->options(fn () => Plan::query()->orderBy('sort')->pluck('name', 'id')->all()),
                 SelectFilter::make('status')->options([Account::STATUS_ACTIVE => 'Active', Account::STATUS_SUSPENDED => 'Suspended']),
                 TernaryFilter::make('deletion_requested_at')->label('Deletion requested')->nullable(),
             ])
@@ -171,13 +173,25 @@ class AccountResource extends Resource
                 ->schema([Select::make('admin_id')->label('Group admin')->placeholder('None (platform admin only)')
                     ->options(fn () => User::query()->where('admin_role', User::ROLE_GROUP)->orderBy('name')->pluck('name', 'id')->all())])
                 ->action(fn (Account $record, array $data) => app(SubscriberAdmin::class)->assignAdmin(Records::as(auth()->user(), User::class), $record, isset($data['admin_id']) ? (int) $data['admin_id'] : null)),
+            Action::make('changePlan')->label('Change plan')->icon('heroicon-o-rectangle-stack')->color('gray')
+                ->visible(fn () => (bool) self::me()?->isSuperAdmin())
+                ->modalDescription('Works at once. Nothing the subscriber has entered is deleted; features outside the new plan disappear from their menu.')
+                ->modalSubmitActionLabel('Change plan')
+                ->fillForm(fn (Account $record) => ['plan_id' => $record->plan_id])
+                ->schema(fn (): array => [Select::make('plan_id')->label('Plan')->required()->native(false)->selectablePlaceholder(false)
+                    ->options(fn (Account $record) => Plan::query()->where('is_active', true)->orWhere('id', $record->plan_id)->orderBy('sort')->pluck('name', 'id')->all())])
+                ->action(function (Account $record, array $data): void {
+                    $plan = Plan::query()->findOrFail((int) $data['plan_id']);
+                    app(SubscriberAdmin::class)->setPlan(Records::as(auth()->user(), User::class), $record, $plan);
+                    Notification::make()->success()->title($record->name.' is now on '.$plan->name)->send();
+                }),
             Action::make('tallySync')->label(fn (Account $record) => $record->tally_sync ? 'Turn off Tally sync' : 'Turn on Tally sync')
                 ->icon('heroicon-o-arrow-path-rounded-square')->color('gray')
                 ->visible(fn () => (bool) self::me()?->isSuperAdmin())
                 ->requiresConfirmation()
                 ->modalDescription(fn (Account $record) => $record->tally_sync
                     ? 'The sync stops and the connector is disconnected. Everything already in Aristo and in Tally stays.'
-                    : 'This subscriber gets the "Tally sync" page under Tools and can connect Tally.')
+                    : 'This subscriber gets the "Tally sync" page under Tools and can connect Tally, if their plan includes it.')
                 ->action(function (Account $record): void {
                     app(SubscriberAdmin::class)->setTallySync(Records::as(auth()->user(), User::class), $record, ! $record->tally_sync);
                     Notification::make()->success()->title('Tally sync turned '.($record->tally_sync ? 'on' : 'off'))->send();

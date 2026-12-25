@@ -62,6 +62,11 @@ abstract class ImportOnlineSales extends Page implements HasForms
         return 'import.use';
     }
 
+    public static function planFeature(): string
+    {
+        return 'online_sales';
+    }
+
     public function mount(): void
     {
         $this->data['month'] = CarbonImmutable::now()->subMonthNoOverflow()->format('Y-m');

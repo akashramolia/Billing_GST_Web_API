@@ -191,6 +191,12 @@ class Reports extends Page implements HasForms
         return implode('|', array_unique(array_map(Permissions::report(...), static::sectionKeys())));
     }
 
+    /** Open when the user may see at least one report of the page. */
+    public static function canAccess(): bool
+    {
+        return array_filter(static::sectionKeys(), self::allowed(...)) !== [];
+    }
+
     /** The menu lists reports one by one (PanelMenu), not these pages. */
     public static function shouldRegisterNavigation(): bool
     {
@@ -396,10 +402,10 @@ class Reports extends Page implements HasForms
         return $out;
     }
 
-    /** May this user's role open the report? */
+    /** May this user's role and plan open the report? */
     protected static function allowed(string $key): bool
     {
-        return Access::can(Permissions::report($key));
+        return Access::report($key);
     }
 
     /** Selected report, falling back to the first report of this page's section. */

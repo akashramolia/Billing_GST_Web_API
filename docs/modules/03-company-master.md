@@ -19,7 +19,7 @@ Company Name*, Address*, City, State* (dropdown, all states + UTs), State Code (
 4. Company switcher shown in the panel top bar; API uses `/companies/{company}`.
 5. **Financial year:** label `2026-27` = 01-04-2026 to 31-03-2027. Creating the next FY copies voucher series (reset to 1). Opening balances for the next FY are computed (closing of previous), not copied manually. Locking an FY blocks any voucher create/edit/cancel dated in it.
 6. **Voucher series:** per (company, FY, voucher type): prefix, suffix, start number, zero padding, preview e.g. `INV/26-27/0001`. Multiple series per type allowed (e.g. `INV` and `CASH`), one default. Changing prefix after vouchers exist affects only new vouchers.
-7. Plan gate: `PlanGate::allows($account, 'create_company')` checked (always true in v1).
+7. Plan gate: `PlanGate::allows($account, 'create_company')` checked (module 32).
 
 ## Screens
 Company list/picker, Company form (tabs: Details · GST & Tax · Bank & Invoice · Logo/Signature), Financial Years list, Voucher Series list per FY (web: Tools → Invoice & voucher numbering). The web panel has a financial year picker like the app's (profile menu → Financial year); the dashboard, voucher lists, reports and numbering open in the picked year. A company with no vouchers can be deleted (app, API and web Company & settings page); one with vouchers cannot.

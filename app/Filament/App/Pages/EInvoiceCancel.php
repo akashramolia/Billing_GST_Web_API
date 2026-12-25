@@ -32,6 +32,11 @@ class EInvoiceCancel extends PortalTablePage
         return 'eway.delete';
     }
 
+    public static function planFeature(): string
+    {
+        return 'e_invoice';
+    }
+
     public function table(Table $table): Table
     {
         $columns = self::billColumns('voucher.');

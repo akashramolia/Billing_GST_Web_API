@@ -13,6 +13,7 @@ use App\Enums\VoucherType;
 use App\Models\AccountGroup;
 use App\Models\Company;
 use App\Models\Ledger;
+use App\Models\Plan;
 use App\Models\Product;
 use App\Models\State;
 use App\Models\Unit;
@@ -31,6 +32,8 @@ abstract class TestCase extends BaseTestCase
             'name' => 'Owner', 'business_name' => 'Biz', 'email' => $email ?? 'u'.uniqid().'@example.com', 'password' => 'password123',
         ]);
         $user->forceFill(['email_verified_at' => now()])->save();
+        // Every feature, no limits; what each plan allows is in PlansTest.
+        $user->account?->update(['plan_id' => Plan::query()->where('code', 'platinum')->value('id')]);
 
         return $user;
     }

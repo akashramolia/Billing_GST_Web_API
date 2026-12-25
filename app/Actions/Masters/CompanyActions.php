@@ -26,7 +26,7 @@ final class CompanyActions
     public function create(Account $account, array $data): Company
     {
         if (! $this->gate->allows($account, 'create_company')) {
-            throw new DomainException('Your plan does not allow more companies.', 'PLAN_LIMIT');
+            throw DomainException::notInPlan('Your plan does not allow more companies.');
         }
 
         $data = $this->clean($data);

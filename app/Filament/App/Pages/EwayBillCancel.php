@@ -32,6 +32,11 @@ class EwayBillCancel extends PortalTablePage
         return 'eway.delete';
     }
 
+    public static function planFeature(): string
+    {
+        return 'eway_bill';
+    }
+
     public function table(Table $table): Table
     {
         return self::activeBills($table)->recordActions([
