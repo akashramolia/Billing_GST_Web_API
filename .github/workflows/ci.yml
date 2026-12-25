@@ -1,9 +1,15 @@
 name: CI
 
+# Private repositories have a monthly limit of Actions minutes: a branch is tested through its pull request only,
+# and a newer push stops the run it replaces.
 on:
   push:
-    branches: [main, 'claude/**']
+    branches: [main]
   pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   tests:
