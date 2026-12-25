@@ -17,7 +17,6 @@ use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
-use UnitEnum;
 
 /** Month-wise bill locking (T-227): months of the working year with Lock and Unlock (see MonthLockService::canUnlock). */
 class MonthLocks extends Page
@@ -26,11 +25,7 @@ class MonthLocks extends Page
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedLockClosed;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Tools & utilities';
-
     protected static ?string $navigationLabel = 'Month lock';
-
-    protected static ?int $navigationSort = 8;
 
     protected static ?string $title = 'Month lock';
 

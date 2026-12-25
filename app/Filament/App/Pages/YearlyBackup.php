@@ -20,8 +20,6 @@ class YearlyBackup extends BackupExport
 
     protected static ?string $navigationLabel = 'Yearly backup';
 
-    protected static ?int $navigationSort = 2;
-
     protected static ?string $title = 'Yearly backup';
 
     protected static ?string $slug = 'backup-year';

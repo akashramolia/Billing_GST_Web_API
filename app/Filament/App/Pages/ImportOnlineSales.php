@@ -24,7 +24,6 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
-use UnitEnum;
 
 /** A month of sales less returns of a marketplace, state-wise, with a preview before anything is saved (module 31, Akash 25 Dec). */
 abstract class ImportOnlineSales extends Page implements HasForms
@@ -33,10 +32,6 @@ abstract class ImportOnlineSales extends Page implements HasForms
     use LimitedPage;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedShoppingBag;
-
-    protected static string|UnitEnum|null $navigationGroup = 'Tools & utilities';
-
-    protected static ?string $navigationParentItem = 'Data import & export';
 
     protected string $view = 'filament.app.pages.import-online-sales';
 

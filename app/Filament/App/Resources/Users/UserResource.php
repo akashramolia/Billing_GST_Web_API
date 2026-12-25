@@ -32,7 +32,6 @@ use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use UnitEnum;
 
 /** The owner adds people to their account and gives each a role (module 30, T-201). */
 class UserResource extends Resource
@@ -45,11 +44,7 @@ class UserResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUsers;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Tools & utilities';
-
     protected static ?string $navigationLabel = 'Users';
-
-    protected static ?int $navigationSort = 9;
 
     protected static ?string $modelLabel = 'user';
 

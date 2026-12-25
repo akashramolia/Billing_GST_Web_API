@@ -25,7 +25,6 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
-use UnitEnum;
 
 /**
  * An XML export of another accounting program (Tally-compatible "Import Data" file), with a preview before anything is
@@ -38,13 +37,7 @@ class ImportSalesXml extends Page implements HasForms
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentArrowUp;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Tools & utilities';
-
-    protected static ?string $navigationParentItem = 'Data import & export';
-
     protected static ?string $navigationLabel = 'Import XML';
-
-    protected static ?int $navigationSort = 3;
 
     protected static ?string $title = 'Import XML';
 

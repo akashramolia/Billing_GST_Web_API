@@ -36,7 +36,6 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Livewire\Attributes\Url;
 use Throwable;
-use UnitEnum;
 
 /** Reports (modules 16, 17); same Report classes as the API. The menu shows one page per section (subclasses). */
 class Reports extends Page implements HasForms
@@ -45,10 +44,6 @@ class Reports extends Page implements HasForms
     use LimitedPage;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedChartBar;
-
-    protected static string|UnitEnum|null $navigationGroup = 'Reports';
-
-    protected static ?int $navigationSort = 1;
 
     protected string $view = 'filament.app.pages.reports';
 

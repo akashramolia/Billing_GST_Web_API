@@ -20,10 +20,12 @@ use App\Http\Middleware\EnsurePanelRole;
 use App\Http\Middleware\SetCurrentCompanyFromTenant;
 use App\Models\Company;
 use Filament\Actions\Action;
+use Filament\Facades\Filament;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
+use Filament\Navigation\NavigationBuilder;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
@@ -58,6 +60,7 @@ class AppPanelProvider extends PanelProvider
             ->colors(['primary' => Color::hex('#1B27C1'), 'warning' => Color::hex('#EA8B0F'), 'gray' => Color::Slate])
             ->maxContentWidth(Width::Full)
             ->sidebarCollapsibleOnDesktop()
+            ->sidebarWidth('18.5rem')
             ->databaseNotifications(false)
             ->tenant(Company::class, slugAttribute: 'slug')
             ->tenantRegistration(RegisterCompany::class)
@@ -66,8 +69,9 @@ class AppPanelProvider extends PanelProvider
                 Action::make('companies')->label('List of companies')->icon(Heroicon::OutlinedBuildingOffice2)->url(fn (): string => url('app'))
                     ->visible(fn (): bool => (auth()->user()?->accessibleCompanies()->count() ?? 0) > 1),
             ])
-            ->navigationGroups(PanelMenu::groups())
-            ->navigationItems(PanelMenu::items())
+            // The menu is our own view (PanelMenu): Filament's knows two levels and leaves every group open.
+            ->navigation(fn (NavigationBuilder $builder): NavigationBuilder => $builder)
+            ->renderHook(PanelsRenderHook::SIDEBAR_NAV_START, fn (): string => Filament::getTenant() === null ? '' : view('filament.app.menu', ['nodes' => PanelMenu::nodes()])->render())
             ->discoverResources(in: app_path('Filament/App/Resources'), for: 'App\Filament\App\Resources')
             ->discoverPages(in: app_path('Filament/App/Pages'), for: 'App\Filament\App\Pages')
             ->discoverWidgets(in: app_path('Filament/App/Widgets'), for: 'App\Filament\App\Widgets')

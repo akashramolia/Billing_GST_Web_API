@@ -40,8 +40,12 @@ GSTR-1 (B2B, B2CL, B2CS, CDNR, HSN, docs issued) with JSON export, GSTR-3B summa
 - Monthly summary totals = Sales register totals for the same period.
 - GST rate-wise total tax = Σ Output tax ledger credits for the period (tie-out test).
 
-## Web menu (T-141, regrouped in T-236)
-The company menu has nine headings in the order Akash gave on 24 Dec: Masters, Billing, Accounting voucher, GST expenses voucher (once built), Reports, Admin report, GST utility, Financial report, Tools & utilities. Every report is its own menu item. The page it opens also shows the related reports as chips. The page grouping lives in `App\Filament\App\Pages\Reports::SECTIONS`; headings, sub-headings and report items in `App\Filament\App\Support\PanelMenu`. Add a new report to both, or `AuditHistoryTest` fails. Old links to a report page redirect to the page that now holds the report. `receivables` / `payables` are the same reports as customer / supplier outstanding and `gst-output` is the rate-wise report; they are only kept for the API.
+## Web menu (T-280, replaces T-236 and T-271)
+The company menu is exactly the list Akash gave on 24 Dec (names, order and up to four levels): Masters, Billing, Accounting Voucher, GST Expenses Voucher, Reports, Admin Report, GST Utility, Financial Report, Tools & Utilities. Screens he did not list are under **Other**, so the nine headings hold only the listed items.
+- One menu is open at a time: opening a heading closes the other one, and the same for sub-headings inside it. A page opens with only the way to itself open. "Search menu" finds a screen at any level.
+- The tree is `PanelMenu::tree()`; the view is `filament/app/menu.blade.php` with the styles in `filament/theme-head.blade.php`. Filament's own menu knows two levels and leaves groups open, so it is not used: `$navigationGroup`, `$navigationParentItem` and `$navigationSort` on a page do nothing. Add a new page, resource or report to the tree, or `PanelMenuTest` names it.
+- A line is left out when the role or the plan does not open it, and a heading when nothing is left under it.
+- Every report page also shows the related reports as chips; that grouping is `Reports::SECTIONS`. Old links to a report page redirect to the page that now holds the report. `receivables` / `payables` are the same reports as customer / supplier outstanding and `gst-output` is the rate-wise report; they are only kept for the API.
 
 ## Reports added with the menu (T-238)
 | Key | Report | Content |

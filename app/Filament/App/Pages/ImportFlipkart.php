@@ -11,8 +11,6 @@ class ImportFlipkart extends ImportOnlineSales
 {
     protected static ?string $navigationLabel = 'Import Flipkart sales';
 
-    protected static ?int $navigationSort = 5;
-
     protected static ?string $title = 'Import Flipkart sales';
 
     protected static function importer(): FlipkartImporter

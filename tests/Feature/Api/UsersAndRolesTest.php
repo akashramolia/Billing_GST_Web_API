@@ -452,10 +452,10 @@ it('opens only the assigned companies on the web', function () {
 it('opens only the allowed pages and menu items on the web', function () {
     $url = '/app/'.$this->company->slug;
     asPanel(staff('Billing operator'));
-    $home = $this->get($url)->assertOk()->assertSee('Sales invoice')->assertSee('Receipt')->assertSee('Welcome. Open the screens')
-        ->assertDontSee('Trial balance')->assertDontSee('Purchase invoice')->assertDontSee('Company backup')->assertDontSee('Month lock');
-    foreach (['Admin report', 'Financial report', 'Rate-wise reports', 'Stock report'] as $heading) {
-        $home->assertDontSee($heading);
+    $home = $this->get($url)->assertOk()->assertSee('Sales Invoice')->assertSee('Receipt Voucher')->assertSee('Welcome. Open the screens')
+        ->assertDontSee('Trial Balance')->assertDontSee('Purchase Invoice')->assertDontSee('Company Backup')->assertDontSee('Month Lock');
+    foreach (['Admin Report', 'Financial Report', 'More Reports', 'Stock Report', 'Tools &amp; Utilities'] as $heading) {
+        $home->assertDontSee($heading, false);
     }
     foreach (['sales-invoices', 'sales-invoices/create', "sales-invoices/{$this->bill->id}/edit", 'receipts', 'clients', 'products'] as $page) {
         $this->get("{$url}/{$page}")->assertOk();

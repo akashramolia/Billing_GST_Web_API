@@ -9,15 +9,10 @@ use App\Filament\App\Support\LedgerResourceBase;
 use App\Filament\App\Support\RelationManagers\OutstandingBillsRelationManager;
 use BackedEnum;
 use Filament\Support\Icons\Heroicon;
-use UnitEnum;
 
 class SupplierResource extends LedgerResourceBase
 {
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedTruck;
-
-    protected static string|UnitEnum|null $navigationGroup = 'Masters';
-
-    protected static ?int $navigationSort = 2;
 
     protected static ?string $modelLabel = 'supplier';
 

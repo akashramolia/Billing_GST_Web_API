@@ -8,19 +8,12 @@ use App\Enums\VoucherType;
 use App\Filament\App\Support\VoucherResourceBase;
 use BackedEnum;
 use Filament\Support\Icons\Heroicon;
-use UnitEnum;
 
 class JournalResource extends VoucherResourceBase
 {
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedArrowsRightLeft;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Accounting voucher';
-
-    protected static ?string $navigationParentItem = 'Journals';
-
     protected static ?string $navigationLabel = 'Journal voucher';
-
-    protected static ?int $navigationSort = 1;
 
     protected static ?string $modelLabel = 'journal';
 

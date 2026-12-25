@@ -21,7 +21,6 @@ use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Attributes\Url;
-use UnitEnum;
 
 /** Company restore (module 20, T-244): a backup ZIP becomes a new company beside the present ones. RestoreYear is the same page for a year. */
 class RestoreCompany extends Page implements HasForms
@@ -29,13 +28,7 @@ class RestoreCompany extends Page implements HasForms
     use InteractsWithForms;
     use LimitedPage;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Tools & utilities';
-
-    protected static ?string $navigationParentItem = 'Data backup & restore';
-
     protected static ?string $navigationLabel = 'Company restore';
-
-    protected static ?int $navigationSort = 3;
 
     protected static ?string $title = 'Company restore';
 

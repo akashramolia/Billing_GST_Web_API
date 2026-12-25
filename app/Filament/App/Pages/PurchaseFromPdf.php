@@ -28,7 +28,6 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
-use UnitEnum;
 
 /** Billing → Purchase → Purchase bill from PDF (module 29, T-247): choose the PDF, check what was read, save. */
 class PurchaseFromPdf extends Page implements HasForms
@@ -40,13 +39,7 @@ class PurchaseFromPdf extends Page implements HasForms
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentArrowUp;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Billing';
-
-    protected static ?string $navigationParentItem = 'Purchase';
-
     protected static ?string $navigationLabel = 'Purchase bill from PDF';
-
-    protected static ?int $navigationSort = 2;
 
     protected static ?string $title = 'Purchase bill from PDF';
 

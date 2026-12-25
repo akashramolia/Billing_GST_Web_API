@@ -25,7 +25,6 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use UnitEnum;
 
 /** Roles of the owner's users: which screens and actions each allows (module 30, T-201). */
 class RoleResource extends Resource
@@ -38,11 +37,7 @@ class RoleResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedShieldCheck;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Tools & utilities';
-
     protected static ?string $navigationLabel = 'Roles';
-
-    protected static ?int $navigationSort = 10;
 
     protected static ?string $modelLabel = 'role';
 

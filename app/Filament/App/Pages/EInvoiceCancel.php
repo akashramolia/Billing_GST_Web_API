@@ -17,11 +17,7 @@ class EInvoiceCancel extends PortalTablePage
 {
     use LimitedPage;
 
-    protected static ?string $navigationParentItem = 'E-invoice';
-
     protected static ?string $navigationLabel = 'Cancel e-invoice';
-
-    protected static ?int $navigationSort = 2;
 
     protected static ?string $title = 'Cancel e-invoice';
 

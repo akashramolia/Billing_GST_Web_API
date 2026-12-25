@@ -25,7 +25,6 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
-use UnitEnum;
 
 /** Masters and entries of any kind as one XML file (module 20, T-272, Akash 25 Dec "import and export all type of XML"). */
 class ExportXml extends Page implements HasForms
@@ -35,13 +34,7 @@ class ExportXml extends Page implements HasForms
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentArrowDown;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Tools & utilities';
-
-    protected static ?string $navigationParentItem = 'Data import & export';
-
     protected static ?string $navigationLabel = 'Export XML';
-
-    protected static ?int $navigationSort = 4;
 
     protected static ?string $title = 'Export XML';
 

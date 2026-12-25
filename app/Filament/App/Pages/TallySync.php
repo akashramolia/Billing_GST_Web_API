@@ -45,7 +45,6 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
-use UnitEnum;
 
 /** Connects a Tally company and shows how the sync is doing (module 24). */
 class TallySync extends Page implements HasActions, HasTable
@@ -56,11 +55,7 @@ class TallySync extends Page implements HasActions, HasTable
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedArrowPathRoundedSquare;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Tools & utilities';
-
     protected static ?string $navigationLabel = 'Tally sync';
-
-    protected static ?int $navigationSort = 6;
 
     protected static ?string $title = 'Tally sync';
 

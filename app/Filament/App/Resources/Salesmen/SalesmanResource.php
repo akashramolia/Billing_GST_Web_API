@@ -23,7 +23,6 @@ use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Validation\Rules\Unique;
-use UnitEnum;
 
 /** Salesman master for the salesman-wise sales report (T-239). */
 class SalesmanResource extends Resource
@@ -34,11 +33,7 @@ class SalesmanResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedIdentification;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Masters';
-
     protected static ?string $navigationLabel = 'Salesmen';
-
-    protected static ?int $navigationSort = 8;
 
     protected static ?string $modelLabel = 'salesman';
 

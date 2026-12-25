@@ -8,18 +8,13 @@ use App\Enums\VoucherType;
 use App\Filament\App\Support\VoucherResourceBase;
 use BackedEnum;
 use Filament\Support\Icons\Heroicon;
-use UnitEnum;
 
 /** Rent, freight, phone and other expenses with GST (module 26). */
 class GstExpenseResource extends VoucherResourceBase
 {
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBanknotes;
 
-    protected static string|UnitEnum|null $navigationGroup = 'GST expenses voucher';
-
     protected static ?string $navigationLabel = 'GST expenses voucher';
-
-    protected static ?int $navigationSort = 1;
 
     protected static ?string $modelLabel = 'GST expense';
 

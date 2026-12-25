@@ -8,20 +8,13 @@ use App\Enums\VoucherType;
 use App\Filament\App\Support\VoucherResourceBase;
 use BackedEnum;
 use Filament\Support\Icons\Heroicon;
-use UnitEnum;
 
 /** Debit note for a rate difference or discount: no products, no stock (menu: Accounting voucher → Journals). */
 class DebitNoteWithoutStockResource extends VoucherResourceBase
 {
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedArrowUturnLeft;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Accounting voucher';
-
-    protected static ?string $navigationParentItem = 'Journals';
-
     protected static ?string $navigationLabel = 'Debit note without stock';
-
-    protected static ?int $navigationSort = 3;
 
     protected static ?string $modelLabel = 'debit note without stock';
 
