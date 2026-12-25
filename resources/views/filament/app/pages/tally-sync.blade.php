@@ -25,7 +25,11 @@
                 <li>
                     <b>1. Install the connector on the PC where Tally runs</b>
                     <p style="margin:4px 0 10px">A small Windows program. It keeps Tally and Aristo in step while the PC is on, connected to the internet, and Tally is open.</p>
-                    <x-filament::button tag="a" :href="$download" color="gray" icon="heroicon-o-arrow-down-tray">Download for Windows</x-filament::button>
+                    @if ($download)
+                        <x-filament::button tag="a" :href="$download" color="gray" icon="heroicon-o-arrow-down-tray">Download for Windows</x-filament::button>
+                    @else
+                        <p style="margin:0">The download is being prepared. Please try again in a few minutes.</p>
+                    @endif
                 </li>
                 <li>
                     <b>2. Let Tally answer the connector</b>

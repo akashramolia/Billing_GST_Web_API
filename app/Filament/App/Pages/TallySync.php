@@ -93,7 +93,7 @@ class TallySync extends Page implements HasActions, HasTable
 
         return [
             'c' => $c,
-            'download' => config('billing.tally_connector_url'),
+            'download' => is_file(public_path(config('billing.tally_connector_file'))) ? asset(config('billing.tally_connector_file')) : null,
             'reading' => $c->status === TallyConnection::READING ? $this->reading($c) : null,
             'found' => $c->status === TallyConnection::REVIEW ? $this->found($c) : null,
             'counts' => $c->isStarted() ? $this->counts($c) : null,
