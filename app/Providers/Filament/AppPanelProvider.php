@@ -53,6 +53,7 @@ class AppPanelProvider extends PanelProvider
             ->login()
             ->registration(Register::class)
             ->passwordReset()
+            ->emailChangeVerification()
             ->emailVerification()
             ->userMenuItems([WorkingYearMenuAction::make(), ThemeMenuAction::make(), ChangePasswordAction::make()])
             ->profile(EditProfile::class, isSimple: true)

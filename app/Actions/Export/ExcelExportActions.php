@@ -11,6 +11,7 @@ use App\Models\Company;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -106,7 +107,7 @@ final class ExcelExportActions
                 ->when($sheet === 'ledgers', fn (Builder $q) => $q->whereNull('ledgers.party_type'), fn (Builder $q) => $q->where('ledgers.party_type', $sheet === 'clients' ? 'customer' : 'supplier')),
             'products' => DB::table('products')->leftJoin('units', 'units.id', '=', 'products.unit_id')
                 ->leftJoin('product_categories', 'product_categories.id', '=', 'products.category_id')->whereNull('products.deleted_at'),
-            'account_groups', 'product_categories' => DB::table($sheet)->leftJoin($sheet.' as parents', 'parents.id', '=', $sheet.'.parent_id'),
+            'account_groups', 'product_categories' => DB::table($sheet)->leftJoin($sheet.' as parents', fn (JoinClause $j) => $j->on('parents.id', '=', $sheet.'.parent_id')->on('parents.company_id', '=', $sheet.'.company_id')),
             'entries' => DB::table('vouchers')->leftJoin('ledgers', 'ledgers.id', '=', 'vouchers.party_ledger_id'),
             default => DB::table('voucher_items')->join('vouchers', 'vouchers.id', '=', 'voucher_items.voucher_id')
                 ->leftJoin('ledgers', 'ledgers.id', '=', 'vouchers.party_ledger_id')->leftJoin('ledgers as line_ledgers', 'line_ledgers.id', '=', 'voucher_items.ledger_id')

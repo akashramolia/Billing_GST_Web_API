@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\App\Pages;
 
 use App\Domain\Import\MeeshoImporter;
+use App\Support\TmpUpload;
 use Illuminate\Support\Facades\Storage;
 
 /** Meesho sales less returns (module 31). */
@@ -35,6 +36,6 @@ class ImportMeesho extends ImportOnlineSales
             return false;
         }
 
-        return Storage::disk('local')->move((string) $state['returns_file'], MeeshoImporter::returnsPath($path));
+        return Storage::disk('local')->move(TmpUpload::path($state['returns_file']), MeeshoImporter::returnsPath($path));
     }
 }

@@ -34,6 +34,7 @@ class AdminPanelProvider extends PanelProvider
             ->path('admin')
             ->login()
             ->passwordReset()
+            ->emailChangeVerification()
             ->userMenuItems([ThemeMenuAction::make(), ChangePasswordAction::make()])
             ->profile(EditProfile::class, isSimple: false)
             ->defaultAvatarProvider(InitialsAvatar::class)

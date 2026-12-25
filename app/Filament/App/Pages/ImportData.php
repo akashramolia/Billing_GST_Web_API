@@ -9,6 +9,7 @@ use App\Domain\Import\MasterImporter;
 use App\Filament\App\Support\LimitedPage;
 use App\Filament\Support\Records;
 use App\Models\Import;
+use App\Support\TmpUpload;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
@@ -72,7 +73,7 @@ class ImportData extends Page implements HasForms
     public function check(MasterImporter $importer): void
     {
         $state = $this->getSchema('form')?->getState() ?? [];
-        $tmp = (string) $state['file'];
+        $tmp = TmpUpload::path($state['file'] ?? null);
         $company = Records::company();
         $path = 'imports/'.$company->id.'/'.bin2hex(random_bytes(12)).'.xlsx';
         Storage::disk('local')->move($tmp, $path);
@@ -101,7 +102,7 @@ class ImportData extends Page implements HasForms
      */
     public function importNow(MasterImporter $importer, ?string $onExisting = null): void
     {
-        $import = Import::query()->findOrFail($this->importId);
+        $import = Import::query()->whereIn('type', MasterImporter::TYPES)->findOrFail($this->importId);
         if (in_array($onExisting, ['skip', 'update'], true)) {
             $this->data['on_existing'] = $onExisting;
         }

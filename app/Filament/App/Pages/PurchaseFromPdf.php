@@ -16,6 +16,7 @@ use App\Models\Product;
 use App\Models\Unit;
 use App\Models\User;
 use App\Models\Voucher;
+use App\Support\TmpUpload;
 use BackedEnum;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\TextInput;
@@ -93,7 +94,7 @@ class PurchaseFromPdf extends Page implements HasForms
     public function readPdf(PurchaseBillImporter $importer): void
     {
         $state = $this->getSchema('form')?->getState() ?? [];
-        $path = (string) $state['file'];
+        $path = TmpUpload::path($state['file'] ?? null);
         $this->savedId = null;
         try {
             $this->bill = $importer->read(Records::company(), (string) Storage::disk('local')->get($path));

@@ -33,7 +33,7 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            'serve' => false, // private disk: never served by URL (security review, Dec 2026)
             'throw' => false,
             'report' => false,
         ],

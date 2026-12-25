@@ -11,6 +11,7 @@ use App\Filament\App\Support\LimitedPage;
 use App\Filament\Support\Records;
 use App\Models\Import;
 use App\Models\User;
+use App\Support\TmpUpload;
 use BackedEnum;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\FileUpload;
@@ -94,7 +95,7 @@ class ImportSalesXml extends Page implements HasForms
     public function check(): void
     {
         $state = $this->getSchema('form')?->getState() ?? [];
-        $tmp = (string) $state['file'];
+        $tmp = TmpUpload::path($state['file'] ?? null);
         $original = (string) ($state['file_name'] ?? $tmp);
         if (strtolower(pathinfo($original, PATHINFO_EXTENSION)) !== 'xml') {
             Storage::disk('local')->delete($tmp);

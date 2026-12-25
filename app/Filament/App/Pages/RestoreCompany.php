@@ -12,6 +12,7 @@ use App\Filament\Support\Records;
 use App\Models\Company;
 use App\Models\Import;
 use App\Models\User;
+use App\Support\TmpUpload;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
@@ -68,7 +69,7 @@ class RestoreCompany extends Page implements HasForms
 
     public function check(RestoreActions $actions): void
     {
-        $tmp = (string) ($this->getSchema('form')?->getState()['file'] ?? '');
+        $tmp = TmpUpload::path($this->getSchema('form')?->getState()['file'] ?? null);
         $path = 'imports/'.Records::company()->id.'/'.bin2hex(random_bytes(12)).'.zip';
         Storage::disk('local')->move($tmp, $path);
         $this->getSchema('form')?->fill();
