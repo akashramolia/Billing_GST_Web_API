@@ -384,6 +384,8 @@ final class VoucherService
         $voucher->due_date = $voucher->credit_days ? Carbon::parse($in->date)->addDays((int) $voucher->credit_days) : null;
         $voucher->original_voucher_id = $in->originalVoucherId;
         $voucher->note_type = $type === VoucherType::CreditNote || $type === VoucherType::DebitNote ? ($in->noteType ?? 'item') : null;
+        $voucher->sales_channel = $in->salesChannel ?? $voucher->sales_channel;
+        $voucher->moves_stock = $in->movesStock ?? $voucher->moves_stock ?? true;
         $voucher->reason = $in->reason;
         $voucher->payment_mode = $in->paymentMode !== null ? PaymentMode::tryFrom($in->paymentMode) : null;
         $voucher->cheque_no = $in->chequeNo;
@@ -391,7 +393,8 @@ final class VoucherService
         $voucher->narration = $in->narration;
         $voucher->billing_name = $in->billingName ?? $party?->name;
         $voucher->billing_address = $in->billingAddress ?? $party?->address;
-        $voucher->billing_gstin = $party?->gstin;
+        // Marketplace sales are to the buyers of each state, so the marketplace's own GSTIN never goes on the bill.
+        $voucher->billing_gstin = $voucher->sales_channel !== null ? null : $party?->gstin;
         $voucher->billing_mobile = $in->billingMobile ?? $party?->mobile;
         // Null = use the company's default design at print time (T-076); a value is an explicit per-invoice choice.
         $voucher->template = $type->hasItems() ? $in->template : null;

@@ -53,6 +53,10 @@ final readonly class VoucherInput
         public bool $importedNumber = false,
         /** Save the bill with exactly these tax figures (Tally sync only; never from a request). */
         public ?MirrorFigures $mirror = null,
+        /** Marketplace whose sales this bill adds up, e.g. "meesho" (its import only; never from a request). Null keeps what the bill has. */
+        public ?string $salesChannel = null,
+        /** False = leave stock alone (marketplace import only; never from a request). Null keeps what the bill has. */
+        public ?bool $movesStock = null,
     ) {}
 
     /** @param array<string, mixed> $a */

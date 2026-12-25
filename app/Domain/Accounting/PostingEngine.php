@@ -219,7 +219,7 @@ final class PostingEngine
             VoucherType::Sales, VoucherType::Purchase, VoucherType::CreditNote, VoucherType::DebitNote,
             VoucherType::DeliveryChallan, VoucherType::PurchaseChallan, VoucherType::StockJournal,
         ], true);
-        if (! $moves || $v->note_type === 'financial' || $v->billed_in_id !== null) {
+        if (! $moves || $v->note_type === 'financial' || $v->billed_in_id !== null || ! $v->moves_stock) {
             return;
         }
         $bought = $type === VoucherType::Purchase || $type === VoucherType::PurchaseChallan;

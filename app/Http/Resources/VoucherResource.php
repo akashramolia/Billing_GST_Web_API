@@ -65,6 +65,8 @@ class VoucherResource extends JsonResource
             'is_interstate' => $this->is_interstate,
             'reverse_charge' => $this->reverse_charge,
             'itc_eligible' => $this->itc_eligible,
+            // "meesho" on a monthly state-wise bill of marketplace sales (module 28).
+            'sales_channel' => $this->sales_channel,
             'payment_terms' => $this->payment_terms,
             'credit_days' => $this->credit_days,
             'due_date' => $this->due_date?->toDateString(),

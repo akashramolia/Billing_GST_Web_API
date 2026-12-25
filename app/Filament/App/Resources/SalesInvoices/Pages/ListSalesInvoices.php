@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\App\Resources\SalesInvoices\Pages;
 
 use App\Actions\Export\TallySalesExportActions;
+use App\Filament\App\Pages\ImportMeesho;
 use App\Filament\App\Pages\ImportSalesXml;
 use App\Filament\App\Resources\SalesInvoices\SalesInvoiceResource;
 use App\Filament\App\Support\DateInput;
@@ -55,6 +56,8 @@ class ListSalesInvoices extends ListRecords
                 }),
             Action::make('importXml')->label('Import sales (XML)')->icon(Heroicon::OutlinedArrowUpTray)->color('gray')
                 ->url(fn (): string => ImportSalesXml::getUrl()),
+            Action::make('importMeesho')->label('Import Meesho sales')->icon(Heroicon::OutlinedShoppingBag)->color('gray')
+                ->url(fn (): string => ImportMeesho::getUrl()),
             CreateAction::make(),
         ];
     }

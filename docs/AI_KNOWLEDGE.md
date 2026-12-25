@@ -41,6 +41,7 @@
 | [`modules/25-bank-book-statement-import.md`](modules/25-bank-book-statement-import.md) | Bank Book, statement PDFs, password patterns | Who may import, how PDFs are opened and read, rules for saving entries |
 | [`modules/26-challans-stock-expense-vouchers.md`](modules/26-challans-stock-expense-vouchers.md) | Challans, proforma, stock voucher, GST expense, fixed asset, salesmen | How a challan becomes a bill, who moves the stock, what posts to the accounts |
 | [`modules/27-gst-returns.md`](modules/27-gst-returns.md) | GSTR-1, IFF, GSTR-3B, GSTR-2A / 2B | Which bill goes in which table, how portal files are read and matched |
+| [`modules/28-meesho-import.md`](modules/28-meesho-import.md) | Meesho sales and returns, `sales_channel` bills | Files, state-wise merge, credit notes, GSTR-1 treatment, what is not confirmed |
 
 ## 2. Product facts
 
