@@ -25,7 +25,7 @@ class ManageUsers extends ManageRecords
             CreateAction::make()->label('Add user')->modalHeading('Add user')->modalSubmitActionLabel('Add user')->createAnother(false)
                 ->action(fn (array $data, CreateAction $action) => UserResource::attempt(
                     fn () => app(TeamActions::class)->addUser(UserResource::owner(), $data),
-                    empty($data['password']) ? 'User added. We emailed them a link to set their password.' : 'User added', $action,
+                    'User added. We sent them an email.', $action,
                 )),
         ];
     }

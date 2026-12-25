@@ -19,6 +19,7 @@ use App\Http\Middleware\ApplyUserTheme;
 use App\Http\Middleware\EnsurePanelRole;
 use App\Http\Middleware\SetCurrentCompanyFromTenant;
 use App\Models\Company;
+use Filament\Actions\Action;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -27,6 +28,7 @@ use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
 use Filament\Support\Enums\Width;
+use Filament\Support\Icons\Heroicon;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -60,6 +62,10 @@ class AppPanelProvider extends PanelProvider
             ->tenant(Company::class, slugAttribute: 'slug')
             ->tenantRegistration(RegisterCompany::class)
             ->tenantProfile(EditCompany::class)
+            ->tenantMenuItems([
+                Action::make('companies')->label('List of companies')->icon(Heroicon::OutlinedBuildingOffice2)->url(fn (): string => url('app'))
+                    ->visible(fn (): bool => (auth()->user()?->accessibleCompanies()->count() ?? 0) > 1),
+            ])
             ->navigationGroups(PanelMenu::groups())
             ->navigationItems(PanelMenu::items())
             ->discoverResources(in: app_path('Filament/App/Resources'), for: 'App\Filament\App\Resources')

@@ -28,13 +28,35 @@ class Account extends Model
     }
 
     /**
-     * The owner and the users they added, without the removed ones.
+     * The login that owns the account. The people it added are members().
      *
      * @return HasMany<User, $this>
      */
     public function users(): HasMany
     {
         return $this->hasMany(User::class)->whereNull('removed_at');
+    }
+
+    /**
+     * People the owner added (module 30).
+     *
+     * @return HasMany<AccountMember, $this>
+     */
+    public function members(): HasMany
+    {
+        return $this->hasMany(AccountMember::class);
+    }
+
+    /** Everyone who works in this account, with the owner. */
+    public function userCount(): int
+    {
+        return $this->users()->count() + $this->members()->count();
+    }
+
+    /** Neither suspended nor waiting to be deleted. */
+    public function isOpen(): bool
+    {
+        return ! $this->isSuspended() && $this->deletion_requested_at === null;
     }
 
     /** @return HasMany<AccountRole, $this> */

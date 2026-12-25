@@ -28,7 +28,7 @@ final class AuditTrail
 {
     /** Columns that are bookkeeping, not something the user changed. */
     private const SKIP = [
-        'id', 'company_id', 'account_id', 'created_at', 'updated_at', 'deleted_at', 'created_by', 'updated_by',
+        'id', 'company_id', 'account_id', 'user_id', 'created_at', 'updated_at', 'deleted_at', 'created_by', 'updated_by',
         'client_uuid', 'number_seq', 'series_id', 'financial_year_id', 'items', 'gst_applicable', 'is_system',
         'system_key', 'sort', 'cancelled_at', 'voucher_id', 'line_no', 'logo_path', 'signature_path', 'qr_path',
         'theme', 'last_login_at', 'email_verified_at', 'is_platform_admin', 'is_owner', 'removed_at',

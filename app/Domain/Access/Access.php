@@ -19,7 +19,7 @@ final class Access
         return $user instanceof User && $user->allows($permission);
     }
 
-    /** Is the feature (a key of Features::ALL) part of the account's plan? No feature = in every plan. */
+    /** Is the feature (a key of Features::ALL) part of the plan of the subscriber whose company is open? No feature = in every plan. */
     public static function has(?string $feature): bool
     {
         if ($feature === null) {
@@ -27,7 +27,9 @@ final class Access
         }
         $user = auth()->user();
 
-        return $user instanceof User && $user->account !== null && app(PlanGate::class)->allows($user->account, $feature);
+        $account = $user instanceof User ? $user->contextAccount() : null;
+
+        return $account !== null && app(PlanGate::class)->allows($account, $feature);
     }
 
     /** May this person open the report: allowed by the role and part of the plan. */

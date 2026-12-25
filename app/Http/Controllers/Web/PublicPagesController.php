@@ -49,7 +49,7 @@ final class PublicPagesController extends Controller
         if ($user === null || ! Hash::check($data['password'], $user->password) || $user->account === null) {
             return view('public.delete-account', ['failed' => true, 'email' => $data['email']]);
         }
-        if (! $user->isOwner()) {
+        if (! $user->hasOwnAccount()) {
             return view('public.delete-account', ['refused' => ProfileActions::OWNER_ONLY, 'email' => $data['email']]);
         }
 

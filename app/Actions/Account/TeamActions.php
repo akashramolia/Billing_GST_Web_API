@@ -8,9 +8,13 @@ use App\Domain\Access\Permissions;
 use App\Domain\Accounting\Audit;
 use App\Domain\Exceptions\DomainException;
 use App\Domain\Saas\PlanGate;
+use App\Http\Controllers\Api\V1\AuthController;
 use App\Models\Account;
+use App\Models\AccountMember;
 use App\Models\AccountRole;
 use App\Models\User;
+use App\Notifications\AddedToBusinessNotification;
+use App\Notifications\LoginDetailsNotification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
@@ -21,11 +25,12 @@ final class TeamActions
     public function __construct(private readonly PlanGate $gate) {}
 
     /**
-     * Without a password the user gets an email with a link to set one.
+     * Adds a person by email. Someone new gets a login and an email with it and a generated password; someone
+     * who already has a login keeps it and gets an email that they were added (T-279).
      *
-     * @param  array{name: string, email: string, mobile?: string|null, password?: string|null, account_role_id: int|string, company_ids?: array<int|string>}  $data
+     * @param  array{name: string, email: string, mobile: string, account_role_id: int|string, company_ids?: array<int|string>}  $data
      */
-    public function addUser(User $owner, array $data): User
+    public function addUser(User $owner, array $data): AccountMember
     {
         $account = $this->account($owner);
         if (! $this->gate->allows($account, 'add_user')) {
@@ -34,83 +39,82 @@ final class TeamActions
         $role = $this->role($account, (int) $data['account_role_id']);
         $companies = $this->companies($account, $data['company_ids'] ?? []);
         $email = Str::lower(trim($data['email']));
-        if (User::query()->where('email', $email)->exists()) {
-            throw new DomainException('This email already has a login. Use another email.', 'VALIDATION_FAILED', ['email' => ['This email already has a login. Use another email.']]);
+        $user = User::query()->where('email', $email)->first();
+        if ($user !== null) {
+            $this->assertCanJoin($account, $user);
+        } elseif (User::query()->where('mobile', $data['mobile'])->exists()) {
+            throw self::invalid('mobile', AuthController::MOBILE_MESSAGES['mobile.unique']);
         }
-        $invite = empty($data['password']);
+        // Letters and digits only, so that it survives any mail program and is easy to type.
+        $password = $user === null ? Str::password(10, symbols: false) : null;
 
-        $user = DB::transaction(function () use ($account, $role, $companies, $data, $email, $invite): User {
-            $user = User::query()->make([
-                'account_id' => $account->id, 'name' => $data['name'], 'email' => $email, 'mobile' => $data['mobile'] ?? null,
-                'password' => $invite ? Str::password(32) : (string) $data['password'],
-            ]);
-            // The owner vouches for the email, as an admin does for a subscriber they add.
-            $user->forceFill(['account_role_id' => $role->id, 'is_owner' => false, 'is_active' => true, 'email_verified_at' => now()])->save();
-            $user->assignedCompanies()->sync($companies);
-            Audit::saved($user, null);
+        $member = DB::transaction(function () use ($account, $role, $companies, $data, $email, $password, &$user): AccountMember {
+            if ($user === null) {
+                $user = User::query()->make(['name' => $data['name'], 'email' => $email, 'mobile' => $data['mobile'], 'password' => $password]);
+                // Only the owner of the mailbox gets the password.
+                $user->forceFill(['is_owner' => false, 'is_active' => true, 'email_verified_at' => now()])->save();
+            }
+            $member = $account->members()->make(['name' => $data['name'], 'mobile' => $data['mobile']]);
+            $member->forceFill(['user_id' => $user->id, 'account_role_id' => $role->id])->save();
+            $member->companies()->sync($companies);
+            Audit::saved($member, null);
 
-            return $user;
+            return $member;
         });
-        if ($invite) {
-            Password::sendResetLink(['email' => $user->email]);
-        }
+        $names = $member->companies()->pluck('companies.name')->all();
+        $user->notify($password !== null
+            ? new LoginDetailsNotification($account->name, $names, $role->name, $password)
+            : new AddedToBusinessNotification($account->name, $names, $role->name));
 
-        return $user;
+        return $member->setRelation('user', $user);
     }
 
-    /** @param array{name?: string, mobile?: string|null, account_role_id?: int|string, company_ids?: array<int|string>, is_active?: bool} $data */
-    public function updateUser(User $owner, User $user, array $data): User
+    /** @param array{name?: string, mobile?: string, account_role_id?: int|string, company_ids?: array<int|string>, is_active?: bool} $data */
+    public function updateUser(User $owner, AccountMember $member, array $data): AccountMember
     {
         $account = $this->account($owner);
-        $this->assertMember($account, $user);
+        $this->assertMember($account, $member);
         $companies = array_key_exists('company_ids', $data) ? $this->companies($account, $data['company_ids']) : null;
-        $before = Audit::snapshot($user);
-        $user->fill(array_intersect_key($data, array_flip(['name', 'mobile'])));
+        $before = Audit::snapshot($member);
+        $member->fill(array_intersect_key($data, array_flip(['name', 'mobile'])));
         if (isset($data['account_role_id'])) {
-            $user->forceFill(['account_role_id' => $this->role($account, (int) $data['account_role_id'])->id]);
+            $member->forceFill(['account_role_id' => $this->role($account, (int) $data['account_role_id'])->id]);
         }
         if (isset($data['is_active'])) {
-            $user->forceFill(['is_active' => (bool) $data['is_active']]);
+            $member->forceFill(['is_active' => (bool) $data['is_active']]);
         }
-        DB::transaction(function () use ($user, $companies): void {
-            $user->save();
-            if ($companies !== null) {
-                $user->assignedCompanies()->sync($companies);
-                $user->unsetRelation('assignedCompanies');
-            }
-        });
-        if ($user->is_active === false) {
-            $user->tokens()->delete();
-        }
-        $user->unsetRelation('role');
-        Audit::saved($user, $before);
+        $new = DB::transaction(function () use ($member, $companies): array {
+            $member->save();
 
-        return $user;
+            return $companies === null ? [] : $member->companies()->sync($companies)['attached'];
+        });
+        $member->unsetRelation('role')->unsetRelation('companies');
+        Audit::saved($member, $before);
+        if ($new !== [] && $member->is_active) {
+            $names = $member->companies()->whereKey($new)->pluck('companies.name')->all();
+            $member->user?->notify(new AddedToBusinessNotification($account->name, $names, (string) $member->role?->name));
+        }
+
+        return $member;
     }
 
-    /** The login ends and its email is free again; the name stays in the History of what the user entered. */
-    public function removeUser(User $owner, User $user): void
+    /** They can no longer open this subscriber's companies. The login stays: it may be in use for others. */
+    public function removeUser(User $owner, AccountMember $member): void
     {
-        $this->assertMember($this->account($owner), $user);
-        DB::transaction(function () use ($user): void {
-            Audit::deleted($user);
-            Password::deleteToken($user);
-            $user->tokens()->delete();
-            $user->assignedCompanies()->detach();
-            $user->forceFill([
-                'removed_at' => now(), 'is_active' => false, 'account_role_id' => null, 'mobile' => null,
-                'email' => 'removed.'.$user->id.'@users.invalid', 'password' => Str::password(32), 'remember_token' => null,
-            ])->save();
+        $this->assertMember($this->account($owner), $member);
+        DB::transaction(function () use ($member): void {
+            Audit::deleted($member);
+            $member->delete();
         });
     }
 
-    public function sendPasswordLink(User $owner, User $user): void
+    public function sendPasswordLink(User $owner, AccountMember $member): void
     {
-        $this->assertMember($this->account($owner), $user);
-        if (! $user->isActiveMember()) {
+        $this->assertMember($this->account($owner), $member);
+        if (! $member->is_active) {
             throw new DomainException('Turn this user on first.', 'VALIDATION_FAILED');
         }
-        if (Password::sendResetLink(['email' => $user->email]) === Password::RESET_THROTTLED) {
+        if (Password::sendResetLink(['email' => $member->user?->email]) === Password::RESET_THROTTLED) {
             throw new DomainException('A link was sent just now. Wait a minute before sending another.', 'RATE_LIMITED');
         }
     }
@@ -184,11 +188,26 @@ final class TeamActions
         return $own;
     }
 
-    private function assertMember(Account $account, User $user): void
+    private function assertMember(Account $account, AccountMember $member): void
     {
-        abort_if($user->account_id !== $account->id || $user->removed_at !== null, 404);
-        if ($user->isOwner()) {
-            throw new DomainException('The owner always has full access and cannot be changed here.', 'FORBIDDEN');
+        abort_if($member->account_id !== $account->id, 404);
+    }
+
+    private function assertCanJoin(Account $account, User $user): void
+    {
+        if ($user->account_id === $account->id) {
+            throw self::invalid('email', 'This is the login of the owner, who already opens every company.');
         }
+        if ($account->members()->where('user_id', $user->id)->exists()) {
+            throw self::invalid('email', 'This person is already in your list of users. Edit them there.');
+        }
+        if ($user->is_platform_admin) {
+            throw self::invalid('email', 'This email can not be added. Use another email.');
+        }
+    }
+
+    private static function invalid(string $field, string $message): DomainException
+    {
+        return new DomainException($message, 'VALIDATION_FAILED', [$field => [$message]]);
     }
 }

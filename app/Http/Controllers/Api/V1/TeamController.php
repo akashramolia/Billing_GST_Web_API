@@ -9,13 +9,12 @@ use App\Domain\Access\Permissions;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ApiResponse;
 use App\Models\Account;
+use App\Models\AccountMember;
 use App\Models\AccountRole;
 use App\Models\Company;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\Password as PasswordRule;
 
 /** The owner's users and roles (module 30). Routes are owner-only. */
 final class TeamController extends Controller
@@ -24,10 +23,11 @@ final class TeamController extends Controller
 
     public function users(Request $request): JsonResponse
     {
-        $rows = $this->account($request)->users()->with(['role', 'assignedCompanies'])->orderByDesc('is_owner')->orderBy('name')->get();
+        $account = $this->account($request);
+        $rows = $account->members()->with(['user', 'role', 'companies'])->orderBy('name')->get();
 
-        return ApiResponse::data($rows->map(fn (User $u): array => self::user($u))->all(), ['totals' => [
-            'count' => $rows->count(), 'active' => $rows->filter(fn (User $u): bool => $u->isActiveMember())->count(),
+        return ApiResponse::data([self::ownerRow($this->owner($request)), ...$rows->map(fn (AccountMember $m): array => self::member($m))->all()], ['totals' => [
+            'count' => $rows->count() + 1, 'active' => $rows->where('is_active', true)->count() + 1,
         ]]);
     }
 
@@ -35,31 +35,29 @@ final class TeamController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
-            'email' => ['required', 'email:rfc', 'max:150', 'unique:users,email'],
-            'mobile' => ['nullable', 'regex:/^[6-9]\d{9}$/', 'unique:users,mobile'],
-            'password' => ['nullable', 'string', PasswordRule::min(8)],
+            'email' => ['required', 'email:rfc', 'max:150'],
+            'mobile' => ['required', 'regex:/^[6-9]\d{9}$/'],
             'account_role_id' => ['required', 'integer'],
             'company_ids' => ['sometimes', 'array'],
             'company_ids.*' => ['integer'],
-        ], AuthController::MOBILE_MESSAGES + ['email.unique' => 'This email already has a login. Use another email.']);
-        $user = $this->actions->addUser($this->owner($request), $data);
+        ], AuthController::MOBILE_MESSAGES);
 
-        return ApiResponse::data(self::user($user), status: 201, message: empty($data['password']) ? 'User added. We emailed them a link to set their password.' : 'User added.');
+        return ApiResponse::data(self::member($this->actions->addUser($this->owner($request), $data)), status: 201, message: 'User added. We sent them an email.');
     }
 
     public function updateUser(Request $request, int $id): JsonResponse
     {
-        $user = $this->find($request, $id);
+        $member = $this->find($request, $id);
         $data = $request->validate([
             'name' => ['sometimes', 'required', 'string', 'max:100'],
-            'mobile' => ['sometimes', 'nullable', 'regex:/^[6-9]\d{9}$/', Rule::unique('users', 'mobile')->ignore($user->id)],
+            'mobile' => ['sometimes', 'required', 'regex:/^[6-9]\d{9}$/'],
             'account_role_id' => ['sometimes', 'required', 'integer'],
             'company_ids' => ['sometimes', 'array'],
             'company_ids.*' => ['integer'],
             'is_active' => ['sometimes', 'boolean'],
         ], AuthController::MOBILE_MESSAGES);
 
-        return ApiResponse::data(self::user($this->actions->updateUser($this->owner($request), $user, $data)));
+        return ApiResponse::data(self::member($this->actions->updateUser($this->owner($request), $member, $data)));
     }
 
     public function destroyUser(Request $request, int $id): JsonResponse
@@ -111,18 +109,24 @@ final class TeamController extends Controller
         return ['name' => [$need, 'string', 'max:60'], 'permissions' => [$need, 'array'], 'permissions.*' => ['array'], 'permissions.*.*' => ['string']];
     }
 
-    /** @return array<string, mixed> */
-    private static function user(User $u): array
+    /** @return array<string, mixed> the id is that of the login */
+    private static function member(AccountMember $m): array
     {
-        $u->loadMissing(['role', 'assignedCompanies']);
+        $m->loadMissing(['user', 'role', 'companies']);
 
         return [
-            'id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'mobile' => $u->mobile,
-            'is_owner' => $u->isOwner(), 'is_active' => $u->isActiveMember(),
-            'role' => $u->role !== null ? ['id' => $u->role->id, 'name' => $u->role->name] : null,
+            'id' => $m->user_id, 'name' => $m->name, 'email' => $m->user?->email, 'mobile' => $m->mobile,
+            'is_owner' => false, 'is_active' => $m->is_active,
+            'role' => $m->role !== null ? ['id' => $m->role->id, 'name' => $m->role->name] : null,
             // Companies assigned to them. Empty for the owner, who has all.
-            'companies' => $u->assignedCompanies->map(fn (Company $c): array => ['id' => $c->id, 'name' => $c->name])->all(),
+            'companies' => $m->companies->map(fn (Company $c): array => ['id' => $c->id, 'name' => $c->name])->all(),
         ];
+    }
+
+    /** @return array<string, mixed> */
+    private static function ownerRow(User $u): array
+    {
+        return ['id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'mobile' => $u->mobile, 'is_owner' => true, 'is_active' => true, 'role' => null, 'companies' => []];
     }
 
     /** @return array<string, mixed> */
@@ -131,9 +135,9 @@ final class TeamController extends Controller
         return ['id' => $r->id, 'name' => $r->name, 'permissions' => (object) Permissions::clean($r->permissions), 'users_count' => (int) ($r->getAttribute('users_count') ?? $r->users()->count())];
     }
 
-    private function find(Request $request, int $id): User
+    private function find(Request $request, int $id): AccountMember
     {
-        return $this->account($request)->users()->findOrFail($id);
+        return $this->account($request)->members()->where('user_id', $id)->firstOrFail();
     }
 
     private function account(Request $request): Account

@@ -17,7 +17,7 @@ final class ProfileActions
     {
         return DB::transaction(function () use ($user, $data): User {
             $user->fill(array_intersect_key($data, array_flip(['name', 'mobile', 'theme'])))->save();
-            if (isset($data['business_name']) && trim($data['business_name']) !== '' && $user->account !== null && $user->isOwner()) {
+            if (isset($data['business_name']) && trim($data['business_name']) !== '' && $user->account !== null && $user->hasOwnAccount()) {
                 $user->account->forceFill(['name' => trim($data['business_name'])])->save();
             }
 
@@ -28,7 +28,7 @@ final class ProfileActions
     /** Schedules the account and all its companies for deletion in 30 days and signs out every device. */
     public function requestDeletion(User $user, string $via): void
     {
-        abort_unless($user->isOwner(), 403, self::OWNER_ONLY);
+        abort_unless($user->hasOwnAccount(), 403, self::OWNER_ONLY);
         $account = $user->account;
         if ($account !== null && $account->deletion_requested_at === null) {
             $account->forceFill(['deletion_requested_at' => now()])->save();

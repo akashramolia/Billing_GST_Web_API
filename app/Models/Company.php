@@ -6,6 +6,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
@@ -50,6 +51,16 @@ class Company extends Model
     public function state(): BelongsTo
     {
         return $this->belongsTo(State::class);
+    }
+
+    /**
+     * Users of the subscriber who may open this company; its owner is not among them.
+     *
+     * @return BelongsToMany<AccountMember, $this>
+     */
+    public function members(): BelongsToMany
+    {
+        return $this->belongsToMany(AccountMember::class);
     }
 
     /** @return HasMany<FinancialYear, $this> */

@@ -30,6 +30,7 @@ use App\Http\Controllers\Api\V1\TallyConnectorController;
 use App\Http\Controllers\Api\V1\TallyExportController;
 use App\Http\Controllers\Api\V1\TeamController;
 use App\Http\Controllers\Api\V1\VoucherController;
+use App\Http\Middleware\SetCompanyContext;
 use App\Http\Resources\ApiResponse;
 use App\Models\AccountGroup;
 use App\Models\Company;
@@ -111,10 +112,12 @@ Route::name('api.')->group(function () {
         });
 
         Route::post('tools/validate-gstin', [LookupController::class, 'validateGstin']);
-        Route::get('tools/fetch-gstin', [LookupController::class, 'gstinLookupStatus']);
-        Route::post('tools/fetch-gstin', [LookupController::class, 'fetchGstin']);
-        Route::get('reports', [ReportController::class, 'index']);
-        Route::get('exports/{export}', [BackupExportController::class, 'show'])->middleware('role:backup.use')->whereNumber('export');
+        Route::middleware(SetCompanyContext::class)->group(function () {
+            Route::get('tools/fetch-gstin', [LookupController::class, 'gstinLookupStatus']);
+            Route::post('tools/fetch-gstin', [LookupController::class, 'fetchGstin']);
+            Route::get('reports', [ReportController::class, 'index']);
+        });
+        Route::get('exports/{export}', [BackupExportController::class, 'show'])->whereNumber('export');
 
         Route::get('companies', [CompanyController::class, 'index']);
         Route::post('companies', [CompanyController::class, 'store'])->middleware('role:owner');

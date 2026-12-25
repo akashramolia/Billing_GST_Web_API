@@ -8,6 +8,7 @@ use App\Models\Account;
 use App\Models\Company;
 use App\Models\User;
 use Illuminate\Console\Command;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
@@ -32,10 +33,14 @@ final class PurgeDeletedAccounts extends Command
                     }
                     // Company child tables cascade on delete (see migrations).
                     Company::withTrashed()->whereIn('id', $companyIds)->forceDelete();
-                    User::query()->where('account_id', $account->id)->each(function (User $user): void {
-                        $user->tokens()->delete();
-                        $user->delete();
-                    });
+                    $staff = $account->members()->pluck('user_id');
+                    $account->members()->delete();
+                    // The people who worked only here go too.
+                    User::query()->where('account_id', $account->id)
+                        ->orWhere(fn (Builder $q) => $q->whereKey($staff)->whereNull('account_id')->where('is_platform_admin', false)->whereDoesntHave('memberships'))->each(function (User $user): void {
+                            $user->tokens()->delete();
+                            $user->delete();
+                        });
                     $account->subscription()->delete();
                     $account->delete();
                 });

@@ -14,13 +14,12 @@ final class EnsureAccountActive
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
-        if ($user !== null && ($user->account?->isSuspended() || $user->account?->deletion_requested_at !== null)) {
+        if ($user?->account?->isOpen() === false) {
             $user->currentAccessToken()?->delete();
 
             return response()->json(['message' => 'Account suspended or scheduled for deletion. Contact support.', 'code' => 'ACCOUNT_SUSPENDED'], 403);
         }
-        // Turned off or removed by the owner (module 30).
-        if ($user !== null && $user->account_id !== null && ! $user->isActiveMember()) {
+        if ($user !== null && ! $user->isActiveLogin()) {
             $user->currentAccessToken()?->delete();
 
             return response()->json(['message' => User::TURNED_OFF, 'code' => 'USER_INACTIVE'], 401);

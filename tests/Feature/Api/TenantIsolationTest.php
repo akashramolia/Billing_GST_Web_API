@@ -26,7 +26,7 @@ beforeEach(function () {
 it('returns 404 for every route of a company the user does not own', function (string $method, string $path) {
     $base = '/api/v1/companies/'.$this->company->id;
     $path = strtr($path, ['{ledger}' => $this->client->id, '{product}' => $this->product->id, '{voucher}' => $this->invoice->id]);
-    $this->json($method, $base.$path, ['reason' => 'x'])->assertNotFound()->assertJsonPath('code', 'NOT_FOUND');
+    $this->json($method, $base.$path, ['reason' => 'x'])->assertNotFound()->assertJsonPath('code', 'COMPANY_NOT_FOUND');
 })->with([
     ['GET', ''], ['PUT', ''], ['DELETE', ''], ['GET', '/settings'], ['GET', '/dashboard'], ['GET', '/logo'],
     ['GET', '/financial-years'], ['GET', '/voucher-series'], ['GET', '/groups'], ['GET', '/ledgers'],

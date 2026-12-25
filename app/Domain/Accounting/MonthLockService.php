@@ -56,7 +56,7 @@ final class MonthLockService
         $user = auth()->user();
 
         // A user the owner added may lock a month when the role allows it, but not unlock it (module 30).
-        return config('billing.month_unlock_by') === 'owner' && (! $user instanceof User || $user->account_id === null || $user->isOwner());
+        return config('billing.month_unlock_by') === 'owner' && (! $user instanceof User || $user->is_platform_admin || $user->isOwner());
     }
 
     /** Who to ask, for people who may not unlock. */
