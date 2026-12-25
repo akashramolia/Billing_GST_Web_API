@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\V1\LookupController;
 use App\Http\Controllers\Api\V1\MonthLockController;
 use App\Http\Controllers\Api\V1\ProductController;
 use App\Http\Controllers\Api\V1\ReportController;
+use App\Http\Controllers\Api\V1\TallyConnectorController;
 use App\Http\Controllers\Api\V1\TallyExportController;
 use App\Http\Controllers\Api\V1\VoucherController;
 use App\Http\Resources\ApiResponse;
@@ -48,6 +49,15 @@ Route::name('api.')->group(function () {
     Route::get('gst-rates', [LookupController::class, 'gstRates']);
     Route::get('invoice-templates', [LookupController::class, 'invoiceTemplates']);
     Route::get('import-templates/{type}', [ImportController::class, 'template'])->name('import-template');
+
+    // Windows connector for Tally (module 24). Its token reaches one company's sync and nothing else.
+    Route::prefix('tally-connector')->name('tally.')->group(function () {
+        Route::post('pair', [TallyConnectorController::class, 'pair'])->middleware('throttle:auth')->name('pair');
+        Route::middleware(['tally.connector', 'throttle:tally'])->group(function () {
+            Route::post('poll', [TallyConnectorController::class, 'poll'])->name('poll');
+            Route::post('tasks/{id}/result', [TallyConnectorController::class, 'result'])->whereNumber('id')->name('result');
+        });
+    });
 
     // Platform admin API (module 02, T-049). Not behind account.active: admins have no subscriber account.
     Route::middleware(['auth:sanctum', 'platform.admin', 'throttle:api'])->prefix('admin')->name('admin.')->group(function () {

@@ -42,6 +42,8 @@ function panelPages(string $panel, array $parameters = []): array
 it('shows no raw text key on any page', function () {
     $user = $this->makeUser();
     $user->forceFill(['is_platform_admin' => true, 'admin_role' => 'super'])->save();
+    // Pages that the admin turns on per subscriber are scanned too (Tally sync, module 24).
+    $user->account->update(['tally_sync' => true]);
     $company = $this->makeCompany($user);
     $broken = [];
     $opened = 0;

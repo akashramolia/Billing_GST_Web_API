@@ -9,6 +9,7 @@ use App\Exports\ReportExporter;
 use App\Models\BillReference;
 use App\Models\Company;
 use App\Models\Voucher;
+use App\Models\VoucherItem;
 use App\Support\Money;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Dompdf\Canvas;
@@ -27,6 +28,11 @@ final class VoucherPdf
     {
         $voucher->loadMissing(['items.unit', 'items.ledger', 'items.product', 'party.state', 'placeOfSupply', 'originalVoucher', 'cashBankLedger']);
         $company->loadMissing('state');
+        // Charges after tax on a bill from Tally are printed under the tax, not as items (module 24).
+        [$charges, $items] = $voucher->items->partition(fn (VoucherItem $i) => $i->isOtherCharge($voucher));
+        if ($charges->isNotEmpty()) {
+            $voucher = (clone $voucher)->setRelation('items', $items->values());
+        }
 
         $hsn = [];
         foreach ($voucher->items as $i) {
@@ -50,6 +56,7 @@ final class VoucherPdf
         return [
             'company' => $company,
             'v' => $voucher,
+            'charges' => $charges,
             'title' => $title,
             'copy' => ['original' => 'Original for Recipient', 'duplicate' => 'Duplicate for Transporter', 'triplicate' => 'Triplicate for Supplier'][$copy] ?? '',
             'logo' => $this->dataUri($company->logo_path),

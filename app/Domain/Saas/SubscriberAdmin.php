@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Domain\Saas;
 
 use App\Domain\Exceptions\DomainException;
+use App\Domain\TallySync\Connections;
 use App\Http\Controllers\Web\ImpersonationController;
 use App\Models\Account;
 use App\Models\Plan;
 use App\Models\User;
+use App\Support\Tenancy\CurrentCompany;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
@@ -113,6 +115,23 @@ final class SubscriberAdmin
         }
         $account->update(['admin_id' => $groupAdminId]);
         activity('admin')->performedOn($account)->causedBy($super)->withProperties(['admin_id' => $groupAdminId])->log('group admin assigned');
+    }
+
+    /** Super admin: Tally sync on or off for one subscriber (module 24). */
+    public function setTallySync(User $super, Account $account, bool $on): void
+    {
+        if (! $super->isSuperAdmin()) {
+            throw new DomainException('Only the platform admin can turn on the Tally sync.', 'FORBIDDEN');
+        }
+        $account->update(['tally_sync' => $on]);
+        foreach ($on ? [] : $account->companies()->get() as $company) {
+            // Otherwise entries from Tally would stay read-only with no page left to disconnect on.
+            app(CurrentCompany::class)->runAs($company, function () use ($company): void {
+                $connections = app(Connections::class);
+                $connections->disconnect($connections->for($company));
+            });
+        }
+        activity('admin')->performedOn($account)->causedBy($super)->withProperties(['tally_sync' => $on])->log($on ? 'tally sync turned on' : 'tally sync turned off');
     }
 
     /**

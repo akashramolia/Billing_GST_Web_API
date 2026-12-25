@@ -77,6 +77,7 @@ class AccountResource extends Resource
                 TextEntry::make('plan.name')->label('Plan'), TextEntry::make('status')->badge(),
                 TextEntry::make('created_at')->label('Signed up')->dateTime('d-m-Y H:i'),
                 TextEntry::make('deletion_requested_at')->label('Deletion requested')->dateTime('d-m-Y H:i')->placeholder('—'),
+                TextEntry::make('tally_sync')->label('Tally sync')->state(fn (Account $record) => $record->tally_sync ? 'On' : 'Off'),
                 TextEntry::make('vouchers')->label('Vouchers (all companies)')
                     ->state(fn (Account $record) => Voucher::query()->whereIn('company_id', $record->companies()->pluck('id'))->count()),
             ]),
@@ -161,6 +162,17 @@ class AccountResource extends Resource
                 ->schema([Select::make('admin_id')->label('Group admin')->placeholder('None (platform admin only)')
                     ->options(fn () => User::query()->where('admin_role', User::ROLE_GROUP)->orderBy('name')->pluck('name', 'id')->all())])
                 ->action(fn (Account $record, array $data) => app(SubscriberAdmin::class)->assignAdmin(Records::as(auth()->user(), User::class), $record, isset($data['admin_id']) ? (int) $data['admin_id'] : null)),
+            Action::make('tallySync')->label(fn (Account $record) => $record->tally_sync ? 'Turn off Tally sync' : 'Turn on Tally sync')
+                ->icon('heroicon-o-arrow-path-rounded-square')->color('gray')
+                ->visible(fn () => (bool) self::me()?->isSuperAdmin())
+                ->requiresConfirmation()
+                ->modalDescription(fn (Account $record) => $record->tally_sync
+                    ? 'The sync stops and the connector is disconnected. Everything already in Aristo and in Tally stays.'
+                    : 'This subscriber gets the "Tally sync" page under Tools and can connect Tally.')
+                ->action(function (Account $record): void {
+                    app(SubscriberAdmin::class)->setTallySync(Records::as(auth()->user(), User::class), $record, ! $record->tally_sync);
+                    Notification::make()->success()->title('Tally sync turned '.($record->tally_sync ? 'on' : 'off'))->send();
+                }),
             Action::make('unlockMonths')->label('Unlock month')->icon('heroicon-o-lock-open')->color('gray')
                 ->visible(fn (Account $record, $livewire) => $livewire instanceof ViewRecord && self::lockedMonths($record) !== [])
                 ->modalDescription('Bills and vouchers of the chosen months can be changed again.')->modalSubmitActionLabel('Unlock')

@@ -143,7 +143,7 @@ final class VoucherForm
                 ]),
             Grid::make(3)->columnSpanFull()->schema([
                 Textarea::make('narration')->rows(3)->columnSpan(2),
-                Placeholder::make('totals')->label('Totals')->content(fn (Get $get) => self::totalsHtml($type, $get)),
+                Placeholder::make('totals')->label('Totals')->content(fn (Get $get, ?Voucher $record) => $record !== null && ($record->isManagedInTally() || self::charges($record) !== []) ? self::savedTotals($record) : self::totalsHtml($type, $get)),
             ]),
         ];
     }
@@ -260,7 +260,7 @@ final class VoucherForm
         $data['reference_date'] = $voucher->reference_date?->toDateString();
         $data['cheque_date'] = $voucher->cheque_date?->toDateString();
         $data['payment_mode'] = $voucher->payment_mode?->value;
-        $data['items'] = $voucher->items->map(fn ($i) => [
+        $data['items'] = $voucher->items->reject(fn ($i) => $i->isOtherCharge($voucher))->values()->map(fn ($i) => [
             'product_id' => $i->product_id, 'ledger_id' => $i->ledger_id, 'description' => $i->description,
             'qty' => (string) $i->qty, 'rate' => (string) $i->rate, 'discount_pct' => (string) $i->discount_pct, 'gst_rate' => $i->gst_rate !== null ? self::rateKey((string) $i->gst_rate) : null,
             'amount' => (string) $i->line_total, 'dr_cr' => $i->dr_cr, 'narration' => $i->narration,
@@ -330,14 +330,38 @@ final class VoucherForm
         } catch (Throwable $e) {
             return new HtmlString('<span style="color:#dc2626">'.e($e->getMessage()).'</span>');
         }
-        $t = $calc['totals'];
+
+        return self::totalsTable($calc['totals'], $calc['is_interstate']);
+    }
+
+    /** Charges after tax on a bill from Tally (module 24): [name, amount]. @return list<array{0: string, 1: string}> */
+    private static function charges(Voucher $v): array
+    {
+        return array_values($v->loadMissing('items.ledger')->items->filter(fn ($i) => $i->isOtherCharge($v))
+            ->map(fn ($i) => [e($i->description ?? $i->ledger->name ?? ''), (string) $i->line_total])->all());
+    }
+
+    /** A bill from Tally shows Tally's own figures, which can differ from ours by a rounding. */
+    private static function savedTotals(Voucher $v): HtmlString
+    {
+        return self::totalsTable(['taxable' => $v->taxable_total, 'cgst' => $v->cgst_total, 'sgst' => $v->sgst_total, 'igst' => $v->igst_total,
+            'round_off' => $v->round_off, 'grand_total' => $v->grand_total], $v->is_interstate, self::charges($v));
+    }
+
+    /**
+     * @param  array<string, mixed>  $t
+     * @param  list<array{0: string, 1: string}>  $charges
+     */
+    private static function totalsTable(array $t, bool $interstate, array $charges = []): HtmlString
+    {
         $rows = [['Taxable', $t['taxable']]];
-        if ($calc['is_interstate']) {
+        if ($interstate) {
             $rows[] = ['IGST', $t['igst']];
         } else {
             $rows[] = ['CGST', $t['cgst']];
             $rows[] = ['SGST', $t['sgst']];
         }
+        array_push($rows, ...$charges);
         $rows[] = ['Round off', $t['round_off']];
         $html = '<table style="width:100%;font-size:14px">';
         foreach ($rows as [$l, $v]) {

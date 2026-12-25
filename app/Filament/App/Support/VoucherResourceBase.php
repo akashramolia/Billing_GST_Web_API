@@ -42,7 +42,7 @@ abstract class VoucherResourceBase extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->where('voucher_type', static::type()->value)->with(['party', 'cashBankLedger']);
+        return parent::getEloquentQuery()->where('voucher_type', static::type()->value)->with(['party', 'cashBankLedger', 'tallyLink']);
     }
 
     public static function form(Schema $schema): Schema
@@ -125,7 +125,7 @@ abstract class VoucherResourceBase extends Resource
             Action::make('duplicate')->label('Duplicate')->icon('heroicon-o-document-duplicate')
                 ->url(fn (Voucher $record) => static::getUrl('create', ['from' => $record->id])),
             Action::make('delete')->label('Delete voucher')->icon('heroicon-o-trash')->color('danger')
-                ->visible(fn (Voucher $record) => ! $record->isMonthLocked())
+                ->visible(fn (Voucher $record) => ! $record->isMonthLocked() && ! $record->isManagedInTally())
                 ->requiresConfirmation()->modalHeading(fn (Voucher $record) => 'Delete '.$record->voucher_number.'?')
                 ->modalDescription('The voucher and its accounting and stock entries are removed from books and reports. Its number is not reused. A copy stays in the audit log. This cannot be undone.')
                 ->action(function (Voucher $record, $livewire): void {

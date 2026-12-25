@@ -37,6 +37,7 @@
 | [`modules/21-import-excel-tally.md`](modules/21-import-excel-tally.md) | Imports | Excel templates, Tally XML |
 | [`modules/22-rest-api.md`](modules/22-rest-api.md) | API work | **API contract** for the Flutter app |
 | [`modules/23-future-features.md`](modules/23-future-features.md) | Scope questions | What is deliberately NOT in v1 |
+| [`modules/24-tally-sync.md`](modules/24-tally-sync.md) | Tally sync, connector | Two-way sync rules, connector API, what is still to be checked on a real Tally |
 
 ## 2. Product facts
 

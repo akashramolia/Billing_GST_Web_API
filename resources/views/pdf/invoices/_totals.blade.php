@@ -23,6 +23,9 @@
                     <tr><td>CGST</td><td class="num">{{ $m($v->cgst_total) }}</td></tr>
                     <tr><td>SGST</td><td class="num">{{ $m($v->sgst_total) }}</td></tr>
                 @endif
+                @foreach($charges as $ch)
+                    <tr><td>{{ $ch->description ?? $ch->ledger?->name }}</td><td class="num">{{ $m($ch->line_total) }}</td></tr>
+                @endforeach
                 <tr><td>Round Off</td><td class="num">{{ $m($v->round_off) }}</td></tr>
                 <tr><td style="font-size:11px"><b>Grand Total</b></td><td class="num" style="font-size:11px"><b>₹ {{ $m($v->grand_total) }}</b></td></tr>
             </table>

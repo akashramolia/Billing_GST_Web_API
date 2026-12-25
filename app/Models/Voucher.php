@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Spatie\Activitylog\Models\Activity;
 
 /**
@@ -137,9 +138,25 @@ class Voucher extends Model
         return app(MonthLockService::class)->isLocked($this->company_id, $this->date->toDateString());
     }
 
+    /**
+     * Made in Tally, while the Tally sync is on: it is changed in Tally only (module 24).
+     *
+     * @return HasOne<TallyLink, $this>
+     */
+    public function tallyLink(): HasOne
+    {
+        return $this->hasOne(TallyLink::class, 'record_id')->where('kind', TallyLink::VOUCHER)->where('origin', TallyLink::FROM_TALLY)
+            ->whereHas('connection', fn ($q) => $q->whereIn('status', [TallyConnection::ACTIVE, TallyConnection::PAUSED]));
+    }
+
+    public function isManagedInTally(): bool
+    {
+        return $this->tallyLink !== null;
+    }
+
     public function isReadOnly(): bool
     {
-        return $this->isCancelled() || $this->isMonthLocked();
+        return $this->isCancelled() || $this->isMonthLocked() || $this->isManagedInTally();
     }
 
     /** @return Collection<int, Activity> */

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aristo Tally Connector</title>
+<style>
+  body { font: 15px/1.5 "Segoe UI", system-ui, sans-serif; background: #F6F7FB; color: #1a1d2b; margin: 0; padding: 32px 16px; }
+  main { max-width: 560px; margin: 0 auto; display: grid; gap: 16px; }
+  h1 { font-size: 22px; margin: 0; }
+  h2 { font-size: 16px; margin: 0 0 8px; }
+  section { background: #fff; border: 1px solid #d9dce8; border-radius: 10px; padding: 20px; }
+  p { margin: 0 0 12px; }
+  dl { display: grid; grid-template-columns: 170px 1fr; gap: 8px 12px; margin: 0; }
+  dt { color: #5b6076; }
+  dd { margin: 0; font-weight: 600; }
+  input { font: inherit; padding: 9px 12px; border: 1px solid #b9bed1; border-radius: 8px; }
+  #code { font: 600 22px monospace; letter-spacing: 3px; width: 190px; text-transform: uppercase; }
+  #port { width: 90px; }
+  button { font: inherit; font-weight: 600; padding: 10px 16px; border-radius: 8px; border: 1px solid #1B27C1; background: #1B27C1; color: #fff; cursor: pointer; }
+  button.plain { background: #fff; color: #1a1d2b; border-color: #b9bed1; }
+  button:disabled { opacity: .5; cursor: default; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .problem { color: #b42318; }
+  .small { font-size: 13px; color: #5b6076; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Aristo Tally Connector</h1>
+
+  <section id="pair" hidden>
+    <h2>Connect to Aristo</h2>
+    <p>In Aristo open Tools, then Tally sync, press "Get a code" and type it here.</p>
+    <form class="row" id="pairForm">
+      <input id="code" maxlength="9" placeholder="ABCD-EFGH" autocomplete="off" aria-label="Code">
+      <button>Connect</button>
+    </form>
+  </section>
+
+  <section id="state" hidden>
+    <h2 id="business"></h2>
+    <dl>
+      <dt>Tally</dt><dd id="tally"></dd>
+      <dt>Tally company</dt><dd id="company"></dd>
+      <dt>Sync</dt><dd id="sync"></dd>
+      <dt>Last talked to Aristo</dt><dd id="seen"></dd>
+    </dl>
+    <p></p>
+    <button id="now">Sync now</button>
+  </section>
+
+  <section id="trouble" hidden><p class="problem" id="problem" style="margin:0"></p></section>
+
+  <section id="noTally" hidden>
+    <h2>Tally does not answer</h2>
+    <p>Open Tally on this PC. In TallyPrime press F1 (Help), then Settings, then Connectivity. Set "TallyPrime acts as" to Both.</p>
+    <form class="row" id="portForm"><label for="port">Port in Tally</label><input id="port" inputmode="numeric"><button class="plain">Save</button></form>
+  </section>
+
+  <p class="small">You can close this page. The connector keeps running and starts with Windows. Open the program again to come back here.<br>
+  Version <span id="version"></span>. Tally is a trademark of Tally Solutions Pvt. Ltd. Aristo is not connected with them.</p>
+  <div><button class="plain" id="quit">Stop the connector</button></div>
+</main>
+<script>
+const key = '{{KEY}}', $ = id => document.getElementById(id);
+const syncText = { off: 'Not connected', choose: 'Choose the Tally company in Aristo', reading: 'Reading Tally', review: 'Press "Start sync" in Aristo', active: 'On', paused: 'Paused in Aristo' };
+let stopped = false, said = '';
+async function ask(path, body = {}) {
+  try {
+    const r = await fetch(path, { method: 'POST', headers: { 'X-Key': key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (r.status === 403) { location.reload(); return; }
+    const d = await r.json();
+    if (path !== '/status') said = d.problem;
+    show(d.status);
+  } catch (e) { if (!stopped) { $('trouble').hidden = false; $('problem').textContent = 'The connector is not running. Open the program again.'; } }
+}
+function show(s) {
+  $('pair').hidden = s.paired; $('state').hidden = !s.paired;
+  $('business').textContent = s.business;
+  $('tally').textContent = s.working || (s.tally_open ? 'Open' : 'Not open');
+  $('company').textContent = s.company || (s.companies.join(', ') || 'None open');
+  $('sync').textContent = syncText[s.sync] || 'Connecting…';
+  $('seen').textContent = s.last_seen || 'Not yet';
+  $('noTally').hidden = !s.paired || s.tally_open || !s.last_seen;
+  if (document.activeElement !== $('port')) $('port').value = s.port;
+  $('version').textContent = s.version;
+  const text = said || s.problem;
+  $('trouble').hidden = !text; $('problem').textContent = text;
+}
+$('pairForm').onsubmit = async e => { e.preventDefault(); const b = e.target.querySelector('button'); b.disabled = true; await ask('/pair', { code: $('code').value }); b.disabled = false; };
+$('portForm').onsubmit = e => { e.preventDefault(); ask('/port', { port: parseInt($('port').value, 10) || 0 }); };
+$('now').onclick = () => ask('/now');
+$('quit').onclick = async () => {
+  if (!confirm('Stop the connector? It will not start with Windows until you open the program again.')) return;
+  stopped = true; await ask('/quit'); $('trouble').hidden = false; $('problem').textContent = 'The connector is stopped. You can close this page.';
+};
+setInterval(() => stopped || ask('/status'), 3000); ask('/status');
+</script>
+</body>
+</html>

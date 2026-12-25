@@ -6,7 +6,9 @@ namespace App\Providers;
 
 use App\Actions\Account\PasswordActions;
 use App\Domain\Accounting\MonthLockService;
+use App\Domain\Inventory\FifoStockService;
 use App\Domain\Saas\SignupAlert;
+use App\Domain\TallySync\TallyOutbox;
 use App\Support\Tenancy\CurrentCompany;
 use Filament\Auth\Events\Registered as FilamentRegistered;
 use Illuminate\Auth\Events\PasswordReset;
@@ -24,6 +26,9 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->scoped(CurrentCompany::class, fn () => new CurrentCompany);
         $this->app->scoped(MonthLockService::class);
+        // Shared, so VoucherService knows when the change it is saving comes from Tally itself.
+        $this->app->scoped(TallyOutbox::class);
+        $this->app->scoped(FifoStockService::class);
     }
 
     public function boot(): void
@@ -33,6 +38,8 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('auth', fn (Request $r) => Limit::perMinute(10)->by($r->ip()));
         RateLimiter::for('exports', fn (Request $r) => Limit::perMinute(20)->by($r->user()?->id ?: $r->ip()));
         RateLimiter::for('reports', fn (Request $r) => Limit::perMinute(60)->by($r->user()?->id ?: $r->ip()));
+
+        RateLimiter::for('tally', fn (Request $r) => Limit::perMinute(240)->by('tally:'.hash('sha256', (string) $r->bearerToken())));
 
         // Module 01/02: "password changed" email + audit on every reset path; sign-up email to the platform admins.
         Event::listen(PasswordReset::class, [PasswordActions::class, 'onReset']);

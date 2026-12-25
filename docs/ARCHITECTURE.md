@@ -201,6 +201,7 @@ Conventions: `id` BIGINT unsigned PK; `created_at/updated_at`; `deleted_at` only
 | `imports` | id, company_id, type (`excel_ledgers`,`excel_products`,`tally_xml`), file_path, status, summary JSON, errors JSON |
 | `exports` | queued large exports with file path + expiry |
 | `shared_links` | id, voucher_id, token (random 40+), expires_at — public PDF link for WhatsApp share |
+| `tally_connections`, `tally_links`, `tally_tasks` | Two-way Tally sync (module 24): the connection, what belongs to what on both sides, work for the Windows connector |
 | `jobs`, `failed_jobs`, `cache`, `sessions` | Laravel defaults (database driver) |
 
 ### 8.7 Seeded data per new company (`CompanyProvisioner`)

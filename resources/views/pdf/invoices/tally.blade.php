@@ -181,6 +181,9 @@
         <tr><td></td><td class="num b i">CGST A/c</td><td></td><td></td><td></td><td></td>@if($showDiscount)<td></td>@endif<td class="num b">{{ $m($v->cgst_total) }}</td></tr>
         <tr><td></td><td class="num b i">SGST A/c</td><td></td><td></td><td></td><td></td>@if($showDiscount)<td></td>@endif<td class="num b">{{ $m($v->sgst_total) }}</td></tr>
     @endif
+    @foreach($charges as $ch)
+        <tr><td></td><td class="num b i">{{ $ch->description ?? $ch->ledger?->name }}</td><td></td><td></td><td></td><td></td>@if($showDiscount)<td></td>@endif<td class="num b">{{ $m($ch->line_total) }}</td></tr>
+    @endforeach
     @if(! $round->isZero())
         <tr>
             <td></td>
