@@ -287,7 +287,7 @@ class TallySync extends Page implements HasActions, HasTable
                     ->default(fn () => TallyLink::query()->where('state', TallyLink::ATTENTION)->exists() ? TallyLink::ATTENTION : null),
                 SelectFilter::make('origin')->label('Made in')->options([TallyLink::FROM_TALLY => 'Tally', TallyLink::FROM_ARISTO => 'Aristo']),
             ])
-            ->recordActions([ActionGroup::make(array_map(fn (string $a) => $this->entryAction($a), ['tally', 'send', 'retry', 'delete', 'cancel', 'leave']))
+            ->recordActions([ActionGroup::make(array_map(fn (string $a) => $this->entryAction($a), ['right', 'tally', 'send', 'retry', 'delete', 'cancel', 'leave']))
                 ->label('Choose')->button()->size('sm')->color('gray')])
             ->toolbarActions([
                 BulkAction::make('retryAll')->label('Try again')->icon(Heroicon::OutlinedArrowPath)->deselectRecordsAfterCompletion()

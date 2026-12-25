@@ -260,6 +260,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | T-266 | Purchase bill from PDF: read bills drawn in pieces (Crystal Reports) and charges below the table | 29 | P1 | Review | 100% | Akash 25 Dec, "Not working for this bill" |
 | T-273 | Charges on a purchase bill (loading, forwarding, freight, packing) go to an expense ledger, not to a product: PDF import, purchase form, API | 12, 29 | P1 | Review | 100% | Akash 25 Dec: "charges consider as product, it should goest to charges ladger". `ChargeLedgers`; ledger names are our choice. Bills imported before stay as they are until edited |
 | T-274 | Tally sync: a machine (fixed asset ledger) bought together with an expense on one purchase entry came in as a charge, not as an item with GST | 24 | P1 | Review | 100% | Akash 25 Dec: "not showing as item". Bills brought in before are read again when the company is connected to Tally again |
+| T-275 | Tally sync: check every bill from Tally and show the ones whose items do not explain the GST | 24 | P1 | Review | 100% | Akash 25 Dec: "make sure this will not happen again" |
 | T-261 | Work with private GitHub repositories: server deploy key, connector download from our own site, fewer CI minutes | 24 | P1 | Review | 90% | Akash 25 Dec. Akash adds the deploy key and switches the repositories |
 | T-260 | Import Meesho sales and sales returns (Akash 25 Dec): state-wise merge, returns taken off, B2C small, party "Online Selling Through Meesho", products "Product HSN 6109@5%" | 31 | P1 | Review | 90% | Web + API. Headings are from published guides: check with a real Meesho file. GST 3% (jewellery) must first be added in GST tax masters. App screen not built |
 | T-267 | Import the Flipkart sales report (Akash 25 Dec): state-wise, returns taken off by Event Type, party "Online Selling Through Flipkart" | 31 | P1 | Review | 90% | Web + API, checked with a real report. Cash Back Report left out (Akash 25 Dec). App screen not built |
@@ -300,6 +301,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | Date | Change |
 |---|---|
 | 2026-12-25 | T-276: companies are assigned to users, on web and API. |
+| 2026-12-25 | T-275: bills from Tally whose items do not explain their GST are listed under Needs attention. |
 | 2026-12-25 | T-274: Tally purchase entries with a fixed asset and an expense show both as items with the right GST rate. |
 | 2026-12-25 | T-201: users with roles and permissions on web and API. |
 | 2026-12-25 | T-266: supplier bills made with Crystal Reports are read, with loading and forwarding charges. |
