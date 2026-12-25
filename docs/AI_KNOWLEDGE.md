@@ -38,6 +38,7 @@
 | [`modules/22-rest-api.md`](modules/22-rest-api.md) | API work | **API contract** for the Flutter app |
 | [`modules/23-future-features.md`](modules/23-future-features.md) | Scope questions | What is deliberately NOT in v1 |
 | [`modules/24-tally-sync.md`](modules/24-tally-sync.md) | Tally sync, connector | Two-way sync rules, connector API, what is still to be checked on a real Tally |
+| [`modules/25-bank-book-statement-import.md`](modules/25-bank-book-statement-import.md) | Bank Book, statement PDFs, password patterns | Who may import, how PDFs are opened and read, rules for saving entries |
 
 ## 2. Product facts
 

@@ -23,6 +23,7 @@
     <style>
         .rpt { --p: {{ $t['primary'] }}; --navy: #0B1460; --acc: {{ $t['accent'] }}; --line: #e5e7eb; --soft: #F1F3FA; --mut: #64748b; --card: #fff; --zebra: #FAFBFD; --hover: #EEF0FF; --txt: #0f172a; }
         html.dark .rpt { --p: #8A93FF; --navy: #262626; --line: rgba(255,255,255,.1); --soft: rgba(255,255,255,.05); --mut: #a3a3a3; --card: #171717; --zebra: rgba(255,255,255,.02); --hover: rgba(255,255,255,.06); --txt: #f5f5f5; }
+        .rpt-nar { color: var(--mut); font-size: 12px; overflow-wrap: anywhere; min-width: 200px; }
         .rpt td.one { white-space: nowrap; }
         html.dark .rpt-chip.on { color: #0A0A0A; }
         .rpt { display: flex; flex-direction: column; gap: 16px; color: var(--txt); }
@@ -37,6 +38,7 @@
         .rpt-btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 7px 13px; font-weight: 600; font-size: 13px; }
         .rpt-btn:hover { border-color: var(--p); color: var(--p); }
         .rpt-btn.xl { color: #15803d; }
+        .rpt-btn.main { border-color: var(--p); color: var(--p); }
         .rpt-card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 1px 2px rgba(15,23,42,.04); }
         .rpt-filters { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
         .rpt-chips { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -98,7 +100,7 @@
     <div class="rpt">
         <div class="rpt-head">
             <div>
-                <div class="rpt-crumb">Reports › <b>{{ $this->sectionName() }}</b></div>
+                <div class="rpt-crumb">{{ $this->menuName() }} › <b>{{ $this->sectionName() }}</b></div>
                 <div class="rpt-title">{{ $meta['title'] ?? '' }}</div>
                 @if (! empty($meta['filters']['from']))
                     <div class="rpt-period">
@@ -116,6 +118,9 @@
                 @endif
             </div>
             <div class="rpt-btns">
+                @if ($main = $this->mainButton())
+                    <a class="rpt-btn main" href="{{ $main['url'] }}"><x-filament::icon :icon="$main['icon']" class="h-4 w-4" /> {{ $main['label'] }}</a>
+                @endif
                 <a class="rpt-btn" href="{{ $this->exportUrl('pdf', true) }}" target="_blank"><x-filament::icon icon="heroicon-o-printer" class="h-4 w-4" /> Print</a>
                 <a class="rpt-btn" href="{{ $this->exportUrl('pdf') }}"><x-filament::icon icon="heroicon-o-document-arrow-down" class="h-4 w-4" /> PDF</a>
                 <a class="rpt-btn xl" href="{{ $this->exportUrl('xlsx') }}"><x-filament::icon icon="heroicon-o-table-cells" class="h-4 w-4" /> Excel</a>
@@ -123,6 +128,7 @@
         </div>
 
         @php($dots = [$t['primary'], '#0E9F6E', '#7C3AED', $t['accent'], '#0E7490'])
+        @if ($this->pickerGroups() !== [])
         <div class="rpt-card rpt-pick">
             @foreach ($this->pickerGroups() as $group => $reports)
                 <div class="rpt-pick-row">
@@ -135,6 +141,7 @@
                 </div>
             @endforeach
         </div>
+        @endif
 
         <div class="rpt-card rpt-filters">
             {{ $this->form }}
@@ -191,6 +198,9 @@
                                                     <a class="lnk" href="{{ $links[$i] }}">{{ $txt }}</a>
                                                 @else
                                                     {{ $txt }}
+                                                    @if ($c['key'] === 'particulars' && $this->reportKey() === 'bank-book' && ! empty($row['narration']))
+                                                        <div class="rpt-nar">{{ $row['narration'] }}</div>
+                                                    @endif
                                                 @endif
                                             </td>
                                         @endforeach

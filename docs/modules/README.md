@@ -29,4 +29,5 @@ Launch scope (22 Dec 2026) is marked in `../TASKS.md` with priority `P0`.
 | 21 | Import (Excel, Tally) | [21-import-excel-tally.md](21-import-excel-tally.md) |
 | 22 | REST API (contract for Flutter app) | [22-rest-api.md](22-rest-api.md) |
 | 24 | Tally sync (both ways, Windows connector) | [24-tally-sync.md](24-tally-sync.md) |
+| 25 | Bank Book and bank statement import (PDF) | [25-bank-book-statement-import.md](25-bank-book-statement-import.md) |
 | 23 | Future features (not in v1) | [23-future-features.md](23-future-features.md) |

@@ -11,7 +11,7 @@ Date range, monthly summary toggle, FY selector, ledger filter, group filter, PD
 |---|---|---|---|
 | 1 | `day-book` | Day Book | All vouchers in date range: date, type, no, party/particulars, Dr, Cr |
 | 2 | `cash-book` | Cash Book | Ledger book for Cash-in-Hand ledgers with running balance |
-| 3 | `bank-book` | Bank Book | Per bank ledger |
+| 3 | `bank-book` | Bank Book | All bank accounts or one; own menu entry, see module 25 |
 | 4 | `ledger` | Ledger Book | Opening, entries (date, particulars = contra ledger(s), voucher type/no, Dr, Cr, running balance), closing; monthly summary view |
 | 5 | `group-summary` | Group Summary | Group → sub-groups/ledgers with opening, Dr, Cr, closing |
 | 6 | `trial-balance` | Trial Balance | Group-wise (collapsible) or ledger-wise; closing Dr/Cr; totals must match; opening/period/closing columns option |

@@ -36,6 +36,20 @@ class LedgerStatement extends Report
 
     public function columns(array $filters): array
     {
+        if ($this->mode === 'bank') {
+            return [
+                ['key' => 'date', 'label' => 'Date', 'type' => 'date'],
+                ...(empty($filters['ledger_id']) ? [['key' => 'account', 'label' => 'Bank account', 'type' => 'text']] : []),
+                ['key' => 'particulars', 'label' => 'Particulars', 'type' => 'text'],
+                ['key' => 'reference', 'label' => 'Ref / cheque no.', 'type' => 'text'],
+                ['key' => 'voucher_type', 'label' => 'Vch Type', 'type' => 'text'],
+                ['key' => 'voucher_number', 'label' => 'Vch No', 'type' => 'text'],
+                ['key' => 'debit', 'label' => 'Deposit', 'type' => 'money'],
+                ['key' => 'credit', 'label' => 'Withdrawal', 'type' => 'money'],
+                ['key' => 'balance', 'label' => 'Balance', 'type' => 'text'],
+            ];
+        }
+
         return [
             ['key' => 'date', 'label' => 'Date', 'type' => 'date'],
             ['key' => 'particulars', 'label' => 'Particulars', 'type' => 'text'],
@@ -76,6 +90,7 @@ class LedgerStatement extends Report
             'balance' => self::drcr($opening), 'balance_signed' => self::money($opening),
         ]];
 
+        $names = $this->mode === 'bank' ? Ledger::withTrashed()->whereIn('id', $ledgerIds)->pluck('name', 'id') : collect();
         $entries = LedgerEntry::query()->with('voucher')->whereIn('ledger_id', $ledgerIds)->whereBetween('date', [$f['from'], $f['to']])
             ->orderBy('date')->orderBy('voucher_id')->orderBy('id')->get();
 
@@ -99,6 +114,8 @@ class LedgerStatement extends Report
                 'voucher_number' => $e->voucher->voucher_number,
                 'voucher_id' => $e->voucher_id,
                 'narration' => $e->voucher->narration,
+                'reference' => $e->voucher->cheque_no ?: $e->voucher->reference_no,
+                'account' => $names[$e->ledger_id] ?? null,
                 'debit' => $d->isZero() ? null : self::money($d),
                 'credit' => $c->isZero() ? null : self::money($c),
                 'balance' => self::drcr($balance),
