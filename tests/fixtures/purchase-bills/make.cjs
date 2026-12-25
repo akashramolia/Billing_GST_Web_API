@@ -42,6 +42,15 @@ const inclusive = `<h1>Om Stationers</h1><div class=c>Station Road, Surat 395003
 <table><tr><th>No.<th width=50%>Particulars<th>Qty.<th>Rate<th>Amount<tr><td>1<td>Register 200 page<td class=n>10<td class=n>118.00<td class=n>1180.00<tr><td>2<td>Ball pen box<td class=n>4<td class=n>236.00<td class=n>944.00<tr><td><td>Total<td class=n>14<td><td class=n>2124.00</table>
 <div class=n>Taxable Value 1800.00<br>CGST 9% 162.00<br>SGST 9% 162.00<br>Net Amount 2124.00</div><div class=n>For Om Stationers</div>`;
 
+// Figures centred beside wrapped names, GST amount above its %, a sub total that includes GST.
+const centred = `<div class=c>Tax Invoice</div><table><tr><td width=50%><b>Nova International</b><br>Shed No. 2, Industrial Area, Rajkot, Gujarat, 360022<br>Phone no.: +91 90000 00000<br>GSTIN: 24ABCFS1234K1ZD<td>Invoice No.<br><b>NOVA2627195</b><td>Date<br><b>04-07-2026</b><tr><td>Bill To<br><b>My Shop</b><br>GSTIN Number: ${own}<td colspan=2>Ship To<br>12 Main Road</table>
+<style>.m td{vertical-align:middle}.m .n{white-space:nowrap}</style><table class=m><tr><th>#<th width=22%>Item name<th>HSN/ SAC<th>Quantity<th>Unit<th>Rate<th>Taxable amount<th>GST<th>Amount
+<tr><td>1<td>F407 - MEMORY CHESS GAME<td>9503<td class=n>30<td>Nos<td class=n>₹ 88.00<td class=n>₹ 2,640.00<td class=n>₹ 132.00<br>(5.0%)<td class=n>₹ 2,772.00
+<tr><td>2<td>F303A - GEOMETRIC SHAPE STACKER<td>950300<td class=n>30<td>Nos<td class=n>₹ 34.00<td class=n>₹ 1,020.00<td class=n>₹ 51.00<br>(5.0%)<td class=n>₹ 1,071.00
+<tr><td><td>Total<td><td class=n>60<td><td><td class=n>₹ 3,660.00<td class=n>₹ 183.00<td class=n>₹ 3,843.00</table>
+<div class=n>Sub Total ₹ 3,843.00<br>Total ₹ 3,843.00</div>
+<table><tr><th>HSN/ SAC<th>Taxable amount<th>CGST Rate<th>Amount<th>SGST Rate<th>Amount<th>Total Tax Amount<tr><td>9503<td>₹ 2,640.00<td>2.5%<td>₹ 66.00<td>2.5%<td>₹ 66.00<td>₹ 132.00<tr><td>950300<td>₹ 1,020.00<td>2.5%<td>₹ 25.50<td>2.5%<td>₹ 25.50<td>₹ 51.00<tr><td>Total<td>₹ 3,660.00<td><td>₹ 91.50<td><td>₹ 91.50<td>₹ 183.00</table><div class=n>For: Nova International</div>`;
+
 const many = `<h1>SHIV INDUSTRIES</h1><div class=c>Rajkot 360022</div><table><tr><td>M/s. My Shop<br>GSTIN No. : ${own}<td>Invoice No. : SI/90<br>Date : 02/09/2026</table>
 <table><thead><tr><th>Sr<th>Product Name<th>HSN<th>Qty<th>Unit<th>Rate<th>GST%<th>Amount</tr></thead>${Array.from({ length: 70 }, (_, i) => `<tr><td>${i + 1}<td>Toy ${i + 1}<td>9503<td class=n>${i + 1}<td>PCS<td class=n>10.00<td class=n>12<td class=n>${(i + 1) * 10}.00`).join('')}</table>
 <div class=n>Taxable Amount 24,850.00<br>CGST 6% 1,491.00<br>SGST 6% 1,491.00<br>Grand Total 27,832.00</div>GSTIN No.: 24ABCFS1234K1ZD<div class=n>For, SHIV INDUSTRIES</div>`;
@@ -49,7 +58,7 @@ const many = `<h1>SHIV INDUSTRIES</h1><div class=c>Rajkot 360022</div><table><tr
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage();
-  for (const [name, html] of Object.entries({ memo, boxed, online: online('Original for Recipient') + online('Duplicate for Transporter'), inclusive, 'two-pages': many })) {
+  for (const [name, html] of Object.entries({ memo, boxed, online: online('Original for Recipient') + online('Duplicate for Transporter'), inclusive, centred, 'two-pages': many })) {
     await page.setContent(`<meta charset=utf-8><style>${css}</style>${html}`);
     await page.pdf({ path: path.join(__dirname, name + '.pdf'), format: 'A4' });
   }

@@ -57,6 +57,9 @@ it('reads the head and lines of every sample layout', function (string $name, ar
     'other state, discount in rupees, two copies' => ['online', ['Bright Home Products Pvt Ltd', '27AABCB5678K1Z9', 'BHP-2026-0412', '2026-08-14', '7041.36'], [
         ['Cotton printed double bed sheet with two pillow covers', '6304', '10', 'PCS', '440', '0', '5', '4400.00'], ['Water bottle 1 litre', '39233090', '24', 'PCS', '85.5', '0', '18', '2052.00'],
     ]],
+    'figures centred beside wrapped names' => ['centred', ['Nova International', '24ABCFS1234K1ZD', 'NOVA2627195', '2026-07-04', '3843.00'], [
+        ['F407 - MEMORY CHESS GAME', '9503', '30', 'Nos', '88', '0', '5', '2640.00'], ['F303A - GEOMETRIC SHAPE STACKER', '950300', '30', 'Nos', '34', '0', '5', '1020.00'],
+    ]],
     'rates with GST inside' => ['inclusive', ['Om Stationers', '24AAAPO1111A1ZT', '552', '2026-07-01', '2124.00'], [
         ['Register 200 page', null, '10', null, '100', '0', '18', '1000.00'], ['Ball pen box', null, '4', null, '200', '0', '18', '800.00'],
     ]],
@@ -120,7 +123,7 @@ it('uses IGST for a supplier of another state and agrees with every sample total
     expect($this->importer->check($this->company, $draft))->toMatchArray(['matches' => true, 'warnings' => []]);
     $v = $this->importer->save($this->company, $draft, $this->user);
     expect((string) $v->grand_total)->toBe($total)->and((string) $v->igst_total)->toBe($igst);
-})->with([['online', '7041.36', '589.36'], ['boxed', '2644.00', '0.00'], ['inclusive', '2124.00', '0.00'], ['two-pages', '27832.00', '0.00']]);
+})->with([['online', '7041.36', '589.36'], ['boxed', '2644.00', '0.00'], ['inclusive', '2124.00', '0.00'], ['centred', '3843.00', '0.00'], ['two-pages', '27832.00', '0.00']]);
 
 it('remembers which product the supplier\'s name means', function () {
     $mine = $this->product('Chess board small', '5');

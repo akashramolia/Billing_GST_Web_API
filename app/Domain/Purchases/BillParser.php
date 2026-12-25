@@ -26,7 +26,7 @@ use Brick\Math\RoundingMode;
  *
  * @phpstan-type PageRow array{y: float, h: float, words: list<Word>, page: int}
  * @phpstan-type Column array{kind: string, x: float, r: float}
- * @phpstan-type Draft array{name: string, lines: list<string>, r: float, y: float, page: int, hsn: ?string, unit: ?string, qty: ?BigDecimal, rate: ?BigDecimal, disc: ?BigDecimal, gst: ?BigDecimal, taxable: ?BigDecimal, amounts: list<BigDecimal>, all: list<BigDecimal>, charge: bool}
+ * @phpstan-type Draft array{name: string, lines: list<string>, r: float, y: float, page: int, hsn: ?string, unit: ?string, qty: ?BigDecimal, rate: ?BigDecimal, disc: ?BigDecimal, gst: ?BigDecimal, maybe: ?BigDecimal, taxable: ?BigDecimal, amounts: list<BigDecimal>, all: list<BigDecimal>, charge: bool}
  * @phpstan-type Item array{name: string, description: ?string, hsn_sac: ?string, unit: ?string, qty: string, rate: string, discount_pct: string, gst_rate: ?string, amount: string, charge: bool}
  * @phpstan-type Bill array{supplier: array{name: ?string, gstin: ?string, address: ?string, pincode: ?string}, buyer_gstins: list<string>, bill_no: ?string, bill_date: ?string, items: list<Item>, printed: array{taxable: ?string, cgst: ?string, sgst: ?string, igst: ?string, total: ?string, totals: list<string>}}
  */
@@ -226,7 +226,7 @@ final class BillParser
             preg_match('/cgst|sgst|utgst|igst/', $t, $m) === 1 => $m[0] === 'utgst' ? 'sgst' : $m[0],
             preg_match('/\bmrp\b|batch|\bexp\b|incl/', $t) === 1 => 'other',
             preg_match('/total|amount|\bamt\b/', $t) === 1 && preg_match('/qty|quantity/', $t) !== 1 => preg_match('/\b(?:gst|tax)\b/', $t) === 1 ? 'other' : 'amount',
-            preg_match('/\bgst\b|\btax\b|gst%/', $t) === 1 => 'gst',
+            preg_match('/\bgst\b|\btax\b|gst%/', $t) === 1 => preg_match('/%|rate/', $t) === 1 ? 'gst' : 'gstmix',
             preg_match('/qty|quantity/', $t) === 1 => 'qty',
             preg_match('/\brate\b|price/', $t) === 1 => 'rate',
             preg_match('/desc|partic|product|\bitems?\b|goods|service/', $t) === 1 => 'text',
@@ -250,7 +250,9 @@ final class BillParser
         $right = $after === [] ? INF : $after[0]['x'];
         $left = $before === [] ? -INF : $before[count($before) - 1]['r'];
         $waiting = [];
+        $upper = false; // whether the waiting rows are surely the upper part of a name
         $taxed = false;
+        $below = 0; // rows of a name printed around the figures that are still to come
         $edge = $right;
         for ($i = $from; $i <= $to; $i++) {
             $row = $this->rows[$i];
@@ -269,10 +271,13 @@ final class BillParser
             $last = array_key_last($drafts);
             $near = $last !== null && $drafts[$last]['page'] === $row['page'] && $drafts[$last]['y'] - $row['y'] < 3.2 * $row['h'];
             if ($isItem && ! $taxed) {
-                if ($waiting !== [] && $c['name'] === '') {
-                    $c['name'] = implode(' ', $waiting); // figures printed beside the middle of a wrapped name
+                $below = 0;
+                if ($waiting !== [] && ($c['name'] === '' || $upper)) {
+                    $below = count($waiting);
+                    $c['name'] = trim(implode(' ', $waiting).' '.$c['name']); // figures printed beside the middle of a wrapped name
                 }
                 $waiting = [];
+                $upper = false;
                 if ($c['name'] === '') {
                     continue; // totals of the quantity and amount columns
                 }
@@ -282,6 +287,10 @@ final class BillParser
                 if (! str_contains($c['name'], ':') && preg_match('/[a-z]{3}/i', $c['name']) === 1) {
                     $drafts[] = ['lines' => [], 'y' => $row['y'], 'page' => $row['page'], 'charge' => true] + $c; // "Freight 100.00"
                 }
+            } elseif ($c['name'] !== '' && $c['amounts'] === [] && ! $taxed && $this->belongsBelow($i, $to, $last === null ? INF : $drafts[$last]['y'], $columns, $left, $right)) {
+                $waiting = $upper ? [...$waiting, $c['name']] : [$c['name']];
+                $upper = true;
+                $below = 0;
             } elseif ($c['amounts'] === [] && ($c['name'] !== '' || $c['gst'] !== null || $c['unit'] !== null)) {
                 if ($near && ! $taxed) {
                     $drafts[$last]['gst'] ??= $c['gst']; // "(5%)" and "PCS" printed below the figures
@@ -291,7 +300,7 @@ final class BillParser
                     }
                     // The next word would not have fitted: the name went on to a new line. Otherwise it is a note below the name.
                     $firstWord = $row['words'][0];
-                    if ($drafts[$last]['lines'] === [] && $drafts[$last]['r'] + 0.4 * $row['h'] + $firstWord['r'] - $firstWord['x'] > $edge - 1.3 * $row['h']) {
+                    if ($below-- > 0 || $drafts[$last]['lines'] === [] && $drafts[$last]['r'] + 0.4 * $row['h'] + $firstWord['r'] - $firstWord['x'] > $edge - 1.3 * $row['h']) {
                         $drafts[$last]['name'] .= ' '.$c['name'];
                         $drafts[$last]['r'] = $c['r'];
                     } else {
@@ -308,13 +317,44 @@ final class BillParser
     }
 
     /**
+     * Whether a text row is the upper part of the next line's name: some designs centre the figures beside a wrapped name.
+     *
+     * @param  list<Column>  $columns
+     */
+    private function belongsBelow(int $i, int $to, float $previousY, array $columns, float $left, float $right): bool
+    {
+        if ($i >= $to || $this->rows[$i]['y'] - $this->rows[$i + 1]['y'] >= $previousY - $this->rows[$i]['y']) {
+            return false; // nearer to the line above
+        }
+        $gap = null; // down to the figures
+        for ($n = $i + 1; $n <= min($i + 8, $to); $n++) {
+            $c = self::cells($this->rows[$n], $columns, $left, $right);
+            if ($gap === null) {
+                if ($c['qty'] === null && $c['rate'] === null) {
+                    continue;
+                }
+                if ($c['name'] === '') {
+                    return true;
+                }
+                $gap = $this->rows[$i]['y'] - $this->rows[$n]['y'];
+            } elseif ($c['qty'] !== null || $c['rate'] !== null) {
+                return false;
+            } elseif ($c['name'] !== '' && abs($this->rows[$i]['y'] - $this->rows[$n]['y'] - 2 * $gap) < 0.25 * $gap) {
+                return true; // the name goes on as far below the figures as it started above them
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * @param  Row  $row
      * @param  list<Column>  $columns
-     * @return array{name: string, r: float, hsn: ?string, unit: ?string, qty: ?BigDecimal, rate: ?BigDecimal, disc: ?BigDecimal, gst: ?BigDecimal, taxable: ?BigDecimal, amounts: list<BigDecimal>, all: list<BigDecimal>}
+     * @return array{name: string, r: float, hsn: ?string, unit: ?string, qty: ?BigDecimal, rate: ?BigDecimal, disc: ?BigDecimal, gst: ?BigDecimal, maybe: ?BigDecimal, taxable: ?BigDecimal, amounts: list<BigDecimal>, all: list<BigDecimal>}
      */
     private static function cells(array $row, array $columns, float $left, float $right): array
     {
-        $out = ['name' => '', 'r' => 0.0, 'hsn' => null, 'unit' => null, 'qty' => null, 'rate' => null, 'disc' => null, 'gst' => null, 'taxable' => null, 'amounts' => [], 'all' => []];
+        $out = ['name' => '', 'r' => 0.0, 'hsn' => null, 'unit' => null, 'qty' => null, 'rate' => null, 'disc' => null, 'gst' => null, 'maybe' => null, 'taxable' => null, 'amounts' => [], 'all' => []];
         $figures = array_values(array_filter($columns, fn (array $c): bool => ! in_array($c['kind'], ['text', 'sr'], true)));
         $taxRates = [];
         $lastText = null;
@@ -324,8 +364,9 @@ final class BillParser
             if ($n === 0 && preg_match('/^\d{1,3}[.)]?$/', $w['t']) === 1 && $w['x'] < $left + 8) {
                 continue; // serial number
             }
+            $figureOnly = $number && $lastText === null && $w['r'] > $right; // no name on this row, and it reaches under the next heading
             $touches = $lastText !== null && 0.7 * $h > $w['x'] - $lastText;
-            if ($w['r'] > $left - 2 && ($w['x'] < $right - 1 || ($touches && ! $number))) {
+            if (! $figureOnly && $w['r'] > $left - 2 && ($w['x'] < $right - 1 || ($touches && ! $number))) {
                 // A right-aligned figure can start left of its heading.
                 $stray = $number && ! $touches && $lastText !== null && $right - $w['r'] < $w['x'] - $lastText && $w['r'] > $right - 3 * $h;
                 if (! $stray) {
@@ -366,7 +407,14 @@ final class BillParser
 
                 continue;
             }
-            if ($percent && in_array($kind, ['rate', 'qty', 'taxable', 'amount', 'unit'], true)) {
+            if ($kind === 'gstmix' && ! $percent) {
+                if ($value->isLessThanOrEqualTo(40)) {
+                    $out['maybe'] ??= $value; // a rate, or a small GST amount
+                }
+
+                continue;
+            }
+            if ($percent && in_array($kind, ['rate', 'qty', 'taxable', 'amount', 'unit', 'gstmix'], true)) {
                 $out['gst'] ??= $value; // "18%" that stands nearer to the next heading
 
                 continue;
@@ -453,7 +501,7 @@ final class BillParser
                 $charges = Money::sum(array_column($printed['charges'], 1));
                 if ($sum->plus($charges)->isEqualTo($printed['taxable'])) {
                     foreach ($printed['charges'] as [$name, $amount]) {
-                        $d = ['name' => $name, 'lines' => [], 'hsn' => null, 'unit' => null, 'gst' => $rate, 'charge' => true];
+                        $d = ['name' => $name, 'lines' => [], 'hsn' => null, 'unit' => null, 'gst' => $rate, 'maybe' => null, 'charge' => true];
                         $rows[] = [$d, BigDecimal::one(), $amount, BigDecimal::zero(), $amount, $amount, $amount];
                     }
                 }
@@ -485,7 +533,7 @@ final class BillParser
                 $disc = BigDecimal::zero();
                 $price = Money::of($this->gst->rateForTaxable(new LineInput((string) $qty, '0'), (string) $net));
             }
-            $gst = $d['gst'] ?? $rate;
+            $gst = $d['gst'] ?? $rate ?? $d['maybe'];
             $items[] = [
                 'name' => mb_substr(trim($d['name']), 0, 150),
                 'description' => $d['lines'] === [] ? null : mb_substr(implode(' ', $d['lines']), 0, 255),
@@ -654,9 +702,10 @@ final class BillParser
                 }
             }
         }
-        $out['taxable'] ??= $sub;
         $max = fn (array $list): ?BigDecimal => array_reduce($list, fn (?BigDecimal $a, BigDecimal $b): BigDecimal => $a === null || $b->isGreaterThan($a) ? $b : $a);
         $out['total'] = $max($grand) ?? $max($out['totals']);
+        // A sub total equal to the bill total already has the GST in it.
+        $out['taxable'] ??= $sub !== null && $out['total'] !== null && $sub->isEqualTo($out['total']) ? null : $sub;
         $out['totals'] = [...$grand, ...$out['totals']];
 
         return $out;
@@ -711,7 +760,7 @@ final class BillParser
         // "For, RADHE INDUSTRIES" above the signature is on almost every bill.
         $signed = null;
         foreach (array_reverse($this->rows) as $row) {
-            if (preg_match('/(?:^|\s)for\s?[,:]?\s?[-.]?\s*(?:m\/s\.?\s*)?(\p{Lu}[^:]{2,80})$/iu', StatementPdf::text($row), $m) === 1 && preg_match('/^for\s?,|\sfor\s?,|(?:^|\s)for\s+\p{Lu}/iu', StatementPdf::text($row)) === 1
+            if (preg_match('/(?:^|\s)for\s?[,:]?\s?[-.]?\s*(?:m\/s\.?\s*)?(\p{Lu}[^:]{2,80})$/iu', StatementPdf::text($row), $m) === 1 && preg_match('/^for\s?[,:]|\sfor\s?[,:]|(?:^|\s)for\s+\p{Lu}/iu', StatementPdf::text($row)) === 1
                 && preg_match('/recipient|payment|supplier|goods|authori|purpose|transport/i', $m[1]) !== 1 && $flat($m[1]) !== $own) {
                 $signed = trim($m[1], " .,\t");
                 break;
