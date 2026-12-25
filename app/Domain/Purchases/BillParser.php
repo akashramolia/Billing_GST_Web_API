@@ -544,7 +544,7 @@ final class BillParser
                 'hsn_sac' => $d['hsn'], 'unit' => $d['unit'],
                 'qty' => self::plain($qty), 'rate' => self::plain($price), 'discount_pct' => self::plain($disc),
                 'gst_rate' => $gst === null ? null : self::plain($gst),
-                'amount' => Money::str($net), 'charge' => $d['charge'],
+                'amount' => Money::str($net), 'charge' => $d['charge'] || ChargeLedgers::isCharge($d['name'], $d['hsn']),
             ];
         }
 

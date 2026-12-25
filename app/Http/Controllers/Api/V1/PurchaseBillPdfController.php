@@ -54,6 +54,8 @@ final class PurchaseBillPdfController extends Controller
             'date' => ['nullable', 'date_format:Y-m-d'],
             'items' => ['present', 'array', 'max:500'],
             'items.*.name' => ['nullable', 'string', 'max:150'],
+            'items.*.charge' => ['nullable', 'boolean'],
+            'items.*.ledger' => ['nullable', 'string', 'max:150'],
             'items.*.unit_id' => ['nullable', 'integer'],
             'items.*.hsn_sac' => ['nullable', 'regex:/^\d{4}(\d{2}(\d{2})?)?$/'],
         ]);

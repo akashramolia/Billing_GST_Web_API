@@ -245,7 +245,7 @@ final class VoucherService
                 'discount_pct' => $i->discount_pct,
                 'gst_rate' => $i->gst_rate,
                 'hsn_sac' => $i->hsn_sac,
-                'amount' => $voucher->hasLedgerLines() ? $i->taxable_amount : $i->line_total,
+                'amount' => $voucher->hasLedgerLines() || $i->isPurchaseCharge($voucher) ? $i->taxable_amount : $i->line_total,
                 'dr_cr' => $i->dr_cr,
                 'narration' => $i->narration,
             ])->all(),
@@ -548,6 +548,13 @@ final class VoucherService
 
                     continue;
                 }
+                if ($type === VoucherType::Purchase && $item->productId === null && $item->ledgerId !== null) {
+                    [$r, $line] = $this->purchaseCharge($item, $interstate);
+                    $results[] = $r;
+                    $lines[] = $line;
+
+                    continue;
+                }
                 if ($product === null) {
                     throw new DomainException('Choose a product on each line.', 'VALIDATION_FAILED');
                 }
@@ -702,6 +709,37 @@ final class VoucherService
             'line_total' => $r->total,
             'narration' => $item->narration,
         ];
+    }
+
+    /**
+     * Loading, freight and the like on a purchase bill (T-273): an expense ledger with an amount before GST.
+     *
+     * @return array{0: LineResult, 1: array<string, mixed>}
+     */
+    private function purchaseCharge(ItemInput $item, bool $interstate): array
+    {
+        $ledger = Ledger::query()->find($item->ledgerId);
+        if ($ledger === null) {
+            throw new DomainException('Choose a ledger for each charge.', 'VALIDATION_FAILED');
+        }
+        if (! in_array($ledger->group_id, $this->costGroups(VoucherType::GstExpense), true)) {
+            throw new DomainException($ledger->name.' is not an expense ledger.', 'VALIDATION_FAILED');
+        }
+        $rate = $item->gstRate ?? '0';
+        if (! self::isAllowedRate($rate)) {
+            throw new DomainException("GST rate {$rate}% is not allowed.", 'VALIDATION_FAILED');
+        }
+        $qty = $item->amount !== null ? '1' : $item->qty;
+        $r = $this->gst->line(new LineInput($qty, $item->amount ?? $item->rate, $item->amount !== null ? '0' : $item->discountPct, $rate), $interstate);
+        if (! $r->taxable->isPositive()) {
+            throw new DomainException("The amount of {$ledger->name} must be more than zero.", 'VALIDATION_FAILED');
+        }
+        $line = $this->lineRow($r, $item, null, $qty, $rate);
+        if ($item->amount !== null) {
+            $line['discount_pct'] = BigDecimal::zero()->toScale(2);
+        }
+
+        return [$r, $line];
     }
 
     /** A charge after tax (freight, TDS, cess) on a bill from Tally: a ledger and an amount, no taxable value. @return array<string, mixed> */

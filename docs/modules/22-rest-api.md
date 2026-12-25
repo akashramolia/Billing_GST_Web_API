@@ -63,6 +63,7 @@ Every app request should send `X-App-Platform: android|ios` and `X-App-Version: 
 ### Changes 24 Dec (T-230, Tally sync, module 24)
 - Voucher detail: `managed_in_tally` (bool): made in Tally while the Tally sync is on. Show it without Edit, Cancel and Delete; those calls answer `422 MANAGED_IN_TALLY`.
 - Voucher lines: `is_other_charge` (bool): a charge after tax on a bill from Tally (freight, TDS). No product, `taxable_amount` 0, the amount (can be negative) is in `line_total`, the name in `description` / `ledger_name`.
+- `is_purchase_charge` (bool, T-273): loading, freight and the like on a purchase bill, booked to an expense ledger: no product, amount before GST in `taxable_amount`, with GST. Send it on `POST`/`PUT /purchases` as an item `{ledger_id, amount, gst_rate, description, hsn_sac}` without `product_id`; the ledger must be an expense ledger (422 otherwise). An edit must send these lines back, or they are removed.
 - `/tally-connector/*` is for the Windows connector only (module 24).
 
 ### GST tax masters (T-246), under `/companies/{company}/gst-rates`
@@ -85,7 +86,7 @@ Every app request should send `X-App-Platform: android|ios` and `X-App-Version: 
 
 ### Purchase bill from PDF (T-247, module 29), under `/companies/{company}/purchases/from-pdf`
 Nothing is stored before `save`; the app keeps the draft and sends it back.
-- `POST /` multipart `file` (PDF): `data` = draft: `client_uuid`, `supplier {name, gstin, address, pincode}`, `bill_no`, `bill_date`, `date`, `items[] {name, bill_name, description, hsn_sac, unit_id, charge, qty, rate, discount_pct, gst_rate}`, `printed {total, igst, cgst}`, `buyer_gstins`; `meta.check` = `lines[] {taxable, tax, total, product_id}`, `totals {qty, taxable, cgst, sgst, igst, round_off, total}`, `matches` (true / false / null = no total printed), `supplier_id`, `problems[]` (stop the save), `warnings[]`, `voucher_id` (already in the books). `product_id` / `supplier_id` null = added on save.
+- `POST /` multipart `file` (PDF): `data` = draft: `client_uuid`, `supplier {name, gstin, address, pincode}`, `bill_no`, `bill_date`, `date`, `items[] {name, bill_name, description, hsn_sac, unit_id, charge, ledger, qty, rate, discount_pct, gst_rate}` (`charge` true: booked to the expense ledger named in `ledger`; null = the one that fits), `printed {total, igst, cgst}`, `buyer_gstins`; `meta.check` = `lines[] {taxable, tax, total, product_id, ledger_id, ledger_name}` (the last two for a charge; `ledger_id` null = added on save), `totals {qty, taxable, cgst, sgst, igst, round_off, total}`, `matches` (true / false / null = no total printed), `supplier_id`, `problems[]` (stop the save), `warnings[]`, `voucher_id` (already in the books). `product_id` / `supplier_id` null = added on save.
 - `POST /check` the changed draft: same answer.
 - `POST /save` the draft: the purchase (201; 200 when that `client_uuid` is already saved). Error codes: `BILL_SCANNED`, `BILL_LOCKED`, `BILL_UNREADABLE`, `BILL_EMPTY`, `DUPLICATE_BILL`, `VALIDATION_FAILED`.
 

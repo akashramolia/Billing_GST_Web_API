@@ -113,6 +113,8 @@ class VoucherResource extends JsonResource
                 'line_total' => $i->line_total,
                 // A charge after tax on a bill from Tally: a ledger and an amount, no product.
                 'is_other_charge' => $i->isOtherCharge($this->resource),
+                // Loading, freight and the like on a purchase bill: an expense ledger and an amount before GST, no product.
+                'is_purchase_charge' => $i->isPurchaseCharge($this->resource),
                 'amount' => $i->line_total,
                 'dr_cr' => $i->dr_cr,
                 // Stock voucher lines: in or out of stock.

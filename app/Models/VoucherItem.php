@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\VoucherType;
+use App\Support\Money;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -34,7 +36,14 @@ class VoucherItem extends Model
     public function isOtherCharge(Voucher $voucher): bool
     {
         return $this->product_id === null && $this->ledger_id !== null
-            && $voucher->voucher_type->hasItems() && ! $voucher->hasLedgerLines();
+            && $voucher->voucher_type->hasItems() && ! $voucher->hasLedgerLines() && Money::of($this->taxable_amount)->isZero();
+    }
+
+    /** Loading, freight and the like on a purchase bill, before GST: booked to an expense ledger, no product (T-273). */
+    public function isPurchaseCharge(Voucher $voucher): bool
+    {
+        return $this->product_id === null && $this->ledger_id !== null
+            && $voucher->voucher_type === VoucherType::Purchase && ! Money::of($this->taxable_amount)->isZero();
     }
 
     /** @return BelongsTo<Voucher, $this> */

@@ -10,6 +10,8 @@ Record supplier bills; increases stock and input GST credit; posts the purchase 
 ## Fields
 Voucher No (auto), Supplier Bill No*, Supplier Bill Date*, Date (entry date, default bill date)*, Supplier* (or Cash), Supplier GSTIN (auto), Place of supply / interstate (auto from supplier state vs company state; editable), Reverse Charge, Purchase Ledger (default `Purchase`), Narration. Lines: Product*, HSN, Qty*, Unit, Rate*, Discount %, Taxable, GST %, CGST, SGST, IGST, Amount. Totals as sales.
 
+Charges (T-273): loading, freight, packing and the like have their own rows under the items: Ledger* (any expense ledger), Amount before GST*, GST %, Name on the bill. They post Dr to that ledger with their GST to Input GST, and move no stock. In the API they are `items[]` with `ledger_id`, `amount`, `gst_rate` and no `product_id`.
+
 ## Behaviour & rules
 1. Duplicate check: same supplier + same supplier bill no in the same FY → block with message (prevents double entry).
 2. Stock in at taxable rate per unit (FIFO layer).

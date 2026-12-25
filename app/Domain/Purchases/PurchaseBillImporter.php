@@ -36,8 +36,9 @@ use Illuminate\Support\Str;
  * through VoucherService. Nothing is stored in between, and the PDF is not kept.
  *
  * Supplier and products are named in the draft by their name: a name that is not in the masters is added on save.
+ * Loading, freight and the like (`charge`) are booked to an expense ledger instead, also named by its name (T-273).
  *
- * @phpstan-type DraftItem array{name: string, bill_name: string, description: ?string, hsn_sac: ?string, unit_id: ?int, charge: bool, qty: string, rate: string, discount_pct: string, gst_rate: ?string}
+ * @phpstan-type DraftItem array{name: string, bill_name: string, description: ?string, hsn_sac: ?string, unit_id: ?int, charge: bool, ledger: ?string, qty: string, rate: string, discount_pct: string, gst_rate: ?string}
  * @phpstan-type Draft array{client_uuid: string, supplier: array{name: string, gstin: ?string, address: ?string, pincode: ?string}, bill_no: string, bill_date: ?string, date: ?string, items: list<DraftItem>, printed: array{total: ?string, igst: ?string, cgst: ?string}, buyer_gstins: list<string>}
  */
 final class PurchaseBillImporter
@@ -53,6 +54,7 @@ final class PurchaseBillImporter
         private readonly VoucherService $vouchers,
         private readonly LedgerActions $ledgers,
         private readonly ProductActions $products,
+        private readonly ChargeLedgers $charges,
     ) {}
 
     /** @return Draft */
@@ -80,11 +82,13 @@ final class PurchaseBillImporter
             'bill_date' => $bill['bill_date'],
             'date' => $bill['bill_date'],
             'items' => array_map(function (array $i) use ($supplier): array {
-                $product = $this->knownProduct($i['name'], $supplier);
+                $charge = $i['charge'] || $this->charges->booked($i['name'], $supplier) !== null;
+                $product = $charge ? null : $this->knownProduct($i['name'], $supplier);
 
                 return [
                     'name' => $product->name ?? $i['name'], 'bill_name' => $i['name'], 'description' => $i['description'],
-                    'hsn_sac' => $i['hsn_sac'], 'unit_id' => $product->unit_id ?? self::unitId($i['unit'], $i['charge']), 'charge' => $i['charge'],
+                    'hsn_sac' => $i['hsn_sac'], 'unit_id' => $product->unit_id ?? self::unitId($i['unit'], $charge), 'charge' => $charge,
+                    'ledger' => $charge ? $this->charges->suggest($i['name'], $supplier) : null,
                     'qty' => $i['qty'], 'rate' => $i['rate'], 'discount_pct' => $i['discount_pct'],
                     'gst_rate' => $i['gst_rate'] ?? ($product !== null ? (string) Money::of($product->gst_rate)->strippedOfTrailingZeros() : null),
                 ];
@@ -98,7 +102,7 @@ final class PurchaseBillImporter
      * The bill as it will be saved, and what to look at before saving. Problems stop the save, warnings do not.
      *
      * @param  Draft  $draft
-     * @return array{lines: list<array{taxable: string, tax: string, total: string, product_id: ?int}>, totals: array{qty: string, taxable: string, cgst: string, sgst: string, igst: string, round_off: string, total: string}, matches: ?bool, supplier_id: ?int, problems: list<string>, warnings: list<string>, voucher_id: ?int}
+     * @return array{lines: list<array{taxable: string, tax: string, total: string, product_id: ?int, ledger_id: ?int, ledger_name: ?string}>, totals: array{qty: string, taxable: string, cgst: string, sgst: string, igst: string, round_off: string, total: string}, matches: ?bool, supplier_id: ?int, problems: list<string>, warnings: list<string>, voucher_id: ?int}
      */
     public function check(Company $company, array $draft): array
     {
@@ -138,7 +142,12 @@ final class PurchaseBillImporter
                     $item[$k] = '0';
                 }
             }
-            if (trim($item['name']) === '') {
+            $charge = $item['charge'] ? $this->chargeLedger($item, $ledger) : null;
+            $account = $charge === null ? null : Ledger::query()->where('name', $charge)->first();
+            if ($account !== null && ! $this->charges->all()->contains('id', $account->id)) {
+                $problems[] = $at.$account->name.' is not an expense ledger in use. Choose another ledger for this charge.';
+            }
+            if ($charge === null && trim($item['name']) === '') {
                 $problems[] = $at.'type the product name.';
             }
             if ($rate === null || $rate === '') {
@@ -150,8 +159,11 @@ final class PurchaseBillImporter
             }
             $r = $this->gst->line(new LineInput($item['qty'], $item['rate'], $item['discount_pct'], $rate), $interstate);
             $results[] = $r;
-            $product = trim($item['name']) === '' ? null : Product::query()->where('name', trim($item['name']))->first();
-            $lines[] = ['taxable' => (string) $r->taxable, 'tax' => (string) $r->cgst->plus($r->sgst)->plus($r->igst), 'total' => (string) $r->total, 'product_id' => $product?->id];
+            if ($charge !== null && ! $r->taxable->isPositive()) {
+                $problems[] = $at.'the amount of a charge must be more than zero.';
+            }
+            $product = $charge !== null || trim($item['name']) === '' ? null : Product::query()->where('name', trim($item['name']))->first();
+            $lines[] = ['taxable' => (string) $r->taxable, 'tax' => (string) $r->cgst->plus($r->sgst)->plus($r->igst), 'total' => (string) $r->total, 'product_id' => $product?->id, 'ledger_id' => $account?->id, 'ledger_name' => $charge];
         }
 
         [$roundOff, $total, $matches] = $this->total($company, $draft, $results);
@@ -172,7 +184,7 @@ final class PurchaseBillImporter
         return [
             'lines' => $lines,
             'totals' => [
-                'qty' => (string) Money::sum(array_map(fn (array $i): string => self::isNumber($i['qty']) ? $i['qty'] : '0', $draft['items']))->strippedOfTrailingZeros(),
+                'qty' => (string) Money::sum(array_map(fn (array $i): string => ! $i['charge'] && self::isNumber($i['qty']) ? $i['qty'] : '0', $draft['items']))->strippedOfTrailingZeros(),
                 'taxable' => $sum('taxable'), 'cgst' => $sum('cgst'), 'sgst' => $sum('sgst'), 'igst' => $sum('igst'),
                 'round_off' => Money::str($roundOff), 'total' => Money::str($total),
             ],
@@ -203,10 +215,19 @@ final class PurchaseBillImporter
 
             $items = [];
             foreach ($draft['items'] as $item) {
+                if ($item['charge']) {
+                    $items[] = new ItemInput(
+                        ledgerId: $this->charges->findOrCreate($this->chargeLedger($item, $supplier))->id,
+                        description: mb_substr(trim($item['bill_name']) ?: trim($item['name']), 0, 255) ?: null,
+                        qty: $item['qty'], rate: $item['rate'], discountPct: $item['discount_pct'], gstRate: $item['gst_rate'], hsnSac: $item['hsn_sac'],
+                    );
+
+                    continue;
+                }
                 $name = trim($item['name']);
                 $product = Product::query()->where('name', $name)->first() ?? $this->products->save([
-                    'name' => $name, 'type' => $item['charge'] || str_starts_with((string) $item['hsn_sac'], '99') ? Product::TYPE_SERVICE : Product::TYPE_GOODS,
-                    'unit_id' => Unit::query()->whereKey($item['unit_id'])->value('id') ?? self::unitId(null, $item['charge']),
+                    'name' => $name, 'type' => str_starts_with((string) $item['hsn_sac'], '99') ? Product::TYPE_SERVICE : Product::TYPE_GOODS,
+                    'unit_id' => Unit::query()->whereKey($item['unit_id'])->value('id') ?? self::unitId(null, false),
                     'hsn_sac' => $item['hsn_sac'], 'gst_rate' => $item['gst_rate'], 'purchase_rate' => $item['rate'],
                 ]);
                 // The supplier's own name for it stays on the line; the next bill finds the product by it.
@@ -245,6 +266,12 @@ final class PurchaseBillImporter
         $off = $printed->minus($t->beforeRound);
 
         return $off->abs()->isLessThan(1) ? [$off, $printed, true] : [$t->roundOff, $t->grandTotal, false];
+    }
+
+    /** Name of the ledger a charge line goes to: the one chosen, else the one that fits. @param DraftItem $item */
+    private function chargeLedger(array $item, ?Ledger $supplier): string
+    {
+        return $item['ledger'] ?? $this->charges->suggest(trim($item['bill_name']) ?: trim($item['name']), $supplier);
     }
 
     /** State of the supplier: saved on the ledger, else from the GSTIN. @param Draft $draft */
@@ -340,7 +367,7 @@ final class PurchaseBillImporter
 
                 return [
                     'name' => $s($row, 'name') ?? '', 'bill_name' => $s($row, 'bill_name') ?? $s($row, 'name') ?? '', 'description' => $s($row, 'description'),
-                    'hsn_sac' => $s($row, 'hsn_sac'), 'unit_id' => $s($row, 'unit_id') === null ? null : (int) $s($row, 'unit_id'), 'charge' => (bool) ($row['charge'] ?? false),
+                    'hsn_sac' => $s($row, 'hsn_sac'), 'unit_id' => $s($row, 'unit_id') === null ? null : (int) $s($row, 'unit_id'), 'charge' => (bool) ($row['charge'] ?? false), 'ledger' => $s($row, 'ledger'),
                     'qty' => $s($row, 'qty') ?? '', 'rate' => $s($row, 'rate') ?? '', 'discount_pct' => $s($row, 'discount_pct') ?? '0', 'gst_rate' => $s($row, 'gst_rate'),
                 ];
             }, (array) ($a['items'] ?? []))),

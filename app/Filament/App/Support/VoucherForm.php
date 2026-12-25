@@ -165,7 +165,8 @@ final class VoucherForm
                 ...($type->sources() !== [] ? [self::sources($type)] : []),
                 ...($isNote ? [...self::noteHeader($type), Hidden::make('note_type')->default('item')] : []),
             ]),
-            Repeater::make('items')->columnSpanFull()->label('Items')->required()->minItems(1)->defaultItems(1)->reorderable(false)
+            Repeater::make('items')->columnSpanFull()->label('Items')->defaultItems(1)->reorderable(false)
+                ->required(fn (Get $get): bool => blank($get('charges')))->minItems(fn (Get $get): int => blank($get('charges')) ? 1 : 0)
                 ->addActionLabel('Add item')
                 // 17 columns, so "28" fits in GST % and a lakh amount in Amount (T-228).
                 ->columns(17)->live(debounce: 500)
@@ -206,11 +207,26 @@ final class VoucherForm
                     Hidden::make('source_id')->dehydrated(false),
                     TextInput::make('description')->label('Description')->placeholder('Shown under the item name on the invoice')->maxLength(255)->columnSpanFull(),
                 ]),
+            ...($type === VoucherType::Purchase ? [self::purchaseCharges()] : []),
             Grid::make(3)->columnSpanFull()->schema([
                 Textarea::make('narration')->rows(3)->columnSpan(2),
                 Placeholder::make('totals')->label('Totals')->content(fn (Get $get, ?Voucher $record) => $record !== null && ($record->isManagedInTally() || self::charges($record) !== []) ? self::savedTotals($record) : self::totalsHtml($type, $get)),
             ]),
         ];
+    }
+
+    /** Loading, freight and the like on the supplier's bill: booked to an expense ledger, not to a product (T-273). */
+    private static function purchaseCharges(): Repeater
+    {
+        return Repeater::make('charges')->columnSpanFull()->label('Charges (loading, freight, packing)')->defaultItems(0)->reorderable(false)
+            ->addActionLabel('Add charge')->columns(12)->live(debounce: 500)
+            ->schema([
+                QuickCreate::ledger(Select::make('ledger_id')->label('Charges ledger'))->options(fn () => self::costLedgers(VoucherType::GstExpense))->searchable()->required()->live()->columnSpan(4),
+                TextInput::make('amount')->label('Amount before GST')->numeric()->minValue(0.01)->required()->prefix('₹')->columnSpan(3),
+                Select::make('gst_rate')->label('GST %')->options(fn ($state) => GstRate::options($state, ''))->default('18')->required()->columnSpan(2),
+                TextInput::make('description')->label('Name on the bill')->maxLength(255)->columnSpan(3),
+                Hidden::make('hsn_sac'),
+            ]);
     }
 
     private static function salesman(): Select
@@ -387,6 +403,9 @@ final class VoucherForm
     public static function payload(array $data): array
     {
         $num = fn ($v) => $v === null || $v === '' ? null : (string) $v;
+        // Charges of a purchase bill have their own rows on the form; they are lines like the others.
+        $data['items'] = [...array_values($data['items'] ?? []), ...array_values($data['charges'] ?? [])];
+        unset($data['charges']);
         $data['items'] = array_values(array_map(function ($row) use ($num) {
             foreach (['qty', 'rate', 'discount_pct', 'gst_rate', 'amount'] as $k) {
                 if (array_key_exists($k, $row)) {
@@ -399,7 +418,7 @@ final class VoucherForm
             }
 
             return $row;
-        }, $data['items'] ?? []));
+        }, $data['items']));
         foreach (['date', 'reference_date', 'cheque_date'] as $k) {
             if (! empty($data[$k])) {
                 $data[$k] = substr((string) $data[$k], 0, 10);
@@ -423,12 +442,16 @@ final class VoucherForm
         $data['reference_date'] = $voucher->reference_date?->toDateString();
         $data['cheque_date'] = $voucher->cheque_date?->toDateString();
         $data['payment_mode'] = $voucher->payment_mode?->value;
-        $data['items'] = $voucher->items->reject(fn ($i) => $i->isOtherCharge($voucher))->values()->map(fn ($i) => [
+        $data['items'] = $voucher->items->reject(fn ($i) => $i->isOtherCharge($voucher) || $i->isPurchaseCharge($voucher))->values()->map(fn ($i) => [
             'product_id' => $i->product_id, 'ledger_id' => $i->ledger_id, 'hsn_sac' => $i->hsn_sac, 'description' => $i->description,
             'qty' => (string) $i->qty, 'rate' => (string) $i->rate, 'discount_pct' => (string) $i->discount_pct, 'gst_rate' => $i->gst_rate !== null ? self::rateKey((string) $i->gst_rate) : null,
             // A line without a product (note without stock) is typed before GST.
             'amount' => (string) ($voucher->hasLedgerLines() ? $i->taxable_amount : $i->line_total), 'dr_cr' => $i->dr_cr, 'narration' => $i->narration,
             'allocations' => $i->allocations ?? [],
+        ])->all();
+        $data['charges'] = $voucher->items->filter(fn ($i) => $i->isPurchaseCharge($voucher))->values()->map(fn ($i) => [
+            'ledger_id' => $i->ledger_id, 'amount' => (string) $i->taxable_amount, 'gst_rate' => self::rateKey((string) $i->gst_rate),
+            'description' => $i->description, 'hsn_sac' => $i->hsn_sac,
         ])->all();
 
         $data['source_voucher_ids'] = $voucher->sources->pluck('id')->all();
@@ -484,7 +507,7 @@ final class VoucherForm
     private static function totalsHtml(VoucherType $type, Get $get): HtmlString
     {
         $company = app(CurrentCompany::class)->get();
-        $items = array_values(array_filter($get('items') ?? [], fn ($r) => ! empty($r['product_id']) || (! empty($r['ledger_id']) && ! empty($r['amount']))));
+        $items = array_values(array_filter([...array_values($get('items') ?? []), ...array_values($get('charges') ?? [])], fn ($r) => ! empty($r['product_id']) || (! empty($r['ledger_id']) && ! empty($r['amount']))));
         if ($company === null || $items === []) {
             return new HtmlString('—');
         }
