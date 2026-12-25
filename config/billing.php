@@ -26,6 +26,9 @@ return [
     // Who may unlock a locked month (T-227): 'owner' = the business itself and Aristo admins (Akash 25 Dec), 'admin' = Aristo platform/group admin only.
     'month_unlock_by' => 'owner',
 
+    // An e-way bill is needed for goods worth more than this (rupees); some states set a higher limit inside the state.
+    'eway_bill_above' => '50000',
+
     'share_link_days' => 7,
 
     'api' => [
