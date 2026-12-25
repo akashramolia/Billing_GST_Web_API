@@ -65,7 +65,7 @@ function onPlanWeb(string $code): User
     return $user;
 }
 
-function superAdmin(): User
+function plansAdmin(): User
 {
     $admin = User::query()->create(['name' => 'Admin', 'email' => 'admin@example.com', 'password' => 'Admin#1234']);
     $admin->forceFill(['is_platform_admin' => true, 'admin_role' => 'super', 'email_verified_at' => now()])->save();
@@ -119,7 +119,7 @@ it('limits those who signed up before the plans, and deletes nothing', function 
 });
 
 it('lets the admin give a subscriber any plan, and ends the Tally sync when the plan has none', function () {
-    $admin = superAdmin();
+    $admin = plansAdmin();
     $account = Account::query()->findOrFail($this->user->account_id);
     $account->update(['tally_sync' => true]);
     $service = app(SubscriberAdmin::class);
@@ -138,7 +138,7 @@ it('lets the admin give a subscriber any plan, and ends the Tally sync when the 
 });
 
 it('moves the Basic subscribers of a group admin who had no plan', function () {
-    $admin = superAdmin();
+    $admin = plansAdmin();
     $service = app(SubscriberAdmin::class);
     $group = $service->createGroupAdmin($admin, ['name' => 'Old', 'email' => 'old@example.com', 'password' => 'password123']);
     $group->forceFill(['admin_plan_id' => null])->save();
@@ -229,7 +229,7 @@ it('shows the plans on the web to the owner', function () {
 });
 
 it('lets the main admin change a plan and a subscriber\'s plan', function () {
-    $this->actingAs(superAdmin());
+    $this->actingAs(plansAdmin());
     Filament::setCurrentPanel('admin');
     $account = $this->user->account;
     $elite = Plan::query()->where('code', 'elite')->firstOrFail();
@@ -248,14 +248,14 @@ it('lets the main admin change a plan and a subscriber\'s plan', function () {
 });
 
 it('lets nobody else change a subscriber\'s plan', function () {
-    $group = superAdmin();
+    $group = plansAdmin();
     $group->forceFill(['admin_role' => 'group'])->save();
 
     app(SubscriberAdmin::class)->setPlan($group, $this->user->account, Plan::query()->where('code', 'elite')->firstOrFail());
 })->throws(DomainException::class);
 
 it('gives a group admin a plan that their subscribers share', function () {
-    $admin = superAdmin();
+    $admin = plansAdmin();
     $service = app(SubscriberAdmin::class);
     $partner = Plan::query()->where('code', 'partner')->firstOrFail();
     $partner->update(['limits' => ['max_subscribers' => 2] + $partner->limits]);
