@@ -222,19 +222,19 @@ class Reports extends Page implements HasForms
         $is = fn (string ...$keys) => fn () => in_array($this->reportKey(), $keys, true);
 
         return $schema->components([
-            Grid::make(6)->schema([
+            Grid::make(4)->schema([
                 DateInput::make('from')->live(),
                 DateInput::make('to')->live(),
                 Select::make('ledger_id')->label('Ledger')->searchable()->live()
                     ->options(fn () => Ledger::query()->orderBy('name')->pluck('name', 'id'))
                     ->visible($is('ledger', 'cash-book', 'bank-book')),
-                Select::make('party_id')->label('Party')->searchable()->live()
+                Select::make('party_id')->label('Party')->placeholder('All parties')->searchable()->live()
                     ->options(fn () => Ledger::query()->whereNotNull('party_type')->orderBy('name')->pluck('name', 'id'))
                     ->visible($is('sales-register', 'purchase-register', 'bill-wise', 'sales-register-product')),
-                Select::make('product_id')->label('Product')->searchable()->live()
+                Select::make('product_id')->label('Product')->placeholder('All products')->searchable()->live()
                     ->options(fn () => Product::query()->orderBy('name')->pluck('name', 'id'))
                     ->visible($is('stock-register', 'sales-register-customer')),
-                Select::make('category_id')->label('Category')->live()
+                Select::make('category_id')->label('Category')->placeholder('All categories')->live()
                     ->options(fn () => ProductCategory::query()->orderBy('name')->pluck('name', 'id'))
                     ->visible($is('stock-current', 'quantity-product')),
                 Select::make('group_id')->label('Group')->searchable()->live()
@@ -262,7 +262,7 @@ class Reports extends Page implements HasForms
                     Toggle::make('st_profit_to_capital')->label('Transfer profit to capital')->live()
                         ->visible(fn ($get) => $get('st_style') === 'miracle'),
                 ]),
-                Select::make('group_by')->label('Group by')->live()
+                Select::make('group_by')->label('Group by')->placeholder('Invoice')->live()
                     ->options(['none' => 'Invoice', 'day' => 'Day', 'month' => 'Month', 'year' => 'Year', 'party' => 'Party'])
                     ->visible($is('sales-register', 'purchase-register')),
             ]),

@@ -90,7 +90,7 @@ final class VoucherForm
                 Select::make('template')->label('Invoice design')->visible($type === VoucherType::Sales)
                     ->options(InvoiceDesigns::options())
                     ->placeholder(fn () => 'Company default ('.(InvoiceDesigns::options()[app(CurrentCompany::class)->get()?->setting('invoice_template') ?? 'classic'] ?? 'Classic').')')
-                    ->helperText('Leave on company default to follow Settings → Default invoice design.'),
+                    ->helperText('Leave on company default to follow Settings → Default invoice design.')->columnSpan(2),
                 Toggle::make('reverse_charge')->inline(false)->visible($type === VoucherType::Purchase),
                 Select::make('original_voucher_id')->label($type === VoucherType::CreditNote ? 'Against invoice' : 'Against purchase bill')
                     ->visible($isNote)->searchable()
@@ -98,14 +98,16 @@ final class VoucherForm
                         ->where('voucher_type', ($type === VoucherType::CreditNote ? VoucherType::Sales : VoucherType::Purchase)->value)
                         ->when($get('party_ledger_id'), fn ($q, $p) => $q->where('party_ledger_id', $p))
                         ->latest('date')->limit(200)->pluck('voucher_number', 'id')),
-                Select::make('note_type')->visible($isNote)->options(['item' => 'Goods returned (stock)', 'financial' => 'Rate difference / discount (no stock)'])->default('item')->required($isNote)->live(),
+                Select::make('note_type')->visible($isNote)->options(['item' => 'Goods returned (stock)', 'financial' => 'Rate difference / discount (no stock)'])->default('item')->required($isNote)->live()->columnSpan(2),
                 TextInput::make('reason')->visible($isNote)->required($isNote)->maxLength(255)->columnSpan(2),
             ]),
             Repeater::make('items')->columnSpanFull()->label('Items')->required()->minItems(1)->defaultItems(1)->reorderable(false)
-                ->columns(12)->live(debounce: 500)
+                ->addActionLabel('Add item')
+                // 17 columns, so "28" fits in GST % and a lakh amount in Amount (T-228).
+                ->columns(17)->live(debounce: 500)
                 ->schema([
                     QuickCreate::product(Select::make('product_id')->label('Product / service'))->options(fn () => Product::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id'))
-                        ->searchable()->required()->live()->columnSpan(4)
+                        ->searchable()->required()->live()->columnSpan(5)
                         ->afterStateUpdated(function (Get $get, Set $set, $state) use ($type) {
                             $p = $state ? Product::query()->find($state) : null;
                             if ($p) {
@@ -119,14 +121,14 @@ final class VoucherForm
                         }),
                     TextInput::make('qty')->numeric()->minValue(0)->default('1')->required()->columnSpan(2)
                         ->afterStateUpdated(fn (Get $get, Set $set) => $set('line_amount', self::lineAmount($get, $type))),
-                    TextInput::make('rate')->numeric()->minValue(0)->required()->columnSpan(2)
+                    TextInput::make('rate')->numeric()->minValue(0)->required()->columnSpan(3)
                         ->afterStateUpdated(fn (Get $get, Set $set) => $set('line_amount', self::lineAmount($get, $type))),
-                    TextInput::make('discount_pct')->label('Disc %')->numeric()->minValue(0)->maxValue(100)->default('0')->columnSpan(1)
+                    TextInput::make('discount_pct')->label('Disc %')->numeric()->minValue(0)->maxValue(100)->default('0')->columnSpan(2)
                         ->afterStateUpdated(fn (Get $get, Set $set) => $set('line_amount', self::lineAmount($get, $type))),
-                    Select::make('gst_rate')->label('GST %')->options(collect(config('billing.gst_rates'))->mapWithKeys(fn ($r) => [$r => $r]))->placeholder('–')->columnSpan(1)
+                    Select::make('gst_rate')->label('GST %')->options(collect(config('billing.gst_rates'))->mapWithKeys(fn ($r) => [$r => $r]))->placeholder('–')->columnSpan(2)
                         ->afterStateUpdated(fn (Get $get, Set $set) => $set('line_amount', self::lineAmount($get, $type))),
                     // T-214: the amount (after discount, before GST) can be typed, e.g. to round it; the rate is worked back from it.
-                    TextInput::make('line_amount')->label('Amount')->numeric()->minValue(0)->prefix('₹')->columnSpan(2)
+                    TextInput::make('line_amount')->label('Amount')->numeric()->minValue(0)->prefix('₹')->columnSpan(3)
                         ->helperText('Type an amount to work out the rate')
                         ->dehydrated(false)->live(onBlur: true)
                         ->afterStateHydrated(fn (Get $get, Set $set) => $set('line_amount', self::lineAmount($get, $type)))
@@ -137,7 +139,7 @@ final class VoucherForm
                             }
                             $set('line_amount', self::lineAmount($get, $type));
                         }),
-                    TextInput::make('description')->label('Description')->placeholder('Shown under the item name on the invoice')->maxLength(255)->columnSpan(12),
+                    TextInput::make('description')->label('Description')->placeholder('Shown under the item name on the invoice')->maxLength(255)->columnSpanFull(),
                 ]),
             Grid::make(3)->columnSpanFull()->schema([
                 Textarea::make('narration')->rows(3)->columnSpan(2),
@@ -163,7 +165,7 @@ final class VoucherForm
                 DateInput::make('cheque_date')->visible(fn (Get $get) => $get('payment_mode') === 'cheque'),
             ]),
             Repeater::make('items')->columnSpanFull()->label($type === VoucherType::Receipt ? 'Received from' : 'Paid to')->required()->minItems(1)->defaultItems(1)
-                ->reorderable(false)->columns(6)->live(debounce: 500)
+                ->addActionLabel('Add party / ledger')->reorderable(false)->columns(6)->live(debounce: 500)
                 ->schema([
                     QuickCreate::ledger(Select::make('ledger_id')->label('Party / ledger'))->options(fn () => self::allLedgersExceptCashBank())->searchable()->required()->live()->hint(fn ($state) => self::balanceHint($state))->hintColor('info')->columnSpan(4),
                     TextInput::make('amount')->numeric()->minValue(0.01)->required()->columnSpan(2),
@@ -197,9 +199,9 @@ final class VoucherForm
                 self::number(VoucherType::Journal),
                 DateInput::make('date')->required()->default(now()->toDateString()),
             ]),
-            Repeater::make('items')->columnSpanFull()->label('Lines')->required()->minItems(2)->defaultItems(2)->reorderable(false)->columns(12)->live(debounce: 500)
+            Repeater::make('items')->columnSpanFull()->label('Lines')->addActionLabel('Add line')->required()->minItems(2)->defaultItems(2)->reorderable(false)->columns(12)->live(debounce: 500)
                 ->schema([
-                    Select::make('dr_cr')->label('Dr / Cr')->options(['dr' => 'Dr', 'cr' => 'Cr'])->required()->default('dr')->columnSpan(2),
+                    Select::make('dr_cr')->label('Dr / Cr')->options(['dr' => 'Dr', 'cr' => 'Cr'])->required()->default('dr')->selectablePlaceholder(false)->columnSpan(2),
                     QuickCreate::ledger(Select::make('ledger_id')->label('Ledger'))->options(fn () => Ledger::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id'))->searchable()->required()->live()->hint(fn ($state) => self::balanceHint($state))->hintColor('info')->columnSpan(5),
                     TextInput::make('amount')->numeric()->minValue(0.01)->required()->columnSpan(2),
                     TextInput::make('narration')->label('Line note')->maxLength(255)->columnSpan(3),
