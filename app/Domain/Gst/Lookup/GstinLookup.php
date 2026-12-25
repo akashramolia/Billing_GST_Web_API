@@ -25,6 +25,9 @@ final class GstinLookup
 
     public const API_KEY = 'gstin_lookup.api_key';
 
+    /** '0' when the super admin turned the lookup off for everyone; the key stays saved. */
+    public const ENABLED = 'gstin_lookup.enabled';
+
     private const PER_MINUTE = 10;
 
     private const PER_DAY = 30;
@@ -36,10 +39,21 @@ final class GstinLookup
         return GstinProvider::tryFrom((string) PlatformSetting::read(self::PROVIDER)) ?? GstinProvider::Jamku;
     }
 
-    /** True once the super admin has saved an API key; the Fetch button shows only then. */
-    public function isAvailable(): bool
+    public function hasKey(): bool
     {
         return PlatformSetting::read(self::API_KEY) !== null;
+    }
+
+    /** The super admin's switch for everyone. On unless it was turned off. */
+    public function isOn(): bool
+    {
+        return PlatformSetting::read(self::ENABLED) !== '0';
+    }
+
+    /** Whether this user gets the Fetch button: a key is saved and neither switch is off. */
+    public function isAvailable(?User $user): bool
+    {
+        return $this->hasKey() && $this->isOn() && $user?->account?->gst_lookup !== false;
     }
 
     /** @return array<string, mixed> see GstinDetails::toArray() */
@@ -56,6 +70,10 @@ final class GstinLookup
         $key = PlatformSetting::read(self::API_KEY);
         if ($key === null) {
             throw self::fail('Fetching details from a GSTIN is not set up yet. Please fill in the details yourself.', 'GSTIN_LOOKUP_OFF');
+        }
+        // The super admin can still test the service while it is off for everyone.
+        if (! $user->isSuperAdmin() && ! $this->isAvailable($user)) {
+            throw self::fail('Fetching details from a GSTIN is turned off. Please fill in the details yourself.', 'GSTIN_LOOKUP_OFF');
         }
 
         $state = State::query()->where('gst_code', substr($gstin, 0, 2))->first();

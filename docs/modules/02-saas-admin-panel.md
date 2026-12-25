@@ -44,3 +44,5 @@ Admin API for the app (T-049): see `22-rest-api.md` § Admin. Platform admins (n
 
 ## GST lookup (T-222, super admin only)
 Choose the lookup service and paste its API key; test it with a GSTIN; remove the key to hide the Fetch details button everywhere. The key is encrypted in `platform_settings`, shown only as its last 4 characters, and saving or removing it is logged (without the key).
+
+**Turn off / Turn on** on the same page switches the lookup for every subscriber and keeps the key; the admin can still test a GSTIN while it is off. **Turn off GST lookup** on a subscriber does the same for that subscriber only (`accounts.gst_lookup`, on by default). Both are logged.

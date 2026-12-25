@@ -2,9 +2,12 @@
 
 declare(strict_types=1);
 
+use App\Domain\Exceptions\DomainException;
 use App\Domain\Gst\GstinValidator;
 use App\Domain\Gst\Lookup\GstinLookup;
+use App\Domain\Saas\SubscriberAdmin;
 use App\Filament\Admin\Pages\GstLookup;
+use App\Filament\Admin\Resources\Accounts\Pages\ViewAccount;
 use App\Filament\App\Resources\Clients\Pages\CreateClient;
 use App\Models\PlatformSetting;
 use App\Models\User;
@@ -185,7 +188,55 @@ it('lets the super admin save the key encrypted, without showing it again', func
         ->and(DB::table('activity_log')->where('log_name', 'admin')->latest('id')->value('properties'))->not->toContain('secret');
 
     Livewire::test(GstLookup::class)->callAction('remove');
-    expect(app(GstinLookup::class)->isAvailable())->toBeFalse();
+    expect(app(GstinLookup::class)->hasKey())->toBeFalse();
+});
+
+it('lets the super admin turn the lookup off and on for everyone, keeping the key', function () {
+    lookupKey();
+    Http::fake(['*' => Http::response(jamkuAnswer())]);
+    $admin = superAdmin();
+    $this->actingAs($admin);
+    Filament::setCurrentPanel('admin');
+
+    Livewire::test(GstLookup::class)->assertActionHasLabel('toggle', 'Turn off')->callAction('toggle')->assertActionHasLabel('toggle', 'Turn on');
+    expect(app(GstinLookup::class)->hasKey())->toBeTrue()
+        ->and(app(GstinLookup::class)->fetch($this->gstin, $admin)['name'])->toBe('SHREE TEST TRADERS'); // testing still works
+
+    Sanctum::actingAs($this->user);
+    $this->getJson('/api/v1/tools/fetch-gstin')->assertJsonPath('data.available', false);
+    $this->postJson('/api/v1/tools/fetch-gstin', ['gstin' => $this->gstin])->assertStatus(422)->assertJsonPath('code', 'GSTIN_LOOKUP_OFF');
+
+    $this->actingAs($admin, 'web');
+    Livewire::test(GstLookup::class)->callAction('toggle');
+    Sanctum::actingAs($this->user);
+    $this->getJson('/api/v1/tools/fetch-gstin')->assertJsonPath('data.available', true);
+});
+
+it('turns the lookup off for one subscriber only, on the web form and the API', function () {
+    lookupKey();
+    $other = $this->makeUser();
+    $admin = superAdmin();
+    $this->actingAs($admin);
+    Filament::setCurrentPanel('admin');
+    Livewire::test(ViewAccount::class, ['record' => $this->user->account_id])->callAction('gstLookup')->assertHasNoActionErrors();
+    expect($this->user->account->fresh()->gst_lookup)->toBeFalse()
+        ->and(fn () => app(SubscriberAdmin::class)->setGstLookup($this->user, $this->user->account, true))->toThrow(DomainException::class);
+
+    $user = $this->user->fresh();
+    Sanctum::actingAs($user);
+    $this->getJson('/api/v1/tools/fetch-gstin')->assertJsonPath('data.available', false);
+    $this->postJson('/api/v1/tools/fetch-gstin', ['gstin' => $this->gstin])->assertJsonPath('code', 'GSTIN_LOOKUP_OFF');
+    Sanctum::actingAs($other->fresh());
+    $this->getJson('/api/v1/tools/fetch-gstin')->assertJsonPath('data.available', true);
+
+    foreach ([[$user, false], [$other->fresh(), true]] as [$who, $shown]) {
+        $this->actingAs($who, 'web');
+        $company = $this->makeCompany($who);
+        Filament::setCurrentPanel('app');
+        Filament::setTenant($company);
+        $page = Livewire::test(CreateClient::class);
+        $shown ? $page->assertSee('Fetch details') : $page->assertDontSee('Fetch details');
+    }
 });
 
 it('keeps group admins and subscribers off the settings page', function () {
