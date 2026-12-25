@@ -11,6 +11,7 @@ use App\Domain\Accounting\VoucherNumberService;
 use App\Domain\Accounting\VoucherService;
 use App\Domain\Exceptions\DomainException;
 use App\Domain\Inventory\FifoStockService;
+use App\Domain\TallySync\BillCheck;
 use App\Domain\TallySync\MasterApplier;
 use App\Domain\TallySync\MasterReader;
 use App\Domain\TallySync\TallyGroups;
@@ -486,6 +487,7 @@ final class BooksXmlImporter
                 $notes = array_filter([
                     $voucher->voucher_number !== $v['number'] && $v['number'] !== '' ? "Saved as {$voucher->voucher_number}, because the number is used twice or belongs to another kind of entry." : null,
                     $type === null ? 'Saved as a journal.' : null,
+                    str_replace('in Tally', 'in the file', (string) BillCheck::problem($voucher)),
                 ]);
 
                 return $row('Ready', implode(' ', $notes), $total);

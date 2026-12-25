@@ -231,6 +231,7 @@ final class Connections
             'number' => ['send' => 'Send again', 'leave' => 'Leave it'],
             'deleted_there' => $fromTally ? ['delete' => 'Delete here too', 'leave' => 'Keep it here'] : ['send' => 'Send again', 'leave' => 'Leave it'],
             'deleted_here' => ['cancel' => 'Cancel it in Tally', 'leave' => 'Leave it in Tally'],
+            'check' => ['right' => 'I checked it, it is right'],
             'duplicate' => ['leave' => 'I fixed it in Tally'],
             default => $fromTally ? ['retry' => 'Try again', 'leave' => 'Leave it out'] : ['send' => 'Send again', 'leave' => 'Leave it out'],
         };
@@ -242,6 +243,9 @@ final class Connections
             throw new DomainException('This is not possible for this entry any more.');
         }
         switch ($action) {
+            case 'right':
+                $link->fill(['state' => TallyLink::SYNCED, 'reason' => null, 'message' => null])->save();
+                break;
             case 'leave':
                 $link->fill(['state' => TallyLink::SKIPPED, 'reason' => 'user', 'message' => 'Left out by you.'])->save();
                 break;

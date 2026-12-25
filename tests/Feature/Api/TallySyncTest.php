@@ -200,7 +200,8 @@ test('a machine bought with other costs on one entry is an item with its gst, li
     $buy('5', ['Purchase A/c' => '-1000.00', 'Voltage Stabilizer' => '-50000.00'], '4590.00', ['Chair' => ['20 Nos', '50.00', '-1000.00', 'Purchase A/c', '18']]);
     startTally();
 
-    expect(attention())->toBe([]);
+    // Only the one that no single rate explains is shown to the user.
+    expect(TallyLink::query()->where('state', 'attention')->pluck('reason', 'name')->all())->toBe(['3' => 'check']);
     $lines = Voucher::query()->with('items.product')->orderBy('id')->get()->mapWithKeys(fn (Voucher $v) => [
         $v->voucher_number => $v->items->map(fn ($i) => ($i->product->name ?? 'charge')." {$i->taxable_amount} @ {$i->gst_rate}")->all(),
     ])->all();
@@ -214,6 +215,39 @@ test('a machine bought with other costs on one entry is an item with its gst, li
     expect(Voucher::query()->where('voucher_number', '1')->first()->only(['taxable_total', 'cgst_total', 'sgst_total', 'grand_total']))
         ->toBe(['taxable_total' => '251000.00', 'cgst_total' => '22590.00', 'sgst_total' => '22590.00', 'grand_total' => '296180.00']);
     expect(array_map('balanceOf', ['Lathe LX200', 'Voltage Stabilizer', 'Transit Insurance']))->toBe(['505000.00', '110000.00', '2100.00']);
+});
+
+test('a bill from tally that does not add up here is saved and shown to the user until they say it is right', function () {
+    $t = $this->tally;
+    $t->ledger('Lathe LX200', 'Fixed Assets');
+    $t->ledger('Deposit', 'Loans & Advances (Asset)');
+    $t->ledger('Transit Insurance', 'Indirect Expenses');
+    $id = $t->voucher('Purchase', '1', '20260408', ['Shree Traders' => '119250.00', 'Lathe LX200' => '-100000.00', 'Transit Insurance' => '-10000.00', 'CGST' => '-4625.00', 'SGST' => '-4625.00'], 'Shree Traders');
+    // No GST at all, and nearly everything in a ledger that is no item.
+    $t->voucher('Purchase', '2', '20260409', ['Shree Traders' => '5100.00', 'Deposit' => '-5000.00', 'Transit Insurance' => '-100.00'], 'Shree Traders');
+    saleInTally($t);
+    $token = startTally();
+
+    $open = fn () => TallyLink::query()->where('state', 'attention')->orderBy('id')->get();
+    expect($open()->pluck('reason', 'name')->all())->toBe(['1' => 'check', '2' => 'check'])
+        ->and($open()[0]->message)->toContain('₹ 9,250.00')->and($open()[1]->message)->toContain('₹ 5,000.00')
+        ->and(Voucher::query()->count())->toBe(3)->and(Voucher::query()->where('voucher_number', '1')->value('grand_total'))->toBe('119250.00');
+
+    $c = app(Connections::class);
+    expect(Connections::actions($open()[0]))->toBe(['right' => 'I checked it, it is right']);
+    $c->act($c->for($this->company), $open()[0], 'right');
+    syncAgain($token);
+    expect($open()->pluck('name')->all())->toBe(['2']);
+
+    // Changed in Tally afterwards: looked at again.
+    $t->voucher('Purchase', '1', '20260408', ['Shree Traders' => '119350.00', 'Lathe LX200' => '-100000.00', 'Transit Insurance' => '-10100.00', 'CGST' => '-4625.00', 'SGST' => '-4625.00'], 'Shree Traders', id: $id);
+    syncAgain($token);
+    expect($open()->pluck('name')->sort()->values()->all())->toBe(['1', '2']);
+    $this->actingAs($this->user);
+    Filament\Facades\Filament::setCurrentPanel('app');
+    Filament\Facades\Filament::setTenant($this->company);
+    Livewire\Livewire::test(TallySync::class)->assertSee('Please check this bill')->callTableAction('entry_right', $open()[0])->callTableAction('entry_right', $open()[0]);
+    expect($open())->toHaveCount(0)->and(TallyLink::query()->where('kind', 'voucher')->pluck('state')->unique()->all())->toBe(['synced']);
 });
 
 test('a change, a cancel and a delete in tally follow, and nothing is deleted by itself', function () {
