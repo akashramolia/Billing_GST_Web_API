@@ -6,6 +6,7 @@ namespace App\Actions\Backup;
 
 use App\Domain\Backup\CompanyRestore;
 use App\Domain\Exceptions\DomainException;
+use App\Domain\Saas\PlanGate;
 use App\Jobs\RestoreCompany;
 use App\Models\Company;
 use App\Models\Import;
@@ -30,7 +31,7 @@ final class RestoreActions
 
     public const FAILED = 'failed';
 
-    public function __construct(private readonly CompanyRestore $restore) {}
+    public function __construct(private readonly CompanyRestore $restore, private readonly PlanGate $gate) {}
 
     /** @param string $path file on the local disk; it is removed when it is no backup */
     public function check(User $user, string $path): Import
@@ -52,6 +53,10 @@ final class RestoreActions
 
     public function start(Import $import, User $user, string $name): Import
     {
+        $account = $user->account;
+        if ($account === null || ! $this->gate->allows($account, 'create_company')) {
+            throw new DomainException('Your plan does not allow more companies.', 'PLAN_LIMIT');
+        }
         $name = trim($name);
         if ($name === '') {
             throw new DomainException('Give the restored company a name.', 'RESTORE_NAME');

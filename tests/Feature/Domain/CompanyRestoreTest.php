@@ -171,7 +171,12 @@ it('backs up a year and restores over the API, only for the own company', functi
     $restore = $this->postJson($base.'/restores', ['file' => new UploadedFile($file, 'b.zip', 'application/zip', null, true)])->assertCreated()
         ->assertJsonPath('data.kind', 'year')->assertJsonPath('data.status', 'checked')->assertJsonPath('data.name', 'ABC Traders (FY 2027-28)')->json('data.id');
     $this->postJson($base.'/imports/'.$restore.'/commit')->assertNotFound();
-    $this->postJson($base."/restores/{$restore}/start", ['name' => 'ABC Traders'])->assertUnprocessable();
+    $this->postJson($base."/restores/{$restore}/start", ['name' => 'ABC Traders'])->assertUnprocessable()->assertJsonPath('code', 'RESTORE_NAME');
+    $plan = $this->user->account->plan;
+    $limits = $plan->limits;
+    $plan->update(['limits' => ['max_companies' => 1]]);
+    $this->postJson($base."/restores/{$restore}/start", ['name' => 'Old year'])->assertUnprocessable()->assertJsonPath('code', 'PLAN_LIMIT');
+    $plan->update(['limits' => $limits]);
     $this->postJson($base."/restores/{$restore}/start", ['name' => 'Old year'])->assertStatus(202)->assertJsonPath('data.status', 'queued');
     $this->postJson($base."/restores/{$restore}/start", ['name' => 'Old year 2'])->assertUnprocessable()->assertJsonPath('code', 'RESTORE_STARTED');
     Queue::assertPushed(RestoreJob::class, 1);
