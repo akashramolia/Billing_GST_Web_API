@@ -167,7 +167,7 @@ final class VoucherForm
             Repeater::make('items')->columnSpanFull()->label($type === VoucherType::Receipt ? 'Received from' : 'Paid to')->required()->minItems(1)->defaultItems(1)
                 ->addActionLabel('Add party / ledger')->reorderable(false)->columns(6)->live(debounce: 500)
                 ->schema([
-                    QuickCreate::ledger(Select::make('ledger_id')->label('Party / ledger'))->options(fn () => self::allLedgersExceptCashBank())->searchable()->required()->live()->hint(fn ($state) => self::balanceHint($state))->hintColor('info')->columnSpan(4),
+                    QuickCreate::ledger(Select::make('ledger_id')->label('Party / ledger'))->options(fn ($state) => self::allLedgersExceptCashBank(is_numeric($state) ? (int) $state : null))->searchable()->required()->live()->hint(fn ($state) => self::balanceHint($state))->hintColor('info')->columnSpan(4),
                     TextInput::make('amount')->numeric()->minValue(0.01)->required()->columnSpan(2),
                     Repeater::make('allocations')->label('Bill-wise adjustment')->columnSpanFull()->columns(6)->defaultItems(0)
                         ->addActionLabel('Adjust against a bill')
@@ -405,9 +405,10 @@ final class VoucherForm
     }
 
     /** @return array<int, string> */
-    private static function allLedgersExceptCashBank(): array
+    private static function allLedgersExceptCashBank(?int $chosen = null): array
     {
-        return Ledger::query()->where('is_active', true)->whereNotIn('id', array_keys(self::cashBankLedgers()))->orderBy('name')->pluck('name', 'id')->all();
+        // Cash drawn from a bank (bank statement import) has the Cash ledger on its line, so the chosen one stays in the list.
+        return Ledger::query()->where('is_active', true)->whereNotIn('id', array_diff(array_keys(self::cashBankLedgers()), [$chosen]))->orderBy('name')->pluck('name', 'id')->all();
     }
 
     /** @return array<int, string> */

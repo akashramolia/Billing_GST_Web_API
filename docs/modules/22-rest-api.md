@@ -65,6 +65,21 @@ Every app request should send `X-App-Platform: android|ios` and `X-App-Version: 
 - Voucher lines: `is_other_charge` (bool): a charge after tax on a bill from Tally (freight, TDS). No product, `taxable_amount` 0, the amount (can be negative) is in `line_total`, the name in `description` / `ledger_name`.
 - `/tally-connector/*` is for the Windows connector only (module 24).
 
+### Bank statements (T-231, module 25), under `/companies/{company}/bank-statements`
+Only while an admin has the subscriber open (impersonation token); everyone else gets `403 FORBIDDEN`. Show the option when the user object has `can_import_bank_statements: true`.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `` | Earlier statements; `meta.accounts` = bank ledgers to choose from, `meta.totals` |
+| POST | `` | Multipart: `ledger_id`, `file` (PDF, 10 MB), `password` (optional) → 201. `status: "locked"` = ask for the password |
+| GET | `/{id}` | Statement with its lines and totals |
+| POST | `/{id}/password` | `password`; wrong → `422 PDF_PASSWORD_WRONG` |
+| PUT | `/{id}/lines/{line}` | `counter_ledger_id` (null = Suspense A/c), `selected` |
+| POST | `/{id}/commit` | Saves the ticked lines; `meta.result` = `imported`, `failed`, `suspense` |
+| DELETE | `/{id}` | Drops a statement that is not saved |
+
+Other codes (422): `STATEMENT_UNREADABLE`, `STATEMENT_SCANNED`, `STATEMENT_EMPTY`, `STATEMENT_GONE`, `IMPORT_RUNNING`. The Bank Book itself is the `bank-book` report.
+
 ### Admin (platform admins only; 403 `FORBIDDEN` for anyone else and for impersonation tokens) — T-049
 | Method | Path | Notes |
 |---|---|---|

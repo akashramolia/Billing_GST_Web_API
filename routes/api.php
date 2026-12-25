@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\Admin\AdminController;
 use App\Http\Controllers\Api\V1\AppVersionController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BackupExportController;
+use App\Http\Controllers\Api\V1\BankStatementController;
 use App\Http\Controllers\Api\V1\CompanyController;
 use App\Http\Controllers\Api\V1\FinancialYearController;
 use App\Http\Controllers\Api\V1\GroupController;
@@ -192,6 +193,14 @@ Route::name('api.')->group(function () {
             Route::delete('share-links/{sharedLink}', [VoucherController::class, 'revokeShareLink']);
 
             Route::get('reports/{key}', [ReportController::class, 'show'])->middleware('throttle:reports');
+
+            Route::get('bank-statements', [BankStatementController::class, 'index']);
+            Route::post('bank-statements', [BankStatementController::class, 'store'])->middleware('throttle:exports');
+            Route::get('bank-statements/{bankStatement}', [BankStatementController::class, 'show']);
+            Route::post('bank-statements/{bankStatement}/password', [BankStatementController::class, 'password'])->middleware('throttle:exports');
+            Route::put('bank-statements/{bankStatement}/lines/{line}', [BankStatementController::class, 'updateLine'])->whereNumber('line');
+            Route::post('bank-statements/{bankStatement}/commit', [BankStatementController::class, 'commit']);
+            Route::delete('bank-statements/{bankStatement}', [BankStatementController::class, 'destroy']);
 
             Route::post('imports', [ImportController::class, 'store']);
             Route::get('imports/{import}', [ImportController::class, 'show']);

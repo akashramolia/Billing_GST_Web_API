@@ -217,6 +217,8 @@ final class AuthController extends Controller
             'is_platform_admin' => (bool) $user->is_platform_admin,
             'admin_role' => $user->adminRole(),
             'impersonator' => $impersonator ? ['id' => $impersonator->id, 'name' => $impersonator->name] : null,
+            // Bank Book → Import bank statement (T-231): admins and group admins, also while impersonating.
+            'can_import_bank_statements' => $impersonator !== null || $user->isAdmin(),
             'plan' => ($plan = $user->account?->plan) ? ['code' => $plan->code, 'name' => $plan->name, 'limits' => $plan->limits ?? []] : null,
             'account' => $user->account ? [
                 'id' => $user->account->id,

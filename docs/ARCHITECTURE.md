@@ -28,6 +28,7 @@ End clients of a subscriber (their customers/suppliers) **never log in**. They o
 | API auth | Laravel Sanctum personal access tokens | Simple, mobile friendly |
 | Money math | `brick/math` (BigDecimal) — **never PHP float** | Accuracy rule |
 | PDF | `barryvdh/laravel-dompdf` | Pure PHP, works on shared hosting |
+| Reading PDFs | `prinsfrank/pdfparser` (MIT) | Bank statements (module 25). Pure PHP, opens password-protected files (RC4, AES) and gives the place of each word |
 | Excel export / import | `maatwebsite/excel` (PhpSpreadsheet) | XLSX in/out |
 | Audit trail | `owen-it/laravel-auditing` or `spatie/laravel-activitylog` | Voucher create/edit/cancel history |
 | Backups | `spatie/laravel-backup` + Hostinger daily backup | Daily DB + storage backup |
@@ -202,6 +203,7 @@ Conventions: `id` BIGINT unsigned PK; `created_at/updated_at`; `deleted_at` only
 | `exports` | queued large exports with file path + expiry |
 | `shared_links` | id, voucher_id, token (random 40+), expires_at — public PDF link for WhatsApp share |
 | `tally_connections`, `tally_links`, `tally_tasks` | Two-way Tally sync (module 24): the connection, what belongs to what on both sides, work for the Windows connector |
+| `bank_password_patterns`, `bank_account_secrets`, `bank_statements`, `bank_statement_lines` | Bank statement import (module 25): password patterns per bank, encrypted password facts per account, statements read and their entries |
 | `jobs`, `failed_jobs`, `cache`, `sessions` | Laravel defaults (database driver) |
 
 ### 8.7 Seeded data per new company (`CompanyProvisioner`)

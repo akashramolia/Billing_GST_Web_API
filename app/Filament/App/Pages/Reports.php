@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\App\Pages;
 
+use App\Domain\BankStatements\BankStatementService;
 use App\Domain\Exceptions\DomainException;
 use App\Domain\Reports\FinalStatement;
 use App\Domain\Reports\ReportRegistry;
@@ -225,8 +226,10 @@ class Reports extends Page implements HasForms
             Grid::make(4)->schema([
                 DateInput::make('from')->live(),
                 DateInput::make('to')->live(),
-                Select::make('ledger_id')->label('Ledger')->searchable()->live()
-                    ->options(fn () => Ledger::query()->orderBy('name')->pluck('name', 'id'))
+                Select::make('ledger_id')->searchable()->live()
+                    ->label(fn () => $this->reportKey() === 'bank-book' ? 'Bank account' : 'Ledger')
+                    ->placeholder(fn () => $this->reportKey() === 'bank-book' ? 'All bank accounts' : 'Select an option')
+                    ->options(fn () => $this->reportKey() === 'bank-book' ? BankStatementService::accounts()->pluck('name', 'id') : Ledger::query()->orderBy('name')->pluck('name', 'id'))
                     ->visible($is('ledger', 'cash-book', 'bank-book')),
                 Select::make('party_id')->label('Party')->placeholder('All parties')->searchable()->live()
                     ->options(fn () => Ledger::query()->whereNotNull('party_type')->orderBy('name')->pluck('name', 'id'))
@@ -346,6 +349,18 @@ class Reports extends Page implements HasForms
         return 'Other';
     }
 
+    /** First part of the breadcrumb. */
+    public function menuName(): string
+    {
+        return 'Reports';
+    }
+
+    /** Extra button beside Print / PDF / Excel. @return array{label: string, icon: string, url: string}|null */
+    public function mainButton(): ?array
+    {
+        return null;
+    }
+
     /** @return array<string, string> preset => label */
     public function presets(): array
     {
@@ -438,6 +453,7 @@ class Reports extends Page implements HasForms
         $q = mb_strtolower(trim($this->search));
         if ($q !== '') {
             $textKeys = array_column(array_filter($meta['columns'], fn ($c) => in_array($c['type'], ['text', 'date'], true)), 'key');
+            $textKeys[] = 'narration'; // shown under the particulars of the Bank Book
             $rows = array_values(array_filter($rows, function ($row) use ($textKeys, $q) {
                 foreach ($textKeys as $k) {
                     if (is_scalar($row[$k] ?? null) && str_contains(mb_strtolower((string) $row[$k]), $q)) {

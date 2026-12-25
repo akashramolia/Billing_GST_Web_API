@@ -52,6 +52,7 @@ Financial and GST data of many businesses lives in one database. A single tenant
 - Laravel project root sits **outside** `public_html`; only `public/` contents are exposed under `/billing`. Deny web access to dotfiles, `composer.*`, `storage`, `vendor` via `.htaccess`.
 - DB user has privileges only on the billing database. DB host `localhost`/`127.0.0.1` (never the remote host).
 - Rotate `APP_KEY` never (it encrypts data); store a copy safely offline.
+- Bank statements (module 25): password patterns and saved passwords never appear on a screen, in an API answer, an audit row or a log. Saved passwords are encrypted with `APP_KEY`. The uploaded PDF is deleted once read. Import is for platform admins only.
 
 ## 7. Public share links (WhatsApp)
 
