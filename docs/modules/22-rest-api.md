@@ -75,6 +75,7 @@ Only while an admin has the subscriber open (impersonation token); everyone else
 | GET | `/{id}` | Statement with its lines and totals |
 | POST | `/{id}/password` | `password`; wrong → `422 PDF_PASSWORD_WRONG` |
 | PUT | `/{id}/lines/{line}` | `counter_ledger_id` (null = Suspense A/c), `selected` |
+| PUT | `/{id}/lines` | Many at once: `line_ids[]` with `counter_ledger_id` (also moves saved entries) or `selected`; `meta.result` = `changed`, `skipped` (not going to be saved), `failed` (reason in the line's `error`) |
 | POST | `/{id}/commit` | Saves the ticked lines; `meta.result` = `imported`, `failed`, `suspense` |
 | DELETE | `/{id}` | Drops a statement that is not saved |
 

@@ -266,6 +266,83 @@ final class BankStatementService
     }
 
     /**
+     * One ledger for all the chosen entries. Entries already saved from this statement are moved in their voucher too;
+     * one that cannot be moved (a locked month, say) keeps its reason and does not stop the others.
+     *
+     * @param  list<int>  $lineIds
+     * @return array{changed: int, skipped: int, failed: int}
+     */
+    public function assign(Company $company, BankStatement $statement, array $lineIds, int $ledgerId, ?User $user): array
+    {
+        $this->authorize();
+        if ($ledgerId === $statement->ledger_id || Ledger::query()->whereKey($ledgerId)->doesntExist()) {
+            throw new DomainException('Choose a ledger from the list.', 'VALIDATION_FAILED', ['counter_ledger_id' => ['Choose a ledger from the list.']]);
+        }
+        @set_time_limit(300);
+        $out = ['changed' => 0, 'skipped' => 0, 'failed' => 0];
+        foreach ($statement->lines()->whereKey($lineIds)->with('voucher.items')->get() as $line) {
+            if ($line->status !== BankStatementLine::IMPORTED && ! $line->selected) {
+                $out['skipped']++; // not going to be saved, so a ledger would do nothing
+
+                continue;
+            }
+            try {
+                DB::transaction(function () use ($company, $line, $ledgerId, $user): void {
+                    if ($line->status === BankStatementLine::IMPORTED) {
+                        $this->moveSaved($company, $line, $ledgerId, $user);
+                    }
+                    $line->fill(['counter_ledger_id' => $ledgerId, 'error' => null])->save();
+                });
+                $out['changed']++;
+            } catch (DomainException $e) {
+                $line->refresh()->fill(['error' => mb_substr($e->getMessage(), 0, 300)])->save();
+                $out['failed']++;
+            }
+        }
+
+        return $out;
+    }
+
+    /** Puts another ledger in the voucher of a saved entry; everything else in the voucher stays. */
+    private function moveSaved(Company $company, BankStatementLine $line, int $ledgerId, ?User $user): void
+    {
+        $voucher = $line->voucher ?? throw new DomainException('Its voucher was deleted.', 'VALIDATION_FAILED');
+        $item = $voucher->items->first();
+        if ($item === null || $voucher->items->count() > 1) {
+            throw new DomainException('This voucher has more than one ledger. Change it in the voucher.', 'VALIDATION_FAILED');
+        }
+        if ($item->ledger_id === $ledgerId) {
+            return;
+        }
+        if (! empty($item->allocations)) {
+            throw new DomainException('This entry is settled against bills. Change it in the voucher.', 'VALIDATION_FAILED');
+        }
+        $this->vouchers->update($company, $voucher, VoucherInput::fromArray($voucher->voucher_type, [
+            'date' => $voucher->date->toDateString(),
+            'cash_bank_ledger_id' => $voucher->cash_bank_ledger_id,
+            'payment_mode' => $voucher->payment_mode?->value,
+            'reference_no' => $voucher->reference_no,
+            'reference_date' => $voucher->reference_date?->toDateString(),
+            'cheque_no' => $voucher->cheque_no,
+            'cheque_date' => $voucher->cheque_date?->toDateString(),
+            'narration' => $voucher->narration,
+            'items' => [['ledger_id' => $ledgerId, 'amount' => (string) $item->line_total, 'description' => $item->description, 'narration' => $item->narration]],
+        ]), $user);
+    }
+
+    /**
+     * Chooses which entries Save takes. Entries that are saved already stay as they are.
+     *
+     * @param  list<int>  $lineIds
+     */
+    public function choose(BankStatement $statement, array $lineIds, bool $selected): int
+    {
+        $this->authorize();
+
+        return $statement->lines()->whereKey($lineIds)->whereNotIn('status', [BankStatementLine::IMPORTED, BankStatementLine::DUPLICATE])->update(['selected' => $selected, 'error' => null]);
+    }
+
+    /**
      * Saves the ticked entries: money in as receipts, money out as payments. Each entry stands alone, so one that is
      * refused (a locked month, say) keeps its reason and does not stop the others. Safe to run again.
      *

@@ -80,6 +80,26 @@ final class BankStatementController extends Controller
         return $this->answer($bankStatement);
     }
 
+    /** One change for many entries: a ledger, or whether Save takes them. */
+    public function updateLines(Request $request, Company $company, BankStatement $bankStatement): JsonResponse
+    {
+        $this->adminsOnly();
+        $data = $request->validate([
+            'line_ids' => ['required', 'array', 'min:1', 'max:5000'], 'line_ids.*' => ['integer'],
+            'counter_ledger_id' => ['required_without:selected', 'integer'], 'selected' => ['sometimes', 'boolean'],
+        ]);
+        $ids = array_map(intval(...), array_values($data['line_ids']));
+        $result = null;
+        if (isset($data['selected'])) {
+            $result = ['changed' => $this->service->choose($bankStatement, $ids, $request->boolean('selected')), 'skipped' => 0, 'failed' => 0];
+        }
+        if (isset($data['counter_ledger_id'])) {
+            $result = $this->service->assign($company, $bankStatement, $ids, (int) $data['counter_ledger_id'], $request->user());
+        }
+
+        return $this->answer($bankStatement, 200, ['result' => $result]);
+    }
+
     public function commit(Request $request, Company $company, BankStatement $bankStatement): JsonResponse
     {
         $this->adminsOnly();

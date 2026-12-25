@@ -208,6 +208,7 @@ Route::name('api.')->group(function () {
             Route::post('bank-statements', [BankStatementController::class, 'store'])->middleware('throttle:exports');
             Route::get('bank-statements/{bankStatement}', [BankStatementController::class, 'show']);
             Route::post('bank-statements/{bankStatement}/password', [BankStatementController::class, 'password'])->middleware('throttle:exports');
+            Route::put('bank-statements/{bankStatement}/lines', [BankStatementController::class, 'updateLines']);
             Route::put('bank-statements/{bankStatement}/lines/{line}', [BankStatementController::class, 'updateLine'])->whereNumber('line');
             Route::post('bank-statements/{bankStatement}/commit', [BankStatementController::class, 'commit']);
             Route::delete('bank-statements/{bankStatement}', [BankStatementController::class, 'destroy']);

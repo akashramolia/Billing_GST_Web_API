@@ -289,6 +289,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 |---|---|
 | 2026-12-25 | T-239..T-242: salesmen and salesman-wise report, delivery / purchase challan, proforma, stock voucher, GST expense and fixed asset vouchers (module 26). |
 | 2026-12-25 | T-236..T-238: new nine-heading web menu, notes without stock work on the web, six new reports. |
+| 2026-12-25 | T-231: search in a bank statement, select all shown entries and give them one ledger, before or after saving (web + API). |
 | 2026-12-25 | T-231 fix: a statement PDF also opens with its owner password; "Show password" on the password box. |
 | 2026-12-25 | T-231: Bank Book menu and bank statement import from PDF (admins only), web + API. |
 | 2026-12-25 | T-235: removed the unused `openspout` Excel library (security advisory GHSA-84qc-g7hh-cwgg); Excel import and export use PhpSpreadsheet as before. |
