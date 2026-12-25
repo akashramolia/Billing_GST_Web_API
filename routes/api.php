@@ -142,6 +142,7 @@ Route::name('api.')->group(function () {
             Route::get('settings', [CompanyController::class, 'settings']);
             Route::post('backup-export', [BackupExportController::class, 'store'])->middleware('throttle:exports');
             Route::get('exports/tally-sales', [TallyExportController::class, 'sales'])->middleware('throttle:exports');
+            Route::get('exports/books-xml', [TallyExportController::class, 'books'])->middleware('throttle:exports');
             Route::put('settings', [CompanyController::class, 'updateSettings']);
             Route::get('dashboard', [ReportController::class, 'dashboard']);
 

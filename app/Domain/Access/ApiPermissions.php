@@ -33,7 +33,7 @@ final class ApiPermissions
         'GET portal-logins' => 'company.use', 'PUT portal-logins/{service}' => 'company.use', 'DELETE portal-logins/{service}' => 'company.use',
 
         'GET dashboard' => 'dashboard.view',
-        'POST backup-export' => 'backup.use', 'GET exports/tally-sales' => 'backup.use',
+        'POST backup-export' => 'backup.use', 'GET exports/tally-sales' => 'backup.use', 'GET exports/books-xml' => 'backup.use',
         'POST imports' => 'import.use', 'GET imports/{import}' => 'import.use', 'POST imports/{import}/commit' => 'import.use',
         'POST restores' => Permissions::OWNER, 'POST restores/{restore}/start' => Permissions::OWNER, 'GET restores/{restore}' => Permissions::OWNER,
 

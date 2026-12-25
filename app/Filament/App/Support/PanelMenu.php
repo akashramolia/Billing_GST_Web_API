@@ -19,6 +19,7 @@ use Filament\Facades\Filament;
 use Filament\Navigation\NavigationGroup;
 use Filament\Navigation\NavigationItem;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Str;
 
 /**
  * The company menu in the order Akash gave on 24 Dec (nine headings). Pages and resources place themselves with
@@ -63,6 +64,9 @@ final class PanelMenu
     private const REPORTS = [
         ['Billing', 'E-way bill', PortalReports::class, 'eway-bill-register', 'E-way bill register'],
         ['Billing', 'E-invoice', PortalReports::class, 'e-invoice-register', 'E-invoice register'],
+        // Also under Reports → Registers; here as well so they are found next to the entries (Akash 25 Dec).
+        ['Accounting voucher', null, RegisterReports::class, 'cash-book', 'Cash book'],
+        ['Accounting voucher', null, BankBook::class, 'bank-book', 'Bank book'],
         ['Reports', 'Registers', RegisterReports::class, 'sales-register', 'GST sales register'],
         ['Reports', 'Registers', RegisterReports::class, 'sales-register-product', 'Product-wise sales register'],
         ['Reports', 'Registers', RegisterReports::class, 'purchase-register', 'GST purchase register'],
@@ -109,6 +113,8 @@ final class PanelMenu
 
     /** Icons of report items that sit straight under a heading. */
     private const ICONS = [
+        'cash-book' => Heroicon::OutlinedBanknotes,
+        'bank-book' => Heroicon::OutlinedBuildingLibrary,
         'gstr-1' => Heroicon::OutlinedArrowUpTray,
         'gstr-3b' => Heroicon::OutlinedCalculator,
         'gstr-2a' => Heroicon::OutlinedInboxArrowDown,
@@ -124,7 +130,7 @@ final class PanelMenu
     /** @return list<NavigationGroup> the entry headings start open and the rest folded; the browser remembers what the user opens */
     public static function groups(): array
     {
-        return array_map(fn (string $name) => NavigationGroup::make($name)->collapsed(! in_array($name, ['Masters', 'Billing', 'Accounting voucher', 'GST expenses voucher'], true)), self::GROUPS);
+        return array_map(fn (string $name) => NavigationGroup::make($name)->collapsed(! in_array($name, ['Masters', 'Billing', 'Accounting voucher', 'GST expenses voucher'], true))->collapsible(), self::GROUPS);
     }
 
     /** @return list<NavigationItem> */
@@ -133,7 +139,7 @@ final class PanelMenu
         $items = [];
         foreach (self::HEADINGS as $group => $headings) {
             foreach ($headings as $label => [$sort, $icon]) {
-                $items[] = NavigationItem::make($label)->group($group)->icon($icon)->sort($sort)
+                $items[] = NavigationItem::make($label)->group($group)->icon($icon)->sort($sort)->extraAttributes(self::folding($group.'/'.$label))
                     ->visible(fn (): bool => self::hasItems($group, $label));
             }
         }
@@ -164,6 +170,27 @@ final class PanelMenu
         }
 
         return false;
+    }
+
+    /**
+     * Makes a sub-heading open and close its own items (Akash 25 Dec). It starts closed, opens by itself on a page
+     * inside it, and the browser remembers what the user opened. The styles are in filament/theme-head.
+     *
+     * @return array<string, string>
+     */
+    private static function folding(string $key): array
+    {
+        $name = "'aristo-menu:".Str::slug($key)."'";
+
+        return [
+            'class' => 'aristo-fold',
+            'tabindex' => '0',
+            'x-data' => "{ open: \$el.classList.contains('fi-sidebar-item-has-active-child-items') || localStorage.getItem({$name}) === '1', toggle() { this.open = ! this.open; localStorage.setItem({$name}, this.open ? '1' : '0') } }",
+            'x-bind:class' => "{ 'aristo-open': open }",
+            'x-bind:aria-expanded' => 'open',
+            'x-on:click' => "\$event.target.closest('li') === \$el && toggle()",
+            'x-on:keydown.enter.self' => 'toggle()',
+        ];
     }
 
     /**

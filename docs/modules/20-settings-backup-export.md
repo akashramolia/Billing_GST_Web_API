@@ -17,7 +17,16 @@ Client spec §9: FY selection, numbering, GST config, invoice customisation, bac
 | **Backup (server)** | Automatic daily | spatie/laravel-backup + Hostinger backup; admin sees status |
 | **Backup (subscriber download)** | Settings → Backup (web: Tools → Backup & export) | Download company data as ZIP (XLSX per master + vouchers + lines + entries, plus company.json and a README). Built in the background (`BuildCompanyBackup` job, queue drained by the scheduler), link signed and valid 24 hours, file removed by the daily `model:prune`. Rules in `BackupExportActions`, ZIP in `Domain\Backup\CompanyBackup`. |
 | **Export sales (XML)** (Tally-compatible import format) | Web: Sales invoices list → Export sales (XML), with From, To and Voucher type (T-213 dropped the Tally name from labels); API below | Posted sales invoices in a date range (at most about a year) as a Tally import file, laid out like Tally's own sales export (Item Invoice vouchers with stock items, GST ledgers, round off, bill-wise reference). The file also carries the masters those invoices use (units, custom groups, ledgers, stock items) without opening balances. The Tally voucher type name is a choice (default `Sales`). Rules in `TallySalesExportActions`, XML in `Domain\Export\TallySalesXml` and `TallyMasters`. Sample: `docs/samples/tally-sales-sample.xml`. |
+| **Export XML** (T-272) | Web: Tools & utilities → Data import & export → Export XML; API below | Masters and entries of any kind as one file in Tally's import layout, see below |
 | **Company / yearly backup and restore** | Web: Tools & utilities → Data backup & restore (T-244) | See below |
+
+## Export XML: masters and every kind of entry (T-272)
+- `BooksXmlExportActions` (checks, file name, log) → `Domain\Export\BooksXml` → `TallySync\VoucherXml` and `TallyMasters`, the code the Tally
+  sync writes with. File: masters first, then entries by date; UTF-16 LE with BOM and CRLF. Cancelled entries are left out.
+- Choices: kinds of entries, From and To (at most 400 days), all masters or only those the entries use, opening balances and opening stock
+  (off by default, only with all masters), and own voucher types ("Aristo Sales" …, numbered by hand, for programs that renumber bills).
+- Voucher types in the file: delivery challan = Delivery Note, purchase challan = Receipt Note, stock voucher = Stock Journal, proforma =
+  optional Sales entry, GST expense and fixed asset = Purchase, contra stays a journal, payment or receipt as it was entered.
 
 ## Backup and restore by the user (T-244)
 - **Company backup** = everything. **Yearly backup** = one financial year: all masters, that year's entries, and the balances, profit and
@@ -41,7 +50,7 @@ Client spec §9: FY selection, numbering, GST config, invoice customisation, bac
 4. Tally sales XML: only posted sales invoices (cancelled ones are left out); each voucher is built from its posted ledger entries so it balances exactly; product lines become inventory entries allocated to the invoice's sales ledger, lines without a product stay as a ledger entry; debit is negative and credit positive (Tally's sign); stock items are named by product name; state names follow Tally's spelling; no company name in the file, so Tally imports into the company that is open. File is UTF-16 LE with BOM and CRLF, like Tally's export. In Tally: Gateway of Tally → Import → Transactions, and pick how to treat masters that already exist.
 
 ## API
-`GET/PUT /companies/{c}/settings`, `POST /companies/{c}/backup-export` → 202 `{export_id, status, url: null}` (a second request within 10 minutes returns the export already being built), `GET /exports/{id}` → `{export_id, status: pending|processing|done|failed|expired, url, expires_at}`; `url` is a signed web link (`/exports/{id}/download`) that needs no sign-in and works until `expires_at`. `GET /companies/{c}/exports/tally-sales?from=&to=&voucher_type=` → the Tally sales XML file (422 when no posted sales invoices in the range).
+`GET/PUT /companies/{c}/settings`, `POST /companies/{c}/backup-export` → 202 `{export_id, status, url: null}` (a second request within 10 minutes returns the export already being built), `GET /exports/{id}` → `{export_id, status: pending|processing|done|failed|expired, url, expires_at}`; `url` is a signed web link (`/exports/{id}/download`) that needs no sign-in and works until `expires_at`. `GET /companies/{c}/exports/tally-sales?from=&to=&voucher_type=` → the Tally sales XML file (422 when no posted sales invoices in the range). `GET /companies/{c}/exports/books-xml?from=&to=&types[]=&masters=&openings=&own_types=` → masters and entries of any kind.
 
 ## Acceptance criteria
 - Turning round-off off → new invoices have round_off 0 and grand total with paise.

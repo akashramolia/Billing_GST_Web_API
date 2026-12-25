@@ -55,7 +55,7 @@ class ListSalesInvoices extends ListRecords
                     }
                 }),
             Action::make('importXml')->label('Import sales (XML)')->visible(fn (): bool => ImportSalesXml::canAccess())->icon(Heroicon::OutlinedArrowUpTray)->color('gray')
-                ->url(fn (): string => ImportSalesXml::getUrl()),
+                ->url(fn (): string => ImportSalesXml::getUrl(['only' => 'sales'])),
             CreateAction::make(),
         ];
     }

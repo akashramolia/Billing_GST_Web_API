@@ -15,6 +15,13 @@
         .fi-body { background-color: {{ $t['surface'] }}; }
     @endif
 
+    /* Sub-headings of the menu open and close (PanelMenu::folding). */
+    .aristo-fold > .fi-sidebar-item-btn { cursor: pointer; }
+    .aristo-fold > .fi-sidebar-item-btn::after { content: ''; width: 7px; height: 7px; margin-inline: auto 4px; flex: none; border: solid currentColor; border-width: 0 2px 2px 0; opacity: .5; transform: rotate(45deg) translate(-2px, -2px); transition: transform .15s; }
+    .aristo-fold.aristo-open > .fi-sidebar-item-btn::after { transform: rotate(-135deg) translate(-2px, -2px); }
+    .aristo-fold:not(.aristo-open) > .fi-sidebar-sub-group-items { display: none; }
+    .fi-sidebar:not(.fi-sidebar-open) .aristo-fold > .fi-sidebar-item-btn::after { display: none; }
+
     /* Report-page look on every screen (Akash 18 Dec): white cards with thin borders, soft header rows,
        colour on icons, text and thin accents only. No box filled with colour. */
     html:not(.dark) .fi-section, html:not(.dark) .fi-ta-ctn, html:not(.dark) .fi-wi-stats-overview-stat, html:not(.dark) .fi-wi-chart .fi-section {

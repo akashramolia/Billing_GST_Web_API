@@ -213,6 +213,10 @@ final class VoucherMapper
         $itemTax = Money::sum(array_map(fn (ItemInput $l) => Money::of($l->taxable)->multipliedBy(Money::of($l->gstRate))->dividedBy(100, 4, RoundingMode::HalfUp), $itemLines));
         $left = $taxTotal->minus($itemTax);
         $trading = array_filter($rest, fn (int $id) => in_array($this->names->ledgerById($id)->nature, [GroupNature::Income->value, GroupNature::Expense->value], true), ARRAY_FILTER_USE_KEY);
+        if ($trading === [] && ! $withItems) {
+            // A machine or a laptop bought on a purchase entry: GST is on the asset.
+            $trading = array_filter($rest, fn (int $id) => $this->names->ledgerById($id)->nature === GroupNature::Asset->value && in_array($this->names->ledgerById($id)->group_key, ['fixed_assets', null], true), ARRAY_FILTER_USE_KEY);
+        }
         $rate = $left->abs()->isGreaterThan('0.50') ? self::nearestRate($left, Money::sum($trading), '0.5') : null;
 
         $lines = [];
