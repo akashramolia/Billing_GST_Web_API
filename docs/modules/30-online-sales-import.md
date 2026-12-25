@@ -21,7 +21,7 @@ One monthly report (checked with a real one, Nov 2026), sheet **Sales Report**, 
 - `Event Sub Type`: Sale = sales. Return and Cancellation (Event Type Return) = taken off. Return Cancellation = the return did not happen, so it lowers the returns.
   Anything else stops the import. The event decides plus or minus: quantities are plus on returns too.
 - Rows with a `Business GST Number` are B2B: left out with a note.
-- Sheet **Cash Back Report** (bank offers that Flipkart pays to the seller, with GST and TCS) is left out; the preview shows its total. Open question to Akash.
+- Sheet **Cash Back Report** (bank offers that Flipkart pays to the seller, with GST and TCS) is left out; the preview shows its total. Decided by Akash 25 Dec: Sales Report only.
 
 ## Rules
 1. The user picks the month; it must be over, in an open year and month. Bills are dated its last day.
