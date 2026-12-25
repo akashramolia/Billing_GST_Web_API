@@ -18,6 +18,7 @@ use App\Models\AccountGroup;
 use App\Models\BillReference;
 use App\Models\Company;
 use App\Models\FinancialYear;
+use App\Models\GstRate;
 use App\Models\Ledger;
 use App\Models\Product;
 use App\Models\Salesman;
@@ -803,14 +804,9 @@ final class VoucherService
         }
     }
 
+    /** A rate of the company's GST tax masters (T-246). An inactive one still works on old bills and products. */
     public static function isAllowedRate(string $rate): bool
     {
-        foreach (config('billing.gst_rates') as $allowed) {
-            if (Money::of($rate)->isEqualTo(Money::of((string) $allowed))) {
-                return true;
-            }
-        }
-
-        return false;
+        return GstRate::query()->where('rate', Money::str($rate))->exists() && Money::of($rate)->isEqualTo(Money::str($rate));
     }
 }

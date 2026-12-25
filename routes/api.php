@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\V1\BankStatementController;
 use App\Http\Controllers\Api\V1\CompanyController;
 use App\Http\Controllers\Api\V1\FinancialYearController;
 use App\Http\Controllers\Api\V1\GroupController;
+use App\Http\Controllers\Api\V1\GstRateController;
 use App\Http\Controllers\Api\V1\GstStatementController;
 use App\Http\Controllers\Api\V1\ImportController;
 use App\Http\Controllers\Api\V1\LedgerController;
@@ -172,6 +173,10 @@ Route::name('api.')->group(function () {
             Route::get('products/{product}/audit', fn (Company $company, Product $product) => ApiResponse::data(AuditTrail::present($product)));
             Route::get('stock', [ProductController::class, 'stock']);
 
+            Route::get('gst-rates', [GstRateController::class, 'index']);
+            Route::post('gst-rates', [GstRateController::class, 'store']);
+            Route::put('gst-rates/{gstRate}', [GstRateController::class, 'update']);
+            Route::delete('gst-rates/{gstRate}', [GstRateController::class, 'destroy']);
             Route::get('salesmen', [SalesmanController::class, 'index']);
             Route::post('salesmen', [SalesmanController::class, 'store']);
             Route::put('salesmen/{salesman}', [SalesmanController::class, 'update']);

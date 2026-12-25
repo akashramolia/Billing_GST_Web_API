@@ -18,6 +18,7 @@ use App\Enums\SystemLedger;
 use App\Enums\VoucherType;
 use App\Models\AccountGroup;
 use App\Models\BillReference;
+use App\Models\GstRate;
 use App\Models\Ledger;
 use App\Models\Product;
 use App\Models\Salesman;
@@ -125,7 +126,7 @@ final class VoucherForm
                     QuickCreate::ledger(Select::make('ledger_id')->label('Ledger'))->options(fn () => self::noteLedgers())->searchable()->required()->live()
                         ->default(fn () => Ledger::system($type === VoucherType::CreditNote ? SystemLedger::SalesReturn : SystemLedger::PurchaseReturn)->id)->columnSpan(4),
                     TextInput::make('amount')->label('Amount before GST')->numeric()->minValue(0.01)->required()->prefix('₹')->columnSpan(3),
-                    Select::make('gst_rate')->label('GST %')->options(collect(config('billing.gst_rates'))->mapWithKeys(fn ($r) => [$r => $r]))->default('0')->required()->columnSpan(2),
+                    Select::make('gst_rate')->label('GST %')->options(fn ($state) => GstRate::options($state, ''))->default('0')->required()->columnSpan(2),
                     TextInput::make('description')->label('Description')->maxLength(255)->columnSpan(3),
                 ]),
             Grid::make(3)->columnSpanFull()->schema([
@@ -188,7 +189,7 @@ final class VoucherForm
                         ->afterStateUpdated(fn (Get $get, Set $set) => $set('line_amount', self::lineAmount($get, $type))),
                     TextInput::make('discount_pct')->label('Disc %')->numeric()->minValue(0)->maxValue(100)->default('0')->columnSpan(2)
                         ->afterStateUpdated(fn (Get $get, Set $set) => $set('line_amount', self::lineAmount($get, $type))),
-                    Select::make('gst_rate')->label('GST %')->options(collect(config('billing.gst_rates'))->mapWithKeys(fn ($r) => [$r => $r]))->placeholder('–')->columnSpan(2)
+                    Select::make('gst_rate')->label('GST %')->options(fn ($state) => GstRate::options($state, ''))->placeholder('–')->columnSpan(2)
                         ->afterStateUpdated(fn (Get $get, Set $set) => $set('line_amount', self::lineAmount($get, $type))),
                     // T-214: the amount (after discount, before GST) can be typed, e.g. to round it; the rate is worked back from it.
                     TextInput::make('line_amount')->label('Amount')->numeric()->minValue(0)->prefix('₹')->columnSpan(3)
@@ -270,7 +271,7 @@ final class VoucherForm
                     QuickCreate::ledger(Select::make('ledger_id')->label($asset ? 'Fixed asset ledger' : 'Expense ledger'))->options(fn () => self::costLedgers($type))->searchable()->required()->live()->columnSpan(4),
                     TextInput::make('hsn_sac')->label('HSN / SAC')->regex('/^\d{4}(\d{2}(\d{2})?)?$/')->maxLength(8)->columnSpan(2),
                     TextInput::make('amount')->label('Amount before GST')->numeric()->minValue(0.01)->required()->prefix('₹')->columnSpan(3),
-                    Select::make('gst_rate')->label('GST %')->options(self::gstRates())->default('18')->required()->columnSpan(2),
+                    Select::make('gst_rate')->label('GST %')->options(fn ($state) => GstRate::options($state, ''))->default('18')->required()->columnSpan(2),
                     TextInput::make('description')->label('Description')->maxLength(255)->columnSpan(3),
                 ]),
             Grid::make(3)->columnSpanFull()->schema([
@@ -591,12 +592,6 @@ final class VoucherForm
             : AccountGroup::query()->where('nature', GroupNature::Expense->value)->pluck('id')->all();
 
         return Ledger::query()->where('is_active', true)->whereIn('group_id', $groups)->orderBy('name')->pluck('name', 'id')->all();
-    }
-
-    /** @return array<string, string> */
-    private static function gstRates(): array
-    {
-        return collect(config('billing.gst_rates'))->mapWithKeys(fn ($r) => [$r => (string) $r])->all();
     }
 
     /** @return array<int, string> */

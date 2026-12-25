@@ -29,7 +29,7 @@ use Illuminate\Support\Facades\DB;
 final class BackupData
 {
     /** Tables in the order they are restored. */
-    public const TABLES = ['units', 'account_groups', 'product_categories', 'products', 'salesmen', 'financial_years', 'voucher_series', 'ledgers',
+    public const TABLES = ['units', 'account_groups', 'product_categories', 'products', 'salesmen', 'financial_years', 'voucher_series', 'gst_rates', 'ledgers',
         'vouchers', 'voucher_items', 'ledger_entries', 'bill_references', 'stock_movements', 'month_locks'];
 
     /** @var array<int, array{0: string, 1: string}>|null ledger id => opening balance and side at the start of the year */
