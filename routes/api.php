@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\V1\LookupController;
 use App\Http\Controllers\Api\V1\MonthLockController;
 use App\Http\Controllers\Api\V1\ProductController;
 use App\Http\Controllers\Api\V1\ReportController;
+use App\Http\Controllers\Api\V1\RestoreController;
 use App\Http\Controllers\Api\V1\SalesmanController;
 use App\Http\Controllers\Api\V1\TallyConnectorController;
 use App\Http\Controllers\Api\V1\TallyExportController;
@@ -217,6 +218,10 @@ Route::name('api.')->group(function () {
             Route::get('gst-statements', [GstStatementController::class, 'index']);
             Route::post('gst-statements', [GstStatementController::class, 'store'])->middleware('throttle:exports');
             Route::delete('gst-statements/{gstStatement}', [GstStatementController::class, 'destroy']);
+
+            Route::post('restores', [RestoreController::class, 'store'])->middleware('throttle:exports');
+            Route::post('restores/{restore}/start', [RestoreController::class, 'start'])->whereNumber('restore')->middleware('throttle:exports');
+            Route::get('restores/{restore}', [RestoreController::class, 'show'])->whereNumber('restore');
 
             Route::post('imports', [ImportController::class, 'store']);
             Route::get('imports/{import}', [ImportController::class, 'show']);
