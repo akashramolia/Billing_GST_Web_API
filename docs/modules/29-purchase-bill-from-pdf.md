@@ -27,7 +27,8 @@ Words with their place come from `StatementPdf`. The heading row of the item tab
 
 ## Acceptance criteria
 - [x] Akash's sample bill is read and saved with the same total (₹ 2,048.00).
-- [x] Six sample layouts and our five invoice designs are read, within the state and from another state.
+- [x] Seven sample layouts and our five invoice designs are read, within the state and from another state.
 - [x] Same bill twice is refused; another account gets 404.
-- [ ] App screen (T-248).
+- [x] App screen (T-248, app PR 39).
 - [x] Two more real bills Akash sent (₹ 2,788.00 and ₹ 3,843.00) are read with the same total.
+- [x] A bill drawn in pieces by Crystal Reports, with loading and forwarding below the table, is read (T-266; Akash's bill of ₹ 16,334.00).

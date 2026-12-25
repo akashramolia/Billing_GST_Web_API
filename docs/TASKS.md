@@ -254,7 +254,8 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | T-245 | E-way bill and e-invoice: generate, cancel, register, print, login details | 28 | P1 | Review | 90% | Works with the portals' upload files; not yet tried on the real portals. Direct connection waits for Akash's choice of provider. Replaces T-203, T-204 |
 | T-246 | GST tax masters: company can choose its GST rates, including 40% | 09 | P1 | Review | 100% | Rates used in old data are added per company by the migration |
 | T-247 | Purchase bill from the supplier's PDF: read, check, save (web + API) | 29 | P1 | Review | 100% | Akash 25 Dec. Any layout with text; scans are refused |
-| T-248 | Purchase bill from PDF in the app | 29 | P1 | Todo | 0% | API ready with T-247 |
+| T-248 | Purchase bill from PDF in the app | 29 | P1 | Review | 100% | App PR 39 (APP-PUR-07) |
+| T-266 | Purchase bill from PDF: read bills drawn in pieces (Crystal Reports) and charges below the table | 29 | P1 | Review | 100% | Akash 25 Dec, "Not working for this bill" |
 | T-200 | Paid plans + Razorpay + trials + limit enforcement | 02, 23 | P2 | Todo | 0% | |
 | T-201 | Multi-user with roles | 23 | P2 | Todo | 0% | |
 | T-202 | GSTR-1 report + JSON export, GSTR-3B summary | 16, 23 | P2 | Done | 100% | Done in T-243 |
@@ -290,6 +291,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 
 | Date | Change |
 |---|---|
+| 2026-12-25 | T-266: supplier bills made with Crystal Reports are read, with loading and forwarding charges. |
 | 2026-12-25 | T-265: QR image upload removed; the payment QR on bills is made from the UPI ID, whose format is now checked. |
 | 2026-12-25 | T-222: on / off switch for the GST lookup, for everyone (admin → GST lookup) and per subscriber (admin → Subscribers). |
 | 2026-12-25 | T-245: e-way bill and e-invoice (new module 28). |

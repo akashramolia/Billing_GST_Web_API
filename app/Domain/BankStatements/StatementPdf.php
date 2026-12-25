@@ -79,11 +79,9 @@ final class StatementPdf
     private static function rows(array $elements): array
     {
         $pieces = [];
+        $before = null; // matrix, text and end of the piece drawn before
         foreach ($elements as $e) {
             $text = $e->getText();
-            if (trim($text) === '') {
-                continue;
-            }
             $m = $e->absoluteMatrix;
             $sideways = abs($m->scaleX) < 0.001 && abs($m->shearX) > 0.001;
             $x = $sideways ? $m->offsetY * ($m->shearX > 0 ? 1 : -1) : $m->offsetX;
@@ -97,9 +95,15 @@ final class StatementPdf
                     // A font without widths: estimated below.
                 }
             }
-            if ($width <= 0) {
+            if ($width <= 0 && $text !== '') {
                 $width = mb_strlen($text) * $size * 0.5;
             }
+            // Some programs (Crystal Reports) draw a line in pieces without giving each its place: the parser then puts
+            // all of them where the first one starts. The same text twice in one place is a bold look, not a next piece.
+            if ($before !== null && $before[0] == $m) {
+                $x = $before[1] === $text ? $before[2] : $before[3];
+            }
+            $before = [$m, $text, $x, $x + $width];
             array_push($pieces, ...self::split($text, $x, $width, $y, $size));
         }
         usort($pieces, fn (array $a, array $b): int => $b['y'] <=> $a['y']);
