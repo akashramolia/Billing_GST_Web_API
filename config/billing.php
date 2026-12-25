@@ -44,8 +44,8 @@ return [
         ],
     ],
 
-    // Windows connector for the Tally sync (module 24); built and released by .github/workflows/connector.yml.
-    'tally_connector_url' => 'https://github.com/akashramolia/billing_gst_web_api/releases/latest/download/AristoTallyConnector.exe',
+    // Windows connector for the Tally sync (module 24), under public/. Put there by deploy/hostinger-deploy.sh.
+    'tally_connector_file' => 'downloads/AristoTallyConnector.exe',
 
     'logo_max_kb' => 1024,
     'import_max_kb' => 10240,

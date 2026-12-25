@@ -255,6 +255,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | T-246 | GST tax masters: company can choose its GST rates, including 40% | 09 | P1 | Review | 100% | Rates used in old data are added per company by the migration |
 | T-247 | Purchase bill from the supplier's PDF: read, check, save (web + API) | 29 | P1 | Review | 100% | Akash 25 Dec. Any layout with text; scans are refused |
 | T-248 | Purchase bill from PDF in the app | 29 | P1 | Todo | 0% | API ready with T-247 |
+| T-261 | Work with private GitHub repositories: server deploy key, connector download from our own site, fewer CI minutes | 24 | P1 | Review | 90% | Akash 25 Dec. Akash adds the deploy key and switches the repositories |
 | T-200 | Paid plans + Razorpay + trials + limit enforcement | 02, 23 | P2 | Todo | 0% | |
 | T-201 | Multi-user with roles | 23 | P2 | Todo | 0% | |
 | T-202 | GSTR-1 report + JSON export, GSTR-3B summary | 16, 23 | P2 | Done | 100% | Done in T-243 |
@@ -303,6 +304,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | 2026-12-25 | T-231 fix: a statement PDF also opens with its owner password; "Show password" on the password box. |
 | 2026-12-25 | T-231: Bank Book menu and bank statement import from PDF (admins only), web + API. |
 | 2026-12-25 | T-235: removed the unused `openspout` Excel library (security advisory GHSA-84qc-g7hh-cwgg); Excel import and export use PhpSpreadsheet as before. |
+| 2026-12-25 | T-261: ready for private GitHub repositories (deploy key, connector download from our site). |
 | 2026-12-25 | T-227: the business owner can unlock a month too (was Aristo admin only). |
 | 2026-12-24 | T-230: two-way Tally sync (page, connector API, Windows connector), off until the admin turns it on for a subscriber. |
 | 2026-12-24 | T-228: full web text scan; cut-off boxes widened, clearer texts, automatic page scan test and a written rule. |

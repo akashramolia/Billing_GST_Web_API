@@ -45,7 +45,7 @@ Connection status: `off → choose → reading → review → active ⇄ paused`
 - `401` = disconnected, `403` = sync off or account suspended.
 
 ## Connector program
-Settings in `%LOCALAPPDATA%\Aristo\TallyConnector` (token encrypted with DPAPI for the Windows user; the log holds only errors). Its page is `http://127.0.0.1:47650` (Host check + key per start). Starts with Windows for that user. A new number in `connector/VERSION` on `main` publishes a GitHub release, which the download button serves (`billing.tally_connector_url`). The program is **not code-signed**: Windows SmartScreen warns on first start ("More info" → "Run anyway").
+Settings in `%LOCALAPPDATA%\Aristo\TallyConnector` (token encrypted with DPAPI for the Windows user; the log holds only errors). Its page is `http://127.0.0.1:47650` (Host check + key per start). Starts with Windows for that user. A new number in `connector/VERSION` on `main` publishes a GitHub release and puts the program on the `connector-download` branch. The repository is private, so users can't download from GitHub: the deploy script copies it to `public/downloads` on the server, which the download button serves (`billing.tally_connector_file`). The program is **not code-signed**: Windows SmartScreen warns on first start ("More info" → "Run anyway").
 
 ## Trying it without Tally
 ```

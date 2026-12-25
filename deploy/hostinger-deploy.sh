@@ -5,12 +5,16 @@
 #   Shared .env:   ~/billing_shared/.env    (never in git)
 #   Web entry:     ~/domains/aristo.org.in/public_html/billing -> ~/billing_app/public (symlink)
 #   Branch:        ~/billing_shared/branch  (default: main)
+#   GitHub key:    ~/.ssh/billing_deploy    (read-only deploy key; the repository is private)
 set -euo pipefail
 
 APP="$HOME/billing_app"
 SHARED="$HOME/billing_shared"
 WEB="$HOME/domains/aristo.org.in/public_html/billing"
-REPO="https://github.com/akashramolia/Billing_GST_Web_API.git"
+REPO="git@github.com:akashramolia/billing_gst_web_api.git"
+REPO_HTTPS="https://github.com/akashramolia/billing_gst_web_api.git" # only answers while the repository is public
+export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/billing_deploy -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=accept-new"
+export GIT_TERMINAL_PROMPT=0
 LOG="$SHARED/deploy.log"
 BRANCH="$(cat "$SHARED/branch" 2>/dev/null || echo main)"
 
@@ -32,11 +36,36 @@ exec 9>"$SHARED/deploy.lock"
 flock -n 9 || exit 0
 
 if [ ! -d "$APP/.git" ]; then
-  git clone -q --branch "$BRANCH" "$REPO" "$APP"
+  git clone -q --branch "$BRANCH" "$REPO" "$APP" || git clone -q --branch "$BRANCH" "$REPO_HTTPS" "$APP"
   FORCE=1
 fi
 cd "$APP"
-git fetch -q origin "$BRANCH"
+# With the deploy key; without it, over https. The way that worked last is kept in ~/billing_shared/fetch_via.
+MAIN_REF="+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
+if git fetch -q "$REPO" "$MAIN_REF" 2> "$SHARED/fetch_error"; then
+  VIA=ssh
+elif git fetch -q "$REPO_HTTPS" "$MAIN_REF" 2>> "$SHARED/fetch_error"; then
+  VIA=https
+else
+  echo "failed since $(date -Is), see fetch_error" > "$SHARED/fetch_via"
+  exit 1
+fi
+echo "$VIA" > "$SHARED/fetch_via"
+[ "$VIA" = ssh ] && FROM="$REPO" || FROM="$REPO_HTTPS"
+
+# Windows connector for the Tally sync: .github/workflows/connector.yml keeps the newest one on its own branch.
+CONNECTOR_REF="refs/remotes/origin/connector-download"
+if git fetch -q "$FROM" "+refs/heads/connector-download:$CONNECTOR_REF" 2>/dev/null; then
+  CONNECTOR="$(git rev-parse "$CONNECTOR_REF")"
+  if [ "$(cat "$SHARED/connector_sha" 2>/dev/null)" != "$CONNECTOR" ] || [ ! -f public/downloads/AristoTallyConnector.exe ]; then
+    mkdir -p public/downloads
+    if git show "$CONNECTOR_REF:AristoTallyConnector.exe" > public/downloads/connector.tmp; then
+      mv -f public/downloads/connector.tmp public/downloads/AristoTallyConnector.exe
+      echo "$CONNECTOR" > "$SHARED/connector_sha"
+    fi
+  fi
+fi
+
 NEW="$(git rev-parse "origin/$BRANCH")"
 CUR="$(cat "$SHARED/deployed_sha" 2>/dev/null || echo none)"
 
