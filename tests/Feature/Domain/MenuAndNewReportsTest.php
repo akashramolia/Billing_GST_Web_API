@@ -18,6 +18,7 @@ use App\Models\StockMovement;
 use App\Models\Voucher;
 use App\Support\Money;
 use Filament\Facades\Filament;
+use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
 
 /** The nine-heading menu (T-236), notes without stock on the web (T-237) and the reports added with it (T-238). */
@@ -69,6 +70,11 @@ it('saves and edits a credit note without stock on the web', function () {
 
     Livewire::test(ListCreditNotesWithoutStock::class)->assertCanSeeTableRecords([$note]);
     Livewire::test(ListCreditNotes::class)->assertCanNotSeeTableRecords([$note]);
+
+    Sanctum::actingAs($this->user);
+    $list = '/api/v1/companies/'.$this->company->id.'/credit-notes?note_type=';
+    $this->getJson($list.'financial')->assertOk()->assertJsonCount(1, 'data');
+    $this->getJson($list.'item')->assertOk()->assertJsonCount(0, 'data');
 });
 
 it('reports purchases by supplier, product and month less debit notes', function () {
