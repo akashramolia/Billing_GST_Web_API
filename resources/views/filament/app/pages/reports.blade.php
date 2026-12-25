@@ -68,12 +68,6 @@
         @media (max-width: 1500px) { .rpt-table th, .rpt-table td, .rpt-table tfoot td { padding-left: 8px; padding-right: 8px; } }
         .rpt-extra { display: flex; flex-wrap: wrap; gap: 24px; padding: 12px 16px; font-size: 13px; border-top: 1px solid var(--line); }
         .rpt-extra span { color: var(--mut); }
-        .rpt-pick { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
-        .rpt-pick-row { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
-        .rpt-pick-name { display: inline-flex; align-items: center; gap: 6px; min-width: 150px; font-size: 12px; font-weight: 700; color: var(--txt); }
-        .rpt-pick-name i { width: 7px; height: 7px; border-radius: 999px; background: var(--p); display: inline-block; }
-        .rpt-pick .rpt-chip { font-size: 12.5px; color: var(--txt); }
-        .rpt-pick .rpt-chip.on { color: #fff; }
         .rpt-notes { border-left: 3px solid var(--acc); padding: 4px 12px; font-size: 13px; overflow-wrap: anywhere; }
         .rpt-empty { padding: 40px; text-align: center; color: var(--mut); }
         /* Tally / Miracle T statement (T-142) */
@@ -102,7 +96,7 @@
     <div class="rpt">
         <div class="rpt-head">
             <div>
-                <div class="rpt-crumb">{{ $this->menuName() }} › <b>{{ $this->sectionName() }}</b></div>
+                <div class="rpt-crumb">@foreach ($this->trail() as $step)@if (! $loop->first) › @endif @if ($loop->last)<b>{{ $step }}</b>@else{{ $step }}@endif @endforeach</div>
                 <div class="rpt-title">{{ $meta['title'] ?? '' }}</div>
                 @if (! empty($meta['filters']['from']))
                     <div class="rpt-period">
@@ -134,22 +128,6 @@
                 <a class="rpt-btn xl" href="{{ $this->exportUrl('xlsx') }}"><x-filament::icon icon="heroicon-o-table-cells" class="h-4 w-4" /> Excel</a>
             </div>
         </div>
-
-        @php($dots = [$t['primary'], '#0E9F6E', '#7C3AED', $t['accent'], '#0E7490'])
-        @if ($this->pickerGroups() !== [])
-        <div class="rpt-card rpt-pick">
-            @foreach ($this->pickerGroups() as $group => $reports)
-                <div class="rpt-pick-row">
-                    <span class="rpt-pick-name"><i style="background: {{ $dots[$loop->index % 5] }}"></i>{{ $group }}</span>
-                    <div class="rpt-chips">
-                        @foreach ($reports as $key => $title)
-                            <button type="button" wire:click="pickReport('{{ $key }}')" class="rpt-chip {{ $this->reportKey() === $key ? 'on' : '' }}">{{ $title }}</button>
-                        @endforeach
-                    </div>
-                </div>
-            @endforeach
-        </div>
-        @endif
 
         <div class="rpt-card rpt-filters">
             {{ $this->form }}

@@ -12,8 +12,6 @@ class ImportMeesho extends ImportOnlineSales
 {
     protected static ?string $navigationLabel = 'Import Meesho sales';
 
-    protected static ?int $navigationSort = 4;
-
     protected static ?string $title = 'Import Meesho sales';
 
     protected static function importer(): MeeshoImporter

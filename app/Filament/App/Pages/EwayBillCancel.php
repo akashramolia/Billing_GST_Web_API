@@ -17,11 +17,7 @@ class EwayBillCancel extends PortalTablePage
 {
     use LimitedPage;
 
-    protected static ?string $navigationParentItem = 'E-way bill';
-
     protected static ?string $navigationLabel = 'Cancel e-way bill';
-
-    protected static ?int $navigationSort = 2;
 
     protected static ?string $title = 'Cancel e-way bill';
 

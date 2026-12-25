@@ -15,7 +15,6 @@ use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
-use UnitEnum;
 
 /** Tools & utilities → E-way bill login: user name and password for the portal (module 28). */
 class EwayBillLogin extends Page
@@ -27,11 +26,7 @@ class EwayBillLogin extends Page
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedKey;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Tools & utilities';
-
     protected static ?string $navigationLabel = 'E-way bill login';
-
-    protected static ?int $navigationSort = 4;
 
     protected static ?string $title = 'E-way bill login';
 

@@ -22,15 +22,12 @@ use Filament\Pages\Page;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
-use UnitEnum;
 
 /** Shared parts of the e-way bill and e-invoice pages (module 28): a table with actions under Billing. */
 abstract class PortalTablePage extends Page implements HasActions, HasTable
 {
     use InteractsWithActions;
     use InteractsWithTable;
-
-    protected static string|UnitEnum|null $navigationGroup = 'Billing';
 
     protected string $view = 'filament.app.pages.portal-table';
 

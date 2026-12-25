@@ -35,11 +35,7 @@ class EwayBillGenerate extends PortalTablePage
 {
     use LimitedPage;
 
-    protected static ?string $navigationParentItem = 'E-way bill';
-
     protected static ?string $navigationLabel = 'Generate e-way bill';
-
-    protected static ?int $navigationSort = 1;
 
     protected static ?string $title = 'Generate e-way bill';
 

@@ -19,7 +19,6 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
-use UnitEnum;
 
 /** Company backup (module 20): daily server backup note and the company data ZIP. YearlyBackup is the same for one year. */
 class BackupExport extends Page implements HasTable
@@ -30,13 +29,7 @@ class BackupExport extends Page implements HasTable
     /** Backups of one financial year instead of the whole company. */
     protected const YEARLY = false;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Tools & utilities';
-
-    protected static ?string $navigationParentItem = 'Data backup & restore';
-
     protected static ?string $navigationLabel = 'Company backup';
-
-    protected static ?int $navigationSort = 1;
 
     protected static ?string $title = 'Company backup';
 

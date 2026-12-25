@@ -11,8 +11,6 @@ class EInvoiceLogin extends EwayBillLogin
 
     protected static ?string $navigationLabel = 'E-invoice login';
 
-    protected static ?int $navigationSort = 5;
-
     protected static ?string $title = 'E-invoice login';
 
     protected static ?string $slug = 'e-invoice-login';

@@ -31,11 +31,7 @@ class EInvoiceGenerate extends PortalTablePage
 {
     use LimitedPage;
 
-    protected static ?string $navigationParentItem = 'E-invoice';
-
     protected static ?string $navigationLabel = 'Generate e-invoice';
-
-    protected static ?int $navigationSort = 1;
 
     protected static ?string $title = 'Generate e-invoice';
 

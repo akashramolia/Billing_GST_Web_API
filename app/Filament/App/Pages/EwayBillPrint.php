@@ -17,11 +17,7 @@ class EwayBillPrint extends PortalTablePage
 {
     use LimitedPage;
 
-    protected static ?string $navigationParentItem = 'E-way bill';
-
     protected static ?string $navigationLabel = 'Print e-way bill';
-
-    protected static ?int $navigationSort = 90;
 
     protected static ?string $title = 'Print e-way bill';
 

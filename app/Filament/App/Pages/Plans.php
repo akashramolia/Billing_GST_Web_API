@@ -15,7 +15,6 @@ use BackedEnum;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Collection;
-use UnitEnum;
 
 /** Tools & utilities → Plans (module 32): what each plan includes. Web only; the mobile app never mentions plans. */
 class Plans extends Page
@@ -23,10 +22,6 @@ class Plans extends Page
     use LimitedPage;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
-
-    protected static string|UnitEnum|null $navigationGroup = 'Tools & utilities';
-
-    protected static ?int $navigationSort = 11;
 
     protected static ?string $slug = 'plans';
 

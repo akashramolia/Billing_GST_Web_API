@@ -8,18 +8,13 @@ use App\Enums\VoucherType;
 use App\Filament\App\Support\VoucherResourceBase;
 use BackedEnum;
 use Filament\Support\Icons\Heroicon;
-use UnitEnum;
 
 /** Furniture, computers, machines and other assets bought with GST (module 26). */
 class FixedAssetResource extends VoucherResourceBase
 {
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBuildingOffice2;
 
-    protected static string|UnitEnum|null $navigationGroup = 'GST expenses voucher';
-
     protected static ?string $navigationLabel = 'Fixed asset GST voucher';
-
-    protected static ?int $navigationSort = 2;
 
     protected static ?string $modelLabel = 'fixed asset voucher';
 

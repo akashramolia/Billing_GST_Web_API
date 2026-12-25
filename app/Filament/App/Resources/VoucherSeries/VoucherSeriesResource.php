@@ -28,7 +28,6 @@ use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
-use UnitEnum;
 
 /** Settings → Invoice & voucher numbering (modules 03, 20; same as the app's Numbering screen). */
 class VoucherSeriesResource extends Resource
@@ -39,11 +38,7 @@ class VoucherSeriesResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedHashtag;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Tools & utilities';
-
     protected static ?string $navigationLabel = 'Invoice & voucher numbering';
-
-    protected static ?int $navigationSort = 1;
 
     protected static ?string $modelLabel = 'numbering series';
 

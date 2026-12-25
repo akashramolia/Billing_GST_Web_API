@@ -248,6 +248,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | T-239 | Salesman master, salesman on sales bills, salesman-wise sales report | 16 | P1 | Review | 100% | `salesmen`, `sales-register-salesman`; module 26 |
 | T-240 | Delivery challan, proforma invoice, purchase challan | 10 | P1 | Review | 100% | Module 26: a challan moves stock until billed, the bill keeps the challan dates |
 | T-271 | Menu headings and sub-headings open and close; Cash book and Bank book under Accounting voucher too (Akash 25 Dec: "Menu should be collapsible, and I can't find bank book menu, and add cashbook menu") | 16 | P1 | Review | 100% | `PanelMenu`; sub-headings start closed, the browser remembers what was opened |
+| T-280 | Web menu exactly as Akash's list, new look, one menu open at a time (Akash 25 Dec: "all menus are not as per given by me … look like old theme … only menu item collase at a time"); Data Export Excel; items not in the list under Other; white top bar | 16, 20 | P1 | Review | 100% | `PanelMenu::tree()`, `filament/app/menu`, `ExcelExportActions`. Approved by Akash 25 Dec from pictures, with the report buttons block removed from the report pages |
 | T-272 | Export and import every kind of XML (Akash 25 Dec: "Import and export all type of XML"): masters and all 13 kinds of entries, not only sales bills | 20, 21 | P1 | Review | 100% | Web Tools → **Export XML** and **Import XML**; API `exports/books-xml`, `imports` with `type=books_xml`. `BooksXml`, `BooksXmlImporter`, on the Tally sync's own reader, writer and rules. Tested by a round trip into another company (same balances, stock and numbers). Not tried on a real Tally yet |
 | T-241 | Stock voucher | 08 | P1 | Review | 100% | Module 26 |
 | T-242 | GST expenses voucher, fixed asset GST voucher | 10 | P1 | Review | 100% | Module 26; ITC on / off per voucher; reverse charge not included |
@@ -305,6 +306,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 |---|---|
 | 2026-12-25 | T-279: one login works for several subscribers; list of companies after login. |
 | 2026-12-25 | T-277: plans Basic, Premium, Elite, Ultimate and Partner (group admins) with their features and limits. |
+| 2026-12-25 | T-280: menu exactly as Akash's list, one open at a time, new look; Data Export Excel. |
 | 2026-12-25 | T-276: companies are assigned to users, on web and API. |
 | 2026-12-25 | T-278: the Tally sync no longer stops at entries deleted in Aristo. |
 | 2026-12-25 | T-275: bills from Tally whose items do not explain their GST are listed under Needs attention. |

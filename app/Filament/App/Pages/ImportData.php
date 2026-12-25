@@ -21,7 +21,6 @@ use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Storage;
-use UnitEnum;
 
 /** Excel import of masters (module 21, T-120). */
 class ImportData extends Page implements HasForms
@@ -31,13 +30,7 @@ class ImportData extends Page implements HasForms
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedArrowUpTray;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Tools & utilities';
-
-    protected static ?string $navigationParentItem = 'Data import & export';
-
     protected static ?string $navigationLabel = 'Import from Excel';
-
-    protected static ?int $navigationSort = 2;
 
     protected static ?string $title = 'Import from Excel';
 

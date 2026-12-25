@@ -6,190 +6,380 @@ namespace App\Filament\App\Support;
 
 use App\Domain\Access\Access;
 use App\Filament\App\Pages\AdminReports;
+use App\Filament\App\Pages\BackupExport;
 use App\Filament\App\Pages\BankBook;
+use App\Filament\App\Pages\Dashboard;
+use App\Filament\App\Pages\EInvoiceCancel;
+use App\Filament\App\Pages\EInvoiceGenerate;
+use App\Filament\App\Pages\EInvoiceLogin;
+use App\Filament\App\Pages\EwayBillCancel;
+use App\Filament\App\Pages\EwayBillGenerate;
+use App\Filament\App\Pages\EwayBillLogin;
+use App\Filament\App\Pages\EwayBillPrint;
+use App\Filament\App\Pages\ExportExcel;
+use App\Filament\App\Pages\ExportXml;
 use App\Filament\App\Pages\FinalAccountsReports;
 use App\Filament\App\Pages\GstReports;
+use App\Filament\App\Pages\ImportData;
+use App\Filament\App\Pages\ImportFlipkart;
+use App\Filament\App\Pages\ImportMeesho;
+use App\Filament\App\Pages\ImportSalesXml;
 use App\Filament\App\Pages\LedgerReports;
+use App\Filament\App\Pages\MonthLocks;
+use App\Filament\App\Pages\Plans;
 use App\Filament\App\Pages\PortalReports;
+use App\Filament\App\Pages\PurchaseFromPdf;
 use App\Filament\App\Pages\RegisterReports;
 use App\Filament\App\Pages\Reports;
+use App\Filament\App\Pages\RestoreCompany;
+use App\Filament\App\Pages\RestoreYear;
 use App\Filament\App\Pages\StockReports;
-use Filament\Facades\Filament;
-use Filament\Navigation\NavigationGroup;
-use Filament\Navigation\NavigationItem;
+use App\Filament\App\Pages\TallySync;
+use App\Filament\App\Pages\YearlyBackup;
+use App\Filament\App\Resources\Categories\CategoryResource;
+use App\Filament\App\Resources\Clients\ClientResource;
+use App\Filament\App\Resources\CreditNotes\CreditNoteResource;
+use App\Filament\App\Resources\CreditNotesWithoutStock\CreditNoteWithoutStockResource;
+use App\Filament\App\Resources\DebitNotes\DebitNoteResource;
+use App\Filament\App\Resources\DebitNotesWithoutStock\DebitNoteWithoutStockResource;
+use App\Filament\App\Resources\DeliveryChallans\DeliveryChallanResource;
+use App\Filament\App\Resources\FinancialYears\FinancialYearResource;
+use App\Filament\App\Resources\FixedAssets\FixedAssetResource;
+use App\Filament\App\Resources\Groups\GroupResource;
+use App\Filament\App\Resources\GstExpenses\GstExpenseResource;
+use App\Filament\App\Resources\GstRates\GstRateResource;
+use App\Filament\App\Resources\Journals\JournalResource;
+use App\Filament\App\Resources\Ledgers\LedgerResource;
+use App\Filament\App\Resources\Payments\PaymentResource;
+use App\Filament\App\Resources\Products\ProductResource;
+use App\Filament\App\Resources\ProformaInvoices\ProformaInvoiceResource;
+use App\Filament\App\Resources\PurchaseChallans\PurchaseChallanResource;
+use App\Filament\App\Resources\Purchases\PurchaseResource;
+use App\Filament\App\Resources\Receipts\ReceiptResource;
+use App\Filament\App\Resources\Roles\RoleResource;
+use App\Filament\App\Resources\SalesInvoices\SalesInvoiceResource;
+use App\Filament\App\Resources\Salesmen\SalesmanResource;
+use App\Filament\App\Resources\StockVouchers\StockVoucherResource;
+use App\Filament\App\Resources\Suppliers\SupplierResource;
+use App\Filament\App\Resources\Users\UserResource;
+use App\Filament\App\Resources\VoucherSeries\VoucherSeriesResource;
+use Filament\Pages\Page;
+use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
-use Illuminate\Support\Str;
+
+use function Filament\Support\original_request;
 
 /**
- * The company menu in the order Akash gave on 24 Dec (nine headings). Pages and resources place themselves with
- * $navigationGroup / $navigationParentItem / $navigationSort; this class adds the headings, the sub-headings
- * (items without a page of their own) and one item per report.
+ * The company menu, exactly as Akash listed it on 24 Dec (nine headings, same names, order and levels). What is not
+ * in that list sits under "Other", so the nine headings hold only the listed items. A new page or resource must be
+ * added here; PanelMenuTest names the ones that are missing. The look is in filament/app/menu.blade.php.
+ *
+ * @phpstan-type Entry array{label: string, url: string, active: bool}
+ * @phpstan-type Node array{label: string, key: string, active: bool, url?: string, children?: list<array<string, mixed>>, icon?: Heroicon, color?: string}
  */
 final class PanelMenu
 {
-    public const GROUPS = ['Masters', 'Billing', 'Accounting voucher', 'GST expenses voucher', 'Reports', 'Admin report', 'GST utility', 'Financial report', 'Tools & utilities'];
-
-    /** Sub-headings: group => [label => [sort, icon]]. */
-    private const HEADINGS = [
-        'Billing' => [
-            'Sales' => [1, Heroicon::OutlinedDocumentText],
-            'Purchase' => [2, Heroicon::OutlinedShoppingCart],
-            'Credit / debit note' => [3, Heroicon::OutlinedReceiptRefund],
-            'E-way bill' => [5, Heroicon::OutlinedTruck],
-            'E-invoice' => [6, Heroicon::OutlinedQrCode],
-        ],
-        'Accounting voucher' => ['Journals' => [3, Heroicon::OutlinedArrowsRightLeft]],
-        'Reports' => [
-            'Registers' => [1, Heroicon::OutlinedBookOpen],
-            'Ledgers' => [2, Heroicon::OutlinedListBullet],
-            'Stock report' => [3, Heroicon::OutlinedCube],
-        ],
-        'Admin report' => [
-            'Sales report' => [1, Heroicon::OutlinedReceiptPercent],
-            'Purchase report' => [2, Heroicon::OutlinedShoppingBag],
-            'Outstanding report' => [3, Heroicon::OutlinedClock],
-        ],
-        'GST utility' => ['Rate-wise reports' => [99, Heroicon::OutlinedChartPie]],
-        'Tools & utilities' => ['Data import & export' => [2, Heroicon::OutlinedArrowsUpDown],
-            'Data backup & restore' => [3, Heroicon::OutlinedArchiveBox],
-        ],
+    /** Heading => [icon, colour of its icon, line and dots]. */
+    public const HEADINGS = [
+        'Masters' => [Heroicon::OutlinedRectangleStack, '#1B27C1'],
+        'Billing' => [Heroicon::OutlinedDocumentText, '#0F9D58'],
+        'Accounting Voucher' => [Heroicon::OutlinedBanknotes, '#7C3AED'],
+        'GST Expenses Voucher' => [Heroicon::OutlinedReceiptPercent, '#D97706'],
+        'Reports' => [Heroicon::OutlinedChartBar, '#0891B2'],
+        'Admin Report' => [Heroicon::OutlinedPresentationChartLine, '#DB2777'],
+        'GST Utility' => [Heroicon::OutlinedCalculator, '#DC2626'],
+        'Financial Report' => [Heroicon::OutlinedScale, '#4F46E5'],
+        'Tools & Utilities' => [Heroicon::OutlinedWrenchScrewdriver, '#0D9488'],
+        'Other' => [Heroicon::OutlinedSquares2x2, '#64748B'],
     ];
 
     /**
-     * Reports in menu order: [group, sub-heading or null, page, report key, label].
+     * Label => page or resource, [report page, report key, return type], or a list of the same one level down.
      *
-     * @var list<array{0: string, 1: ?string, 2: class-string<Reports>, 3: string, 4: string}>
+     * @return array<string, array<string, mixed>>
      */
-    private const REPORTS = [
-        ['Billing', 'E-way bill', PortalReports::class, 'eway-bill-register', 'E-way bill register'],
-        ['Billing', 'E-invoice', PortalReports::class, 'e-invoice-register', 'E-invoice register'],
-        // Also under Reports → Registers; here as well so they are found next to the entries (Akash 25 Dec).
-        ['Accounting voucher', null, RegisterReports::class, 'cash-book', 'Cash book'],
-        ['Accounting voucher', null, BankBook::class, 'bank-book', 'Bank book'],
-        ['Reports', 'Registers', RegisterReports::class, 'sales-register', 'GST sales register'],
-        ['Reports', 'Registers', RegisterReports::class, 'sales-register-product', 'Product-wise sales register'],
-        ['Reports', 'Registers', RegisterReports::class, 'purchase-register', 'GST purchase register'],
-        ['Reports', 'Registers', RegisterReports::class, 'purchase-register-product', 'Product-wise purchase register'],
-        ['Reports', 'Registers', RegisterReports::class, 'cash-book', 'Cash book'],
-        ['Reports', 'Registers', BankBook::class, 'bank-book', 'Bank book'],
-        ['Reports', 'Registers', RegisterReports::class, 'journal-register', 'Journal register'],
-        ['Reports', 'Registers', RegisterReports::class, 'day-book', 'Day book'],
-        ['Reports', 'Registers', RegisterReports::class, 'receipt-register', 'Receipt register'],
-        ['Reports', 'Registers', RegisterReports::class, 'payment-register', 'Payment register'],
-        ['Reports', 'Registers', RegisterReports::class, 'credit-note-register', 'Credit note register'],
-        ['Reports', 'Registers', RegisterReports::class, 'debit-note-register', 'Debit note register'],
-        ['Reports', 'Registers', RegisterReports::class, 'voucher-register', 'Voucher register'],
-        ['Reports', 'Ledgers', LedgerReports::class, 'ledger', 'Ledger book'],
-        ['Reports', 'Ledgers', LedgerReports::class, 'group-summary', 'Group summary'],
-        ['Reports', 'Stock report', StockReports::class, 'stock-category-register', 'Stock categories register'],
-        ['Reports', 'Stock report', StockReports::class, 'stock-current', 'Stock item register'],
-        ['Reports', 'Stock report', StockReports::class, 'stock-register', 'Stock movement register'],
-        ['Reports', 'Stock report', StockReports::class, 'hsn-summary', 'HSN summary'],
-        ['Reports', 'Stock report', StockReports::class, 'quantity-product', 'Quantity sold'],
-        ['Admin report', 'Sales report', AdminReports::class, 'sales-register-customer', 'Customer-wise sales'],
-        ['Admin report', 'Sales report', AdminReports::class, 'sales-register-product', 'Product-wise sales'],
-        ['Admin report', 'Sales report', AdminReports::class, 'sales-summary-monthly', 'Monthly sales'],
-        ['Admin report', 'Sales report', AdminReports::class, 'sales-register-salesman', 'Salesman-wise sales'],
-        ['Admin report', 'Purchase report', AdminReports::class, 'purchase-register-supplier', 'Supplier-wise purchase'],
-        ['Admin report', 'Purchase report', AdminReports::class, 'purchase-register-product', 'Product-wise purchase'],
-        ['Admin report', 'Purchase report', AdminReports::class, 'purchase-summary-monthly', 'Monthly purchase'],
-        ['Admin report', 'Outstanding report', AdminReports::class, 'outstanding-customer', 'Customer outstanding'],
-        ['Admin report', 'Outstanding report', AdminReports::class, 'outstanding-supplier', 'Supplier outstanding'],
-        ['Admin report', 'Outstanding report', AdminReports::class, 'bill-wise', 'Bill-wise outstanding'],
-        ['GST utility', null, GstReports::class, 'gstr-1', 'GSTR-1 / IFF'],
-        ['GST utility', null, GstReports::class, 'gstr-3b', 'GSTR-3B'],
-        ['GST utility', null, GstReports::class, 'gstr-2a', 'GSTR-2A'],
-        ['GST utility', null, GstReports::class, 'gstr-2b', 'GSTR-2B'],
-        ['GST utility', null, GstReports::class, 'gst-itc-register', 'GST ITC register'],
-        ['GST utility', null, GstReports::class, 'gst-output-register', 'GST output register'],
-        ['GST utility', 'Rate-wise reports', GstReports::class, 'gst-rate-wise', 'GST rate-wise'],
-        ['GST utility', 'Rate-wise reports', GstReports::class, 'gst-input', 'GST input tax'],
-        ['Financial report', null, FinalAccountsReports::class, 'trial-balance', 'Trial balance'],
-        ['Financial report', null, FinalAccountsReports::class, 'balance-sheet', 'Balance sheet'],
-        ['Financial report', null, FinalAccountsReports::class, 'profit-loss', 'Trading & profit loss'],
-        ['Financial report', null, FinalAccountsReports::class, 'pl-summary', 'Profit & loss summary'],
-    ];
-
-    /** Icons of report items that sit straight under a heading. */
-    private const ICONS = [
-        'cash-book' => Heroicon::OutlinedBanknotes,
-        'bank-book' => Heroicon::OutlinedBuildingLibrary,
-        'gstr-1' => Heroicon::OutlinedArrowUpTray,
-        'gstr-3b' => Heroicon::OutlinedCalculator,
-        'gstr-2a' => Heroicon::OutlinedInboxArrowDown,
-        'gstr-2b' => Heroicon::OutlinedInboxStack,
-        'gst-itc-register' => Heroicon::OutlinedArrowDownOnSquare,
-        'gst-output-register' => Heroicon::OutlinedArrowUpOnSquare,
-        'trial-balance' => Heroicon::OutlinedScale,
-        'balance-sheet' => Heroicon::OutlinedBuildingOffice,
-        'profit-loss' => Heroicon::OutlinedPresentationChartLine,
-        'pl-summary' => Heroicon::OutlinedDocumentChartBar,
-    ];
-
-    /** @return list<NavigationGroup> the entry headings start open and the rest folded; the browser remembers what the user opens */
-    public static function groups(): array
+    public static function tree(): array
     {
-        return array_map(fn (string $name) => NavigationGroup::make($name)->collapsed(! in_array($name, ['Masters', 'Billing', 'Accounting voucher', 'GST expenses voucher'], true))->collapsible(), self::GROUPS);
-    }
-
-    /** @return list<NavigationItem> */
-    public static function items(): array
-    {
-        $items = [];
-        foreach (self::HEADINGS as $group => $headings) {
-            foreach ($headings as $label => [$sort, $icon]) {
-                $items[] = NavigationItem::make($label)->group($group)->icon($icon)->sort($sort)->extraAttributes(self::folding($group.'/'.$label))
-                    ->visible(fn (): bool => self::hasItems($group, $label));
-            }
-        }
-        foreach (self::REPORTS as $n => [$group, $parent, $page, $key, $label]) {
-            $items[] = NavigationItem::make($label)->group($group)->parentItem($parent)->sort(10 + $n)
-                ->icon($parent === null ? self::ICONS[$key] ?? Heroicon::OutlinedChartBar : null)
-                ->visible(fn (): bool => Filament::getTenant() !== null && Access::report($key))
-                ->url(fn (): string => $page::getUrl($page === BankBook::class ? [] : ['report' => $key]))
-                ->isActiveWhen(fn (): bool => request()->routeIs($page::getRouteName()) && ($page === BankBook::class || (request()->query('report') ?: $page::sectionKeys()[0]) === $key));
-        }
-
-        return $items;
-    }
-
-    /** A sub-heading shows only when the user's role opens something under it (module 30). */
-    private static function hasItems(string $group, string $heading): bool
-    {
-        foreach (self::REPORTS as [$g, $parent, , $key]) {
-            if ($g === $group && $parent === $heading && Access::report($key)) {
-                return true;
-            }
-        }
-        $panel = Filament::getCurrentOrDefaultPanel();
-        foreach ([...($panel?->getResources() ?? []), ...($panel?->getPages() ?? [])] as $page) {
-            if ($page::getNavigationParentItem() === $heading && $page::getNavigationGroup() === $group && $page::shouldRegisterNavigation() && $page::canAccess()) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * Makes a sub-heading open and close its own items (Akash 25 Dec). It starts closed, opens by itself on a page
-     * inside it, and the browser remembers what the user opened. The styles are in filament/theme-head.
-     *
-     * @return array<string, string>
-     */
-    private static function folding(string $key): array
-    {
-        $name = "'aristo-menu:".Str::slug($key)."'";
-
         return [
-            'class' => 'aristo-fold',
-            'tabindex' => '0',
-            'x-data' => "{ open: \$el.classList.contains('fi-sidebar-item-has-active-child-items') || localStorage.getItem({$name}) === '1', toggle() { this.open = ! this.open; localStorage.setItem({$name}, this.open ? '1' : '0') } }",
-            'x-bind:class' => "{ 'aristo-open': open }",
-            'x-bind:aria-expanded' => 'open',
-            'x-on:click' => "\$event.target.closest('li') === \$el && toggle()",
-            'x-on:keydown.enter.self' => 'toggle()',
+            'Masters' => [
+                'Clients' => ClientResource::class,
+                'Suppliers' => SupplierResource::class,
+                'Ledgers' => LedgerResource::class,
+                'Accounting Groups' => GroupResource::class,
+                'Products' => ProductResource::class,
+                'Product Categories' => CategoryResource::class,
+                'GST Tax Masters' => GstRateResource::class,
+            ],
+            'Billing' => [
+                'Sales' => [
+                    'Sales Invoice' => SalesInvoiceResource::class,
+                    'Delivery Challan' => DeliveryChallanResource::class,
+                    'Proforma Invoice' => ProformaInvoiceResource::class,
+                ],
+                'Purchase' => [
+                    'Purchase Invoice' => PurchaseResource::class,
+                    'Purchase Challan' => PurchaseChallanResource::class,
+                ],
+                'Credit / Debit Note' => [
+                    'Credit Note with Stock' => CreditNoteResource::class,
+                    'Debit Note with Stock' => DebitNoteResource::class,
+                ],
+                'Stock Voucher' => StockVoucherResource::class,
+                'E-Way Bill' => [
+                    'Generate E-Way Bill' => EwayBillGenerate::class,
+                    'Cancel E-Way Bill' => EwayBillCancel::class,
+                    'E-Way Bill Register' => [PortalReports::class, 'eway-bill-register'],
+                    'Print E-Way Bill' => EwayBillPrint::class,
+                ],
+                'E-Invoice' => [
+                    'Generate E-Invoice' => EInvoiceGenerate::class,
+                    'Cancel E-Invoice' => EInvoiceCancel::class,
+                    'E-Invoice Register' => [PortalReports::class, 'e-invoice-register'],
+                ],
+            ],
+            'Accounting Voucher' => [
+                'Payment Voucher' => PaymentResource::class,
+                'Receipt Voucher' => ReceiptResource::class,
+                'Journals' => [
+                    'Journal Voucher' => JournalResource::class,
+                    'Credit Note without Stock' => CreditNoteWithoutStockResource::class,
+                    'Debit Note without Stock' => DebitNoteWithoutStockResource::class,
+                ],
+            ],
+            'GST Expenses Voucher' => [
+                'GST Expenses Voucher' => GstExpenseResource::class,
+                'Fixed Asset GST Voucher' => FixedAssetResource::class,
+            ],
+            'Reports' => [
+                'Register' => [
+                    'Sales Register' => [
+                        'GST Sales Register' => [RegisterReports::class, 'sales-register'],
+                        'Product Wise Sales Register' => [RegisterReports::class, 'sales-register-product'],
+                    ],
+                    'Purchase Register' => [
+                        'GST Purchase Register' => [RegisterReports::class, 'purchase-register'],
+                        'Product Wise Purchase Register' => [RegisterReports::class, 'purchase-register-product'],
+                    ],
+                    'Cashbook Register' => [RegisterReports::class, 'cash-book'],
+                    'Bank Book Register' => BankBook::class,
+                    'Journal Register' => [RegisterReports::class, 'journal-register'],
+                ],
+                'Ledgers' => [LedgerReports::class, 'ledger'],
+                'Stock Report' => [
+                    'Stock Categories Register' => [StockReports::class, 'stock-category-register'],
+                    'Stock Item Register' => [StockReports::class, 'stock-current'],
+                    'Stock Movement Register' => [StockReports::class, 'stock-register'],
+                    'HSN Summary' => [StockReports::class, 'hsn-summary'],
+                ],
+            ],
+            'Admin Report' => [
+                'Sales Report' => [
+                    'Customer Wise' => [AdminReports::class, 'sales-register-customer'],
+                    'Product Wise' => [AdminReports::class, 'sales-register-product'],
+                    'Monthly' => [AdminReports::class, 'sales-summary-monthly'],
+                    'Salesmen Wise' => [AdminReports::class, 'sales-register-salesman'],
+                ],
+                'Purchase Report' => [
+                    'Supplier Wise' => [AdminReports::class, 'purchase-register-supplier'],
+                    'Product Wise' => [AdminReports::class, 'purchase-register-product'],
+                    'Monthly' => [AdminReports::class, 'purchase-summary-monthly'],
+                ],
+                'Outstanding Report' => [
+                    'Customer Outstanding' => [AdminReports::class, 'outstanding-customer'],
+                    'Supplier Outstanding' => [AdminReports::class, 'outstanding-supplier'],
+                    'Bill Wise Outstanding' => [AdminReports::class, 'bill-wise'],
+                ],
+            ],
+            'GST Utility' => [
+                'GSTR 1 Return' => [
+                    'GSTR 1 Monthly Return' => [GstReports::class, 'gstr-1'],
+                    'GSTR IFF Return' => [GstReports::class, 'gstr-1', 'iff'],
+                ],
+                'GSTR 3B Return' => [GstReports::class, 'gstr-3b'],
+                'GSTR 2A Return' => [GstReports::class, 'gstr-2a'],
+                'GSTR 2B Return' => [GstReports::class, 'gstr-2b'],
+                'GST ITC Register' => [GstReports::class, 'gst-itc-register'],
+                'GST Output Register' => [GstReports::class, 'gst-output-register'],
+            ],
+            'Financial Report' => [
+                'Trial Balance' => [FinalAccountsReports::class, 'trial-balance'],
+                'Balance Sheet' => [FinalAccountsReports::class, 'balance-sheet'],
+                'Trading & Profit Loss' => [FinalAccountsReports::class, 'profit-loss'],
+            ],
+            'Tools & Utilities' => [
+                'Invoice and Voucher Numbering' => VoucherSeriesResource::class,
+                'Data Import Export' => [
+                    'Data Export Excel' => ExportExcel::class,
+                    'Data Export XML' => ExportXml::class,
+                    'Data Import Excel' => ImportData::class,
+                    'Data Import XML' => ImportSalesXml::class,
+                ],
+                'Data Backup & Restore' => [
+                    'Company Backup' => BackupExport::class,
+                    'Yearly Backup' => YearlyBackup::class,
+                    'Company Restore' => RestoreCompany::class,
+                    'Yearly Restore' => RestoreYear::class,
+                ],
+                'E-Way Bill Login User Credential' => EwayBillLogin::class,
+                'E-Invoice Login User Credential' => EInvoiceLogin::class,
+            ],
+            'Other' => [
+                'Salesmen' => SalesmanResource::class,
+                'Purchase Bill from PDF' => PurchaseFromPdf::class,
+                'Online Sales Import' => [
+                    'Meesho' => ImportMeesho::class,
+                    'Flipkart' => ImportFlipkart::class,
+                ],
+                'Tally Sync' => TallySync::class,
+                'More Reports' => [
+                    'Day Book' => [RegisterReports::class, 'day-book'],
+                    'Receipt Register' => [RegisterReports::class, 'receipt-register'],
+                    'Payment Register' => [RegisterReports::class, 'payment-register'],
+                    'Credit Note Register' => [RegisterReports::class, 'credit-note-register'],
+                    'Debit Note Register' => [RegisterReports::class, 'debit-note-register'],
+                    'Voucher Register' => [RegisterReports::class, 'voucher-register'],
+                    'Group Summary' => [LedgerReports::class, 'group-summary'],
+                    'Quantity Sold' => [
+                        'Quantity Product Wise' => [StockReports::class, 'quantity-product'],
+                        'Quantity Monthly' => [StockReports::class, 'quantity-monthly'],
+                        'Quantity Category Wise' => [StockReports::class, 'quantity-category'],
+                        'Quantity Total' => [StockReports::class, 'quantity-total'],
+                    ],
+                    'GST Rate Wise' => [GstReports::class, 'gst-rate-wise'],
+                    'GST Input Tax' => [GstReports::class, 'gst-input'],
+                    'Profit & Loss Summary' => [FinalAccountsReports::class, 'pl-summary'],
+                ],
+                'Settings' => [
+                    'Financial Years' => FinancialYearResource::class,
+                    'Month Lock' => MonthLocks::class,
+                    'Users' => UserResource::class,
+                    'Roles' => RoleResource::class,
+                    'Plans' => Plans::class,
+                ],
+            ],
         ];
+    }
+
+    /**
+     * What this user may open, for the view. A heading with nothing under it is left out (module 30).
+     *
+     * @return list<Node>
+     */
+    public static function nodes(): array
+    {
+        $nodes = [['label' => 'Dashboard', 'key' => 'dashboard', 'icon' => Heroicon::OutlinedHome, 'color' => self::HEADINGS['Masters'][1],
+            'url' => Dashboard::getUrl(), 'active' => original_request()->routeIs(Dashboard::getRouteName())]];
+        foreach (self::level(self::tree(), '') as $node) {
+            [$icon, $color] = self::HEADINGS[$node['label']];
+            $nodes[] = $node + ['icon' => $icon, 'color' => $color];
+        }
+
+        return $nodes;
+    }
+
+    /**
+     * @param  array<string, mixed>  $entries
+     * @return list<Node>
+     */
+    private static function level(array $entries, string $path): array
+    {
+        $nodes = [];
+        foreach ($entries as $label => $target) {
+            $key = $path.$label;
+            if (is_array($target) && ! array_is_list($target)) {
+                $children = self::level($target, $key.'/');
+                if ($children !== []) {
+                    $nodes[] = ['label' => $label, 'key' => $key, 'children' => $children, 'active' => in_array(true, array_column($children, 'active'), true)];
+                }
+
+                continue;
+            }
+            $entry = is_array($target) ? self::report($target) : self::page($target);
+            if ($entry !== null) {
+                $nodes[] = ['label' => $label, 'key' => $key] + $entry;
+            }
+        }
+
+        return $nodes;
+    }
+
+    /**
+     * @param  class-string<Page>|class-string<resource>  $page
+     * @return array{url: string, active: bool}|null
+     */
+    private static function page(string $page): ?array
+    {
+        if (! $page::canAccess() || ($page !== BankBook::class && ! $page::shouldRegisterNavigation())) {
+            return null;
+        }
+        $route = is_subclass_of($page, Resource::class) ? $page::getRouteBaseName().'.*' : $page::getRouteName();
+
+        return ['url' => $page::getUrl(), 'active' => original_request()->routeIs($route)];
+    }
+
+    /**
+     * @param  array{0: class-string<Reports>, 1: string, 2?: string}  $target
+     * @return array{url: string, active: bool}|null
+     */
+    private static function report(array $target): ?array
+    {
+        [$page, $key] = $target;
+        $type = $target[2] ?? null;
+        if (! Access::report($key)) {
+            return null;
+        }
+        $request = original_request();
+        $active = $request->routeIs($page::getRouteName()) && ($request->query('report') ?: $page::sectionKeys()[0]) === $key
+            && ($key !== 'gstr-1' || ($request->query('return_type') === 'iff') === ($type === 'iff'));
+
+        return ['url' => $page::getUrl(array_filter(['report' => $key, 'return_type' => $type])), 'active' => $active];
+    }
+
+    /**
+     * Headings above a report and its own name, as in the menu.
+     *
+     * @return list<string>
+     */
+    public static function trail(string $page, string $report, ?string $returnType = null): array
+    {
+        $find = function (array $entries) use (&$find, $page, $report, $returnType): array {
+            foreach ($entries as $label => $target) {
+                if (is_array($target) && ! array_is_list($target)) {
+                    $inside = $find($target);
+                    if ($inside !== []) {
+                        return [(string) $label, ...$inside];
+                    }
+                } elseif ($target === $page || $target === [$page, $report, $returnType] || ($target === [$page, $report] && ($report !== 'gstr-1' || $returnType !== 'iff'))) {
+                    return [(string) $label];
+                }
+            }
+
+            return [];
+        };
+
+        return $find(self::tree());
+    }
+
+    /**
+     * Every page, resource and report key in the menu.
+     *
+     * @return list<string>
+     */
+    public static function targets(): array
+    {
+        $found = [];
+        $walk = function (array $entries) use (&$walk, &$found): void {
+            foreach ($entries as $target) {
+                if (is_array($target) && ! array_is_list($target)) {
+                    $walk($target);
+                } else {
+                    $found[] = is_array($target) ? $target[1] : $target;
+                }
+            }
+        };
+        $walk(self::tree());
+
+        return array_values(array_unique($found));
     }
 
     /**
@@ -199,6 +389,6 @@ final class PanelMenu
      */
     public static function reportKeys(): array
     {
-        return array_values(array_unique(array_column(self::REPORTS, 3)));
+        return [...array_values(array_filter(self::targets(), fn (string $t): bool => ! class_exists($t))), 'bank-book'];
     }
 }

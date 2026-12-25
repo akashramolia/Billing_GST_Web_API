@@ -8,19 +8,12 @@ use App\Enums\VoucherType;
 use App\Filament\App\Support\VoucherResourceBase;
 use BackedEnum;
 use Filament\Support\Icons\Heroicon;
-use UnitEnum;
 
 class PurchaseResource extends VoucherResourceBase
 {
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedShoppingCart;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Billing';
-
-    protected static ?string $navigationParentItem = 'Purchase';
-
     protected static ?string $navigationLabel = 'Purchase invoice';
-
-    protected static ?int $navigationSort = 1;
 
     protected static ?string $modelLabel = 'purchase';
 

@@ -8,20 +8,13 @@ use App\Enums\VoucherType;
 use App\Filament\App\Support\VoucherResourceBase;
 use BackedEnum;
 use Filament\Support\Icons\Heroicon;
-use UnitEnum;
 
 /** Goods received before the supplier's bill: they come into stock now (module 26). */
 class PurchaseChallanResource extends VoucherResourceBase
 {
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedInboxArrowDown;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Billing';
-
-    protected static ?string $navigationParentItem = 'Purchase';
-
     protected static ?string $navigationLabel = 'Purchase challan';
-
-    protected static ?int $navigationSort = 2;
 
     protected static ?string $modelLabel = 'purchase challan';
 

@@ -21,21 +21,6 @@ class BankBook extends Reports
         return 'bank-book';
     }
 
-    public function pickerGroups(): array
-    {
-        return [];
-    }
-
-    public function menuName(): string
-    {
-        return 'Reports';
-    }
-
-    public function sectionName(): string
-    {
-        return 'Registers › Bank book';
-    }
-
     public function mainButton(): ?array
     {
         return BankStatementService::allowed() ? [

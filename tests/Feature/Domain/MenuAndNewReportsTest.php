@@ -10,7 +10,6 @@ use App\Filament\App\Resources\CreditNotes\Pages\ListCreditNotes;
 use App\Filament\App\Resources\CreditNotesWithoutStock\Pages\CreateCreditNoteWithoutStock;
 use App\Filament\App\Resources\CreditNotesWithoutStock\Pages\EditCreditNoteWithoutStock;
 use App\Filament\App\Resources\CreditNotesWithoutStock\Pages\ListCreditNotesWithoutStock;
-use App\Filament\App\Support\PanelMenu;
 use App\Filament\App\Support\VoucherLinks;
 use App\Models\Ledger;
 use App\Models\LedgerEntry;
@@ -21,7 +20,7 @@ use Filament\Facades\Filament;
 use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
 
-/** The nine-heading menu (T-236), notes without stock on the web (T-237) and the reports added with it (T-238). */
+/** Notes without stock on the web (T-237) and the reports added with it (T-238). */
 beforeEach(function () {
     $this->user = $this->makeUser();
     $this->company = $this->makeCompany($this->user);
@@ -37,24 +36,6 @@ function reportOf(string $key, array $filters = []): array
 {
     return ReportRegistry::make($key)->run($filters + ['from' => '2026-04-01', 'to' => '2027-03-31']);
 }
-
-it('shows the menu headings in the given order', function () {
-    $html = $this->get(AdminReports::getUrl())->assertOk()->getContent();
-    preg_match_all('/data-group-label="([^"]+)"/', $html, $m);
-    expect(array_map('html_entity_decode', $m[1]))->toBe(PanelMenu::GROUPS);
-    foreach (['GST sales register', 'Credit note without stock', 'Supplier-wise purchase', 'Trading &amp; profit loss', 'Data import &amp; export'] as $label) {
-        expect($html)->toContain($label);
-    }
-});
-
-it('lets every heading and sub-heading open and close, with cash book and bank book under Accounting voucher', function () {
-    $html = $this->get(AdminReports::getUrl())->assertOk()->getContent();
-    expect(substr_count($html, 'class="fi-sidebar-group-btn"'))->toBe(count(PanelMenu::GROUPS))
-        ->and(preg_match_all('/<button[^>]*fi-sidebar-group-collapse-btn/s', $html))->toBe(count(PanelMenu::GROUPS))
-        ->and(substr_count($html, "localStorage.getItem('aristo-menu:"))->toBe(15);
-    $accounting = strstr(strstr($html, 'data-group-label="Accounting voucher"'), 'data-group-label="GST expenses voucher"', true);
-    expect($accounting)->toContain('report=cash-book')->toContain('/bank-book"');
-});
 
 it('sends an old report link to the page that now holds the report', function () {
     Livewire::withQueryParams(['report' => 'sales-register', 'party_id' => $this->cust->id])->test(AdminReports::class)

@@ -8,19 +8,12 @@ use App\Enums\VoucherType;
 use App\Filament\App\Support\VoucherResourceBase;
 use BackedEnum;
 use Filament\Support\Icons\Heroicon;
-use UnitEnum;
 
 class DebitNoteResource extends VoucherResourceBase
 {
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedArrowUturnLeft;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Billing';
-
-    protected static ?string $navigationParentItem = 'Credit / debit note';
-
     protected static ?string $navigationLabel = 'Debit note with stock';
-
-    protected static ?int $navigationSort = 2;
 
     protected static ?string $modelLabel = 'debit note with stock';
 

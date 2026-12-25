@@ -6,7 +6,7 @@ Akash 25 Dec 2026: a **Bank Book** menu with all bank transactions, and in it an
 **Status: built and tested with invented sample statements only (`tests/fixtures/bank-statements`). Not yet tried on a real statement of any bank.**
 
 ## Who
-- **Bank Book** (Accounting voucher → Bank book, and Reports → Registers): everyone who can open the company.
+- **Bank Book** (Reports → Register → Bank Book Register): everyone who can open the company.
 - **Import**: the main admin and group admins ("group manager" = the admin panel's Group admin role, confirmed by Akash 25 Dec), while they have the subscriber's account open through Impersonate / Switch subscriber. Business owners do not see the button; the page is closed to them (403) and the API answers `403 FORBIDDEN`. Check: `BankStatementService::allowed()`.
 
 ## Bank Book

@@ -8,15 +8,10 @@ use App\Enums\PartyType;
 use App\Filament\App\Support\LedgerResourceBase;
 use BackedEnum;
 use Filament\Support\Icons\Heroicon;
-use UnitEnum;
 
 class LedgerResource extends LedgerResourceBase
 {
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBookOpen;
-
-    protected static string|UnitEnum|null $navigationGroup = 'Masters';
-
-    protected static ?int $navigationSort = 3;
 
     protected static ?string $modelLabel = 'ledger';
 

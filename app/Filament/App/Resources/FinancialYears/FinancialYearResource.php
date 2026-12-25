@@ -16,7 +16,6 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
-use UnitEnum;
 
 /** T-051: list financial years, create the next one, lock/unlock. */
 class FinancialYearResource extends Resource
@@ -26,10 +25,6 @@ class FinancialYearResource extends Resource
     protected static ?string $model = FinancialYear::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCalendarDays;
-
-    protected static string|UnitEnum|null $navigationGroup = 'Tools & utilities';
-
-    protected static ?int $navigationSort = 7;
 
     protected static ?string $modelLabel = 'financial year';
 

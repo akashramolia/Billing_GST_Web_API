@@ -23,7 +23,6 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
-use UnitEnum;
 
 /** GST tax masters: the rates offered on products and bills (T-246). */
 class GstRateResource extends Resource
@@ -34,11 +33,7 @@ class GstRateResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedReceiptPercent;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Masters';
-
     protected static ?string $navigationLabel = 'GST tax masters';
-
-    protected static ?int $navigationSort = 7;
 
     protected static ?string $modelLabel = 'GST rate';
 

@@ -8,20 +8,13 @@ use App\Enums\VoucherType;
 use App\Filament\App\Support\VoucherResourceBase;
 use BackedEnum;
 use Filament\Support\Icons\Heroicon;
-use UnitEnum;
 
 /** Credit note for a rate difference or discount: no products, no stock (menu: Accounting voucher → Journals). */
 class CreditNoteWithoutStockResource extends VoucherResourceBase
 {
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedReceiptRefund;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Accounting voucher';
-
-    protected static ?string $navigationParentItem = 'Journals';
-
     protected static ?string $navigationLabel = 'Credit note without stock';
-
-    protected static ?int $navigationSort = 2;
 
     protected static ?string $modelLabel = 'credit note without stock';
 

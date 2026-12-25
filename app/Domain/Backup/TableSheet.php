@@ -8,12 +8,21 @@ use Illuminate\Database\Query\Builder;
 use Maatwebsite\Excel\Concerns\FromQuery;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
+use Maatwebsite\Excel\Concerns\WithTitle;
 
-/** One table of the company backup as an Excel sheet: a header row with the column names, then every row. */
-final class TableSheet implements FromQuery, WithHeadings, WithMapping
+/** One table of the company backup or the Excel export as a sheet: a header row with the column names, then every row. */
+final class TableSheet implements FromQuery, WithHeadings, WithMapping, WithTitle
 {
-    /** @param list<string> $columns */
-    public function __construct(private readonly Builder $query, private readonly array $columns) {}
+    /**
+     * @param  list<string>  $columns
+     * @param  (\Closure(string, mixed): mixed)|null  $format  column and value => what goes into the cell
+     */
+    public function __construct(private readonly Builder $query, private readonly array $columns, private readonly string $title = 'Worksheet', private readonly ?\Closure $format = null) {}
+
+    public function title(): string
+    {
+        return $this->title;
+    }
 
     public function query(): Builder
     {
@@ -31,7 +40,7 @@ final class TableSheet implements FromQuery, WithHeadings, WithMapping
     {
         $values = (array) $row;
 
-        return array_map(fn (string $column) => self::cell($values[$column] ?? null), $this->columns);
+        return array_map(fn (string $column) => self::cell($this->format ? ($this->format)($column, $values[$column] ?? null) : $values[$column] ?? null), $this->columns);
     }
 
     /** Text that Excel would read as a formula is kept as text (SECURITY §4 formula injection). */
