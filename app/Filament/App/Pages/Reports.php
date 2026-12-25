@@ -116,47 +116,70 @@ class Reports extends Page implements HasForms
     public string $search = '';
 
     /** Reports whose rows are vouchers (row `id` is a voucher id). */
-    private const VOUCHER_ROWS = ['sales-register', 'purchase-register', 'day-book', 'voucher-register', 'journal-register', 'payment-register', 'receipt-register', 'credit-note-register', 'debit-note-register'];
+    private const VOUCHER_ROWS = ['sales-register', 'purchase-register', 'day-book', 'voucher-register', 'journal-register', 'payment-register', 'receipt-register', 'credit-note-register', 'debit-note-register', 'gst-itc-register', 'gst-output-register'];
 
     /**
-     * The four Reports sub-menus (T-141, Akash 18 Dec), each with its reports in small groups shown as chips
-     * instead of one long dropdown. @var array<string, array{label: string, groups: array<string, list<string>>}>
+     * Report pages of the menu (Akash 24 Dec), each with its reports in small groups shown as chips. A report can be
+     * on two pages (product-wise sales is a register and an admin report); link() opens the first. The API's
+     * `receivables` and `payables` are the customer and supplier outstanding reports and `gst-output` is the
+     * rate-wise report, so they are not repeated here.
+     *
+     * @var array<string, array{menu: string, label: string, groups: array<string, list<string>>}>
      */
     public const SECTIONS = [
-        'sales' => ['label' => 'Sales & purchase', 'groups' => [
-            'Sales' => ['sales-register', 'sales-register-customer', 'sales-register-product', 'sales-summary-monthly'],
-            'Purchase' => ['purchase-register'],
-            'GST' => ['gst-rate-wise', 'gst-output', 'gst-input', 'hsn-summary'],
-            'Outstanding' => ['outstanding-customer', 'outstanding-supplier', 'bill-wise'],
+        'registers' => ['menu' => 'Reports', 'label' => 'Registers', 'groups' => [
+            'Sales' => ['sales-register', 'sales-register-product'],
+            'Purchase' => ['purchase-register', 'purchase-register-product'],
+            'Books' => ['cash-book', 'bank-book', 'day-book'],
+            'Vouchers' => ['journal-register', 'receipt-register', 'payment-register', 'credit-note-register', 'debit-note-register', 'voucher-register'],
         ]],
-        'stock' => ['label' => 'Stock', 'groups' => [
-            'Stock' => ['stock-current', 'stock-register'],
+        'ledgers' => ['menu' => 'Reports', 'label' => 'Ledgers', 'groups' => [
+            'Ledgers' => ['ledger', 'group-summary'],
+        ]],
+        'stock' => ['menu' => 'Reports', 'label' => 'Stock report', 'groups' => [
+            'Stock' => ['stock-category-register', 'stock-current', 'stock-register', 'hsn-summary'],
             'Quantity sold' => ['quantity-product', 'quantity-monthly', 'quantity-category', 'quantity-total'],
         ]],
-        'books' => ['label' => 'Books & registers', 'groups' => [
-            'Books' => ['day-book', 'cash-book', 'bank-book', 'ledger'],
-            'Registers' => ['voucher-register', 'receipt-register', 'payment-register', 'journal-register', 'credit-note-register', 'debit-note-register'],
-            'Receivables & payables' => ['receivables', 'payables'],
+        'admin' => ['menu' => 'Admin report', 'label' => 'Admin report', 'groups' => [
+            'Sales' => ['sales-register-customer', 'sales-register-product', 'sales-summary-monthly'],
+            'Purchase' => ['purchase-register-supplier', 'purchase-register-product', 'purchase-summary-monthly'],
+            'Outstanding' => ['outstanding-customer', 'outstanding-supplier', 'bill-wise'],
         ]],
-        'final' => ['label' => 'Final accounts', 'groups' => [
-            'Final accounts' => ['trial-balance', 'profit-loss', 'balance-sheet', 'pl-summary', 'group-summary'],
+        'gst' => ['menu' => 'GST utility', 'label' => 'GST registers', 'groups' => [
+            'GST registers' => ['gst-itc-register', 'gst-output-register'],
+            'Rate-wise' => ['gst-rate-wise', 'gst-input'],
+        ]],
+        'final' => ['menu' => 'Financial report', 'label' => 'Financial report', 'groups' => [
+            'Financial report' => ['trial-balance', 'balance-sheet', 'profit-loss', 'pl-summary'],
         ]],
     ];
+
+    /** Pages that show a section, in the order link() looks for a report. */
+    private const SECTION_PAGES = [RegisterReports::class, LedgerReports::class, StockReports::class, AdminReports::class, GstReports::class, FinalAccountsReports::class];
 
     /** Section this page shows (a key of SECTIONS); null = the hidden all-reports page kept for old links. */
     protected static ?string $section = null;
 
-    /** All reports live under the four section pages in the menu. */
+    /** The menu lists reports one by one (PanelMenu), not these pages. */
     public static function shouldRegisterNavigation(): bool
     {
-        return static::$section !== null && parent::shouldRegisterNavigation();
+        return false;
+    }
+
+    /** A saved link to a report that moved to another page of the menu goes there. */
+    public function mount(): void
+    {
+        if (static::$section !== null && filled($this->report) && ! in_array($this->report, static::sectionKeys(), true)
+            && isset(ReportRegistry::catalogue()[$this->report])) {
+            $this->redirect(self::link(request()->query()));
+        }
     }
 
     /** URL of the section page that holds this report. @param array<string, mixed> $parameters */
     public static function link(array $parameters): string
     {
         $key = (string) ($parameters['report'] ?? 'sales-register');
-        foreach ([SalesPurchaseReports::class, StockReports::class, BooksReports::class, FinalAccountsReports::class] as $page) {
+        foreach (self::SECTION_PAGES as $page) {
             if (in_array($key, $page::sectionKeys(), true)) {
                 return $page::getUrl($parameters);
             }
@@ -233,13 +256,13 @@ class Reports extends Page implements HasForms
                     ->visible($is('ledger', 'cash-book', 'bank-book')),
                 Select::make('party_id')->label('Party')->placeholder('All parties')->searchable()->live()
                     ->options(fn () => Ledger::query()->whereNotNull('party_type')->orderBy('name')->pluck('name', 'id'))
-                    ->visible($is('sales-register', 'purchase-register', 'bill-wise', 'sales-register-product')),
+                    ->visible($is('sales-register', 'purchase-register', 'bill-wise', 'sales-register-product', 'purchase-register-product', 'gst-itc-register', 'gst-output-register')),
                 Select::make('product_id')->label('Product')->placeholder('All products')->searchable()->live()
                     ->options(fn () => Product::query()->orderBy('name')->pluck('name', 'id'))
-                    ->visible($is('stock-register', 'sales-register-customer')),
+                    ->visible($is('stock-register', 'sales-register-customer', 'purchase-register-supplier')),
                 Select::make('category_id')->label('Category')->placeholder('All categories')->live()
                     ->options(fn () => ProductCategory::query()->orderBy('name')->pluck('name', 'id'))
-                    ->visible($is('stock-current', 'quantity-product')),
+                    ->visible($is('stock-current', 'quantity-product', 'stock-category-register')),
                 Select::make('group_id')->label('Group')->searchable()->live()
                     ->options(fn () => AccountGroup::query()->orderBy('name')->pluck('name', 'id'))
                     ->visible($is('group-summary')),
@@ -338,10 +361,11 @@ class Reports extends Page implements HasForms
     /** "Sales & purchase › GST" for the breadcrumb. */
     public function sectionName(): string
     {
-        foreach (self::SECTIONS as $section) {
+        $sections = static::$section === null ? self::SECTIONS : [self::SECTIONS[static::$section]];
+        foreach ($sections as $section) {
             foreach ($section['groups'] as $name => $keys) {
                 if (in_array($this->reportKey(), $keys, true)) {
-                    return $name === $section['label'] ? $name : $section['label'].' › '.$name;
+                    return in_array($section['label'], [$name, $section['menu']], true) ? $name : $section['label'].' › '.$name;
                 }
             }
         }
@@ -352,7 +376,7 @@ class Reports extends Page implements HasForms
     /** First part of the breadcrumb. */
     public function menuName(): string
     {
-        return 'Reports';
+        return self::SECTIONS[static::$section ?? 'registers']['menu'];
     }
 
     /** Extra button beside Print / PDF / Excel. @return array{label: string, icon: string, url: string}|null */

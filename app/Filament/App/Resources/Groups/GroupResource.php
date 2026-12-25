@@ -35,7 +35,9 @@ class GroupResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Masters';
 
-    protected static ?int $navigationSort = 5;
+    protected static ?string $navigationLabel = 'Accounting groups';
+
+    protected static ?int $navigationSort = 4;
 
     protected static ?string $modelLabel = 'account group';
 

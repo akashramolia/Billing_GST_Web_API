@@ -5,7 +5,7 @@ declare(strict_types=1);
 use App\Actions\Account\ProfileActions;
 use App\Enums\SystemLedger;
 use App\Enums\VoucherType;
-use App\Filament\App\Pages\SalesPurchaseReports;
+use App\Filament\App\Pages\RegisterReports;
 use App\Filament\App\Pages\Tenancy\EditCompany;
 use App\Filament\App\Resources\Clients\Pages\EditClient;
 use App\Filament\App\Resources\Groups\GroupResource;
@@ -86,7 +86,7 @@ it('shows a client\'s history and pending bills and opens a new invoice for them
         ->assertActionExists('sales')
         ->assertActionExists('history');
     $register = Livewire::withQueryParams(['report' => 'sales-register', 'party_id' => $client->id, 'group_by' => 'none'])
-        ->test(SalesPurchaseReports::class)->instance()->result();
+        ->test(RegisterReports::class)->instance()->result();
     expect(collect($register['rows'])->pluck('id')->filter()->values()->all())->toContain($invoice->id, $paid->id);
 
     $pending = BillReference::query()->where('voucher_id', $invoice->id)->firstOrFail();

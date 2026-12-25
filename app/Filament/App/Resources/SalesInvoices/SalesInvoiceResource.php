@@ -16,6 +16,10 @@ class SalesInvoiceResource extends VoucherResourceBase
 
     protected static string|UnitEnum|null $navigationGroup = 'Billing';
 
+    protected static ?string $navigationParentItem = 'Sales';
+
+    protected static ?string $navigationLabel = 'Sales invoice';
+
     protected static ?int $navigationSort = 1;
 
     protected static ?string $modelLabel = 'sales invoice';

@@ -7,6 +7,7 @@ namespace App\Providers\Filament;
 use App\Filament\App\Pages\Auth\Register;
 use App\Filament\App\Pages\Tenancy\EditCompany;
 use App\Filament\App\Pages\Tenancy\RegisterCompany;
+use App\Filament\App\Support\PanelMenu;
 use App\Filament\App\Support\WorkingYearMenuAction;
 use App\Filament\Pages\Auth\EditProfile;
 use App\Filament\Support\ChangePasswordAction;
@@ -21,7 +22,6 @@ use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
-use Filament\Navigation\NavigationGroup;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
@@ -59,13 +59,8 @@ class AppPanelProvider extends PanelProvider
             ->tenant(Company::class, slugAttribute: 'slug')
             ->tenantRegistration(RegisterCompany::class)
             ->tenantProfile(EditCompany::class)
-            ->navigationGroups([
-                NavigationGroup::make('Billing'),
-                NavigationGroup::make('Accounting'),
-                NavigationGroup::make('Masters'),
-                NavigationGroup::make('Reports'),
-                NavigationGroup::make('Tools'),
-            ])
+            ->navigationGroups(PanelMenu::groups())
+            ->navigationItems(PanelMenu::items())
             ->discoverResources(in: app_path('Filament/App/Resources'), for: 'App\Filament\App\Resources')
             ->discoverPages(in: app_path('Filament/App/Pages'), for: 'App\Filament\App\Pages')
             ->discoverWidgets(in: app_path('Filament/App/Widgets'), for: 'App\Filament\App\Widgets')

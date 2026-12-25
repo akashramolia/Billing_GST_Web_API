@@ -148,6 +148,7 @@ final class VoucherController extends Controller
             ->when($request->filled('fy'), fn ($q) => $q->whereHas('financialYear', fn ($f) => $f->where('label', $request->string('fy')->toString())))
             ->when($request->filled('financial_year_id'), fn ($q) => $q->where('financial_year_id', $request->integer('financial_year_id')))
             ->when($request->filled('party_id'), fn ($q) => $q->where('party_ledger_id', $request->integer('party_id')))
+            ->when($request->filled('note_type'), fn ($q) => $q->where('note_type', $request->string('note_type')->toString()))
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')->toString()))
             ->when($request->filled('search'), function ($q) use ($request) {
                 $s = '%'.$request->string('search')->toString().'%';

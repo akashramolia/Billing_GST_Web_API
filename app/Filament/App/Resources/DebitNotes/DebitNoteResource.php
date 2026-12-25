@@ -16,11 +16,22 @@ class DebitNoteResource extends VoucherResourceBase
 
     protected static string|UnitEnum|null $navigationGroup = 'Billing';
 
-    protected static ?int $navigationSort = 4;
+    protected static ?string $navigationParentItem = 'Credit / debit note';
 
-    protected static ?string $modelLabel = 'debit note';
+    protected static ?string $navigationLabel = 'Debit note with stock';
+
+    protected static ?int $navigationSort = 2;
+
+    protected static ?string $modelLabel = 'debit note with stock';
+
+    protected static ?string $pluralModelLabel = 'debit notes with stock';
 
     protected static ?string $slug = 'debit-notes';
+
+    public static function noteType(): ?string
+    {
+        return 'item';
+    }
 
     public static function type(): VoucherType
     {

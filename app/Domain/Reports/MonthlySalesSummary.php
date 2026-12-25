@@ -11,34 +11,36 @@ use Carbon\CarbonImmutable;
 /** Client spec §7B: per month invoices, qty, taxable, CGST, SGST, IGST, total GST, invoice amount. */
 class MonthlySalesSummary extends Report
 {
+    public function __construct(private readonly bool $purchase = false) {}
+
     public function key(): string
     {
-        return 'sales-summary-monthly';
+        return $this->purchase ? 'purchase-summary-monthly' : 'sales-summary-monthly';
     }
 
     public function title(): string
     {
-        return 'Monthly Sales Summary';
+        return $this->purchase ? 'Monthly Purchase Report' : 'Monthly Sales Summary';
     }
 
     public function columns(array $filters): array
     {
         return [
             ['key' => 'month', 'label' => 'Month', 'type' => 'text'],
-            ['key' => 'invoices', 'label' => 'Invoices', 'type' => 'int'],
+            ['key' => 'invoices', 'label' => $this->purchase ? 'Bills' : 'Invoices', 'type' => 'int'],
             ['key' => 'qty', 'label' => 'Quantity', 'type' => 'qty'],
-            ['key' => 'taxable', 'label' => 'Taxable Sales', 'type' => 'money'],
+            ['key' => 'taxable', 'label' => $this->purchase ? 'Taxable Purchase' : 'Taxable Sales', 'type' => 'money'],
             ['key' => 'cgst', 'label' => 'CGST', 'type' => 'money'],
             ['key' => 'sgst', 'label' => 'SGST', 'type' => 'money'],
             ['key' => 'igst', 'label' => 'IGST', 'type' => 'money'],
             ['key' => 'total_gst', 'label' => 'Total GST', 'type' => 'money'],
-            ['key' => 'amount', 'label' => 'Invoice Amount', 'type' => 'money'],
+            ['key' => 'amount', 'label' => $this->purchase ? 'Bill Amount' : 'Invoice Amount', 'type' => 'money'],
         ];
     }
 
     protected function rows(array $f): array
     {
-        $base = Voucher::query()->where('vouchers.voucher_type', 'sales')->where('vouchers.status', 'posted')->whereBetween('vouchers.date', [$f['from'], $f['to']]);
+        $base = Voucher::query()->where('vouchers.voucher_type', $this->purchase ? 'purchase' : 'sales')->where('vouchers.status', 'posted')->whereBetween('vouchers.date', [$f['from'], $f['to']]);
         $money = (clone $base)->groupByRaw("DATE_FORMAT(date, '%Y-%m')")
             ->selectRaw("DATE_FORMAT(date, '%Y-%m') as m, COUNT(*) as cnt, SUM(taxable_total) as t, SUM(cgst_total) as c, SUM(sgst_total) as s, SUM(igst_total) as i, SUM(grand_total) as g")
             ->toBase()->get()->keyBy('m');

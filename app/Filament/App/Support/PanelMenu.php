@@ -1,0 +1,137 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\App\Support;
+
+use App\Filament\App\Pages\AdminReports;
+use App\Filament\App\Pages\BankBook;
+use App\Filament\App\Pages\FinalAccountsReports;
+use App\Filament\App\Pages\GstReports;
+use App\Filament\App\Pages\LedgerReports;
+use App\Filament\App\Pages\RegisterReports;
+use App\Filament\App\Pages\Reports;
+use App\Filament\App\Pages\StockReports;
+use Filament\Facades\Filament;
+use Filament\Navigation\NavigationGroup;
+use Filament\Navigation\NavigationItem;
+use Filament\Support\Icons\Heroicon;
+
+/**
+ * The company menu in the order Akash gave on 24 Dec (nine headings). Pages and resources place themselves with
+ * $navigationGroup / $navigationParentItem / $navigationSort; this class adds the headings, the sub-headings
+ * (items without a page of their own) and one item per report.
+ */
+final class PanelMenu
+{
+    public const GROUPS = ['Masters', 'Billing', 'Accounting voucher', 'Reports', 'Admin report', 'GST utility', 'Financial report', 'Tools & utilities'];
+
+    /** Sub-headings: group => [label => [sort, icon]]. */
+    private const HEADINGS = [
+        'Billing' => [
+            'Sales' => [1, Heroicon::OutlinedDocumentText],
+            'Purchase' => [2, Heroicon::OutlinedShoppingCart],
+            'Credit / debit note' => [3, Heroicon::OutlinedReceiptRefund],
+        ],
+        'Accounting voucher' => ['Journals' => [3, Heroicon::OutlinedArrowsRightLeft]],
+        'Reports' => [
+            'Registers' => [1, Heroicon::OutlinedBookOpen],
+            'Ledgers' => [2, Heroicon::OutlinedListBullet],
+            'Stock report' => [3, Heroicon::OutlinedCube],
+        ],
+        'Admin report' => [
+            'Sales report' => [1, Heroicon::OutlinedReceiptPercent],
+            'Purchase report' => [2, Heroicon::OutlinedShoppingBag],
+            'Outstanding report' => [3, Heroicon::OutlinedClock],
+        ],
+        'GST utility' => ['Rate-wise reports' => [99, Heroicon::OutlinedChartPie]],
+        'Tools & utilities' => ['Data import & export' => [2, Heroicon::OutlinedArrowsUpDown]],
+    ];
+
+    /**
+     * Reports in menu order: [group, sub-heading or null, page, report key, label].
+     *
+     * @var list<array{0: string, 1: ?string, 2: class-string<Reports>, 3: string, 4: string}>
+     */
+    private const REPORTS = [
+        ['Reports', 'Registers', RegisterReports::class, 'sales-register', 'GST sales register'],
+        ['Reports', 'Registers', RegisterReports::class, 'sales-register-product', 'Product-wise sales register'],
+        ['Reports', 'Registers', RegisterReports::class, 'purchase-register', 'GST purchase register'],
+        ['Reports', 'Registers', RegisterReports::class, 'purchase-register-product', 'Product-wise purchase register'],
+        ['Reports', 'Registers', RegisterReports::class, 'cash-book', 'Cash book'],
+        ['Reports', 'Registers', BankBook::class, 'bank-book', 'Bank book'],
+        ['Reports', 'Registers', RegisterReports::class, 'journal-register', 'Journal register'],
+        ['Reports', 'Registers', RegisterReports::class, 'day-book', 'Day book'],
+        ['Reports', 'Registers', RegisterReports::class, 'receipt-register', 'Receipt register'],
+        ['Reports', 'Registers', RegisterReports::class, 'payment-register', 'Payment register'],
+        ['Reports', 'Registers', RegisterReports::class, 'credit-note-register', 'Credit note register'],
+        ['Reports', 'Registers', RegisterReports::class, 'debit-note-register', 'Debit note register'],
+        ['Reports', 'Registers', RegisterReports::class, 'voucher-register', 'Voucher register'],
+        ['Reports', 'Ledgers', LedgerReports::class, 'ledger', 'Ledger book'],
+        ['Reports', 'Ledgers', LedgerReports::class, 'group-summary', 'Group summary'],
+        ['Reports', 'Stock report', StockReports::class, 'stock-category-register', 'Stock categories register'],
+        ['Reports', 'Stock report', StockReports::class, 'stock-current', 'Stock item register'],
+        ['Reports', 'Stock report', StockReports::class, 'stock-register', 'Stock movement register'],
+        ['Reports', 'Stock report', StockReports::class, 'hsn-summary', 'HSN summary'],
+        ['Reports', 'Stock report', StockReports::class, 'quantity-product', 'Quantity sold'],
+        ['Admin report', 'Sales report', AdminReports::class, 'sales-register-customer', 'Customer-wise sales'],
+        ['Admin report', 'Sales report', AdminReports::class, 'sales-register-product', 'Product-wise sales'],
+        ['Admin report', 'Sales report', AdminReports::class, 'sales-summary-monthly', 'Monthly sales'],
+        ['Admin report', 'Purchase report', AdminReports::class, 'purchase-register-supplier', 'Supplier-wise purchase'],
+        ['Admin report', 'Purchase report', AdminReports::class, 'purchase-register-product', 'Product-wise purchase'],
+        ['Admin report', 'Purchase report', AdminReports::class, 'purchase-summary-monthly', 'Monthly purchase'],
+        ['Admin report', 'Outstanding report', AdminReports::class, 'outstanding-customer', 'Customer outstanding'],
+        ['Admin report', 'Outstanding report', AdminReports::class, 'outstanding-supplier', 'Supplier outstanding'],
+        ['Admin report', 'Outstanding report', AdminReports::class, 'bill-wise', 'Bill-wise outstanding'],
+        ['GST utility', null, GstReports::class, 'gst-itc-register', 'GST ITC register'],
+        ['GST utility', null, GstReports::class, 'gst-output-register', 'GST output register'],
+        ['GST utility', 'Rate-wise reports', GstReports::class, 'gst-rate-wise', 'GST rate-wise'],
+        ['GST utility', 'Rate-wise reports', GstReports::class, 'gst-input', 'GST input tax'],
+        ['Financial report', null, FinalAccountsReports::class, 'trial-balance', 'Trial balance'],
+        ['Financial report', null, FinalAccountsReports::class, 'balance-sheet', 'Balance sheet'],
+        ['Financial report', null, FinalAccountsReports::class, 'profit-loss', 'Trading & profit loss'],
+        ['Financial report', null, FinalAccountsReports::class, 'pl-summary', 'Profit & loss summary'],
+    ];
+
+    /** Icons of report items that sit straight under a heading. */
+    private const ICONS = [
+        'gst-itc-register' => Heroicon::OutlinedArrowDownOnSquare,
+        'gst-output-register' => Heroicon::OutlinedArrowUpOnSquare,
+        'trial-balance' => Heroicon::OutlinedScale,
+        'balance-sheet' => Heroicon::OutlinedBuildingOffice,
+        'profit-loss' => Heroicon::OutlinedPresentationChartLine,
+        'pl-summary' => Heroicon::OutlinedDocumentChartBar,
+    ];
+
+    /** @return list<NavigationGroup> the entry headings start open and the rest folded; the browser remembers what the user opens */
+    public static function groups(): array
+    {
+        return array_map(fn (string $name) => NavigationGroup::make($name)->collapsed(! in_array($name, ['Masters', 'Billing', 'Accounting voucher'], true)), self::GROUPS);
+    }
+
+    /** @return list<NavigationItem> */
+    public static function items(): array
+    {
+        $items = [];
+        foreach (self::HEADINGS as $group => $headings) {
+            foreach ($headings as $label => [$sort, $icon]) {
+                $items[] = NavigationItem::make($label)->group($group)->icon($icon)->sort($sort);
+            }
+        }
+        foreach (self::REPORTS as $n => [$group, $parent, $page, $key, $label]) {
+            $items[] = NavigationItem::make($label)->group($group)->parentItem($parent)->sort(10 + $n)
+                ->icon($parent === null ? self::ICONS[$key] ?? Heroicon::OutlinedChartBar : null)
+                ->visible(fn (): bool => Filament::getTenant() !== null)
+                ->url(fn (): string => $page::getUrl($page === BankBook::class ? [] : ['report' => $key]))
+                ->isActiveWhen(fn (): bool => request()->routeIs($page::getRouteName()) && ($page === BankBook::class || (request()->query('report') ?: $page::sectionKeys()[0]) === $key));
+        }
+
+        return $items;
+    }
+
+    /** Every report key the menu opens. @return list<string> */
+    public static function reportKeys(): array
+    {
+        return array_values(array_unique(array_column(self::REPORTS, 3)));
+    }
+}

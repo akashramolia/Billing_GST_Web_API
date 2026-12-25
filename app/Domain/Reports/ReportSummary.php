@@ -99,7 +99,7 @@ final class ReportSummary
         }
         if ($qtyKey !== null) {
             $sub = isset($t['qty_sold'], $t['qty_returned']) && $qtyKey === 'qty'
-                ? Money::format((string) $t['qty_sold'], 0).' sold · '.Money::format((string) $t['qty_returned'], 0).' returned'
+                ? Money::format((string) $t['qty_sold'], 0).(($labels['qty_sold'] ?? '') === 'Qty Bought' ? ' bought · ' : ' sold · ').Money::format((string) $t['qty_returned'], 0).' returned'
                 : null;
             $tiles[] = self::tile($qtyKey, $qtyKey === 'qty' && isset($t['qty_sold']) ? 'Net quantity' : self::totalLabel($labels[$qtyKey] ?? 'Quantity'), (string) $t[$qtyKey], 'qty', $sub);
             array_push($used, $qtyKey, 'qty_sold', 'qty_returned');

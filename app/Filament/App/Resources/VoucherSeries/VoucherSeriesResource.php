@@ -36,11 +36,11 @@ class VoucherSeriesResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedHashtag;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Tools';
-
-    protected static ?int $navigationSort = 21;
+    protected static string|UnitEnum|null $navigationGroup = 'Tools & utilities';
 
     protected static ?string $navigationLabel = 'Invoice & voucher numbering';
+
+    protected static ?int $navigationSort = 1;
 
     protected static ?string $modelLabel = 'numbering series';
 
