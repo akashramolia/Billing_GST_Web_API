@@ -17,11 +17,14 @@ class Account extends Model
 
     public const STATUS_SUSPENDED = 'suspended';
 
-    protected $fillable = ['name', 'email', 'mobile', 'status', 'plan_id', 'admin_id', 'tally_sync', 'deletion_requested_at'];
+    protected $fillable = ['name', 'email', 'mobile', 'status', 'plan_id', 'admin_id', 'tally_sync', 'gst_lookup', 'deletion_requested_at'];
+
+    /** @var array<string, mixed> */
+    protected $attributes = ['gst_lookup' => true];
 
     protected function casts(): array
     {
-        return ['deletion_requested_at' => 'datetime', 'tally_sync' => 'boolean'];
+        return ['deletion_requested_at' => 'datetime', 'tally_sync' => 'boolean', 'gst_lookup' => 'boolean'];
     }
 
     /** @return HasMany<User, $this> */

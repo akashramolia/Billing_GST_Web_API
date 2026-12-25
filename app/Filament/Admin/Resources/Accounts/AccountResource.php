@@ -78,6 +78,7 @@ class AccountResource extends Resource
                 TextEntry::make('created_at')->label('Signed up')->dateTime('d-m-Y H:i'),
                 TextEntry::make('deletion_requested_at')->label('Deletion requested')->dateTime('d-m-Y H:i')->placeholder('—'),
                 TextEntry::make('tally_sync')->label('Tally sync')->state(fn (Account $record) => $record->tally_sync ? 'On' : 'Off'),
+                TextEntry::make('gst_lookup')->label('GST lookup')->state(fn (Account $record) => $record->gst_lookup ? 'On' : 'Off'),
                 TextEntry::make('vouchers')->label('Vouchers (all companies)')
                     ->state(fn (Account $record) => Voucher::query()->whereIn('company_id', $record->companies()->pluck('id'))->count()),
             ]),
@@ -172,6 +173,17 @@ class AccountResource extends Resource
                 ->action(function (Account $record): void {
                     app(SubscriberAdmin::class)->setTallySync(Records::as(auth()->user(), User::class), $record, ! $record->tally_sync);
                     Notification::make()->success()->title('Tally sync turned '.($record->tally_sync ? 'on' : 'off'))->send();
+                }),
+            Action::make('gstLookup')->label(fn (Account $record) => $record->gst_lookup ? 'Turn off GST lookup' : 'Turn on GST lookup')
+                ->icon('heroicon-o-magnifying-glass')->color('gray')
+                ->visible(fn () => (bool) self::me()?->isSuperAdmin())
+                ->requiresConfirmation()
+                ->modalDescription(fn (Account $record) => $record->gst_lookup
+                    ? 'The Fetch details button disappears from this subscriber\'s web forms and app.'
+                    : 'This subscriber gets the Fetch details button back, as long as GST lookup is on for everyone.')
+                ->action(function (Account $record): void {
+                    app(SubscriberAdmin::class)->setGstLookup(Records::as(auth()->user(), User::class), $record, ! $record->gst_lookup);
+                    Notification::make()->success()->title('GST lookup turned '.($record->gst_lookup ? 'on' : 'off'))->send();
                 }),
             Action::make('unlockMonths')->label('Unlock month')->icon('heroicon-o-lock-open')->color('gray')
                 ->visible(fn (Account $record, $livewire) => $livewire instanceof ViewRecord && self::lockedMonths($record) !== [])
