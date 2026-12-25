@@ -24,7 +24,11 @@ final class GstinFetchAction
         return Action::make('fetchGstin')->label('Fetch details')
             ->icon(Heroicon::OutlinedMagnifyingGlass)
             ->tooltip('Fill in the name and address from this GSTIN')
-            ->visible(fn (): bool => app(GstinLookup::class)->isAvailable())
+            ->visible(function (): bool {
+                $user = auth()->user();
+
+                return app(GstinLookup::class)->isAvailable($user instanceof User ? $user : null);
+            })
             ->action(function (Get $get, Set $set): void {
                 /** @var User $user */
                 $user = auth()->user();

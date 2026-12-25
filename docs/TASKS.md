@@ -291,6 +291,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | Date | Change |
 |---|---|
 | 2026-12-25 | T-265: QR image upload removed; the payment QR on bills is made from the UPI ID, whose format is now checked. |
+| 2026-12-25 | T-222: on / off switch for the GST lookup, for everyone (admin → GST lookup) and per subscriber (admin → Subscribers). |
 | 2026-12-25 | T-245: e-way bill and e-invoice (new module 28). |
 | 2026-12-25 | T-246: GST tax masters, 40% included (RULES C3, module 09). |
 | 2026-12-25 | T-247: purchase bill from the supplier's PDF (module 29), web + API. |
