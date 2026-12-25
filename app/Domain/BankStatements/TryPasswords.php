@@ -32,7 +32,8 @@ final readonly class TryPasswords extends StandardSecurity
             return $key;
         }
         foreach ($this->passwords as $password) {
-            $key = (new StandardSecurity($password))->getFileEncryptionKey($encryptDictionary, $firstID);
+            // A PDF can have two passwords, and PDF readers take either: the one for opening and the owner's.
+            $key = (new StandardSecurity($password, $password))->getFileEncryptionKey($encryptDictionary, $firstID);
             if ($key !== null) {
                 ($this->opened)($password);
 

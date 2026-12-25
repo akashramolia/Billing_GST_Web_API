@@ -113,6 +113,12 @@ it('says so when the PDF is a scan or needs a password', function () {
         ->and(fn () => readSample('scanned'))->toThrow(DomainException::class, 'scanned picture');
 });
 
+it('opens with the owner password too, like other PDF readers', function (string $name) {
+    $content = file_get_contents(base_path('tests/fixtures/bank-statements/'.$name.'.pdf'));
+    expect(StatementPdf::open($content, ['bank-owner'])?->hasText())->toBeTrue()
+        ->and(StatementPdf::open($content, ['bank-owneR']))->toBeNull();
+})->with(['date-on-two-lines', 'ref-column-two-pages', 'serial-and-centred']);
+
 it('tells the pattern behind a password', function (string $password, ?string $pattern, array $facts) {
     $known = ['name' => ['Ramesh Bhai Patel'], 'mobile' => ['9876555512'], 'acct' => ['50200012345678'], 'cust' => ['87654321'], 'pan' => ['ABCDE1234F']];
     $told = PasswordBook::explain($password, $known);

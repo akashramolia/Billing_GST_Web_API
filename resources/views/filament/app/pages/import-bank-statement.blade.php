@@ -64,7 +64,10 @@
             <form wire:submit="openWithPassword" class="bsi" style="max-width:420px">
                 <p>{{ $statement->file_name }} is password protected and could not be opened automatically. Enter the password your bank gave for it. Next time, statements of {{ $statement->ledger?->name }} will open by themselves.</p>
                 <label for="pdf-password" style="font-weight:600;display:block;margin-bottom:4px">PDF password</label>
-                <input id="pdf-password" type="password" wire:model="password" autocomplete="off" autofocus>
+                <div x-data="{ show: false }">
+                    <input id="pdf-password" type="password" x-bind:type="show ? 'text' : 'password'" wire:model="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" autofocus>
+                    <label style="display:flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" x-model="show"> Show password</label>
+                </div>
                 @if ($passwordError !== '')
                     <div class="bad" style="margin-top:6px">{{ $passwordError }}</div>
                 @endif

@@ -276,6 +276,7 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 
 | Date | Change |
 |---|---|
+| 2026-12-25 | T-231 fix: a statement PDF also opens with its owner password; "Show password" on the password box. |
 | 2026-12-25 | T-231: Bank Book menu and bank statement import from PDF (admins only), web + API. |
 | 2026-12-25 | T-235: removed the unused `openspout` Excel library (security advisory GHSA-84qc-g7hh-cwgg); Excel import and export use PhpSpreadsheet as before. |
 | 2026-12-25 | T-227: the business owner can unlock a month too (was Aristo admin only). |
