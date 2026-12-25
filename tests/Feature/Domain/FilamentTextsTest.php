@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Translation\FileLoader;
 
-// T-218: building a form field while the panels boot loads Filament's texts too early, and the
+// T-281: building a form field while the panels boot loads Filament's texts too early, and the
 // translator then remembers them as empty for the whole request (raw keys on every form).
 it('has every Filament text loaded after boot', function () {
     /** @var FileLoader $loader */

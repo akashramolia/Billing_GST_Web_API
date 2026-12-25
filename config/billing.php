@@ -11,6 +11,8 @@ return [
         'allow_negative_stock' => false,
         'rates_include_tax' => false,
         'invoice_template' => 'classic',
+        // Ledger statement PDF layout (T-281): standard, tally (Traditional) or miracle (Memo style).
+        'ledger_print_style' => 'standard',
         'invoice_copies' => ['original'],
         'invoice_terms' => "1. Goods once sold will not be taken back.\n2. Subject to local jurisdiction.",
         'show_discount_column' => true,

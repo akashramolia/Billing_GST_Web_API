@@ -7,6 +7,7 @@ namespace App\Filament\App\Support;
 use App\Models\Ledger;
 use App\Models\State;
 use App\Pdf\InvoiceDesigns;
+use App\Pdf\LedgerPdf;
 use App\Pdf\UpiQr;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Select;
@@ -52,6 +53,9 @@ final class CompanyFields
             Section::make('Invoice')->columnSpanFull()->columns(2)->schema([
                 Select::make('settings.invoice_template')->label('Default invoice design')
                     ->options(InvoiceDesigns::options())->required(),
+                Select::make('settings.ledger_print_style')->label('Ledger statement PDF')
+                    ->options(LedgerPdf::STYLES)->placeholder('Standard')
+                    ->helperText('Layout of the ledger report PDF. You can still pick another one each time you print.'),
                 CheckboxList::make('settings.invoice_copies')->label('Copies to print')
                     ->options(['original' => 'Original', 'duplicate' => 'Duplicate', 'triplicate' => 'Triplicate'])->columns(3),
                 Toggle::make('settings.show_discount_column')->label('Show discount column'),
