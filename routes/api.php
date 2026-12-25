@@ -22,6 +22,7 @@ use App\Http\Controllers\Api\V1\LookupController;
 use App\Http\Controllers\Api\V1\MonthLockController;
 use App\Http\Controllers\Api\V1\PortalLoginController;
 use App\Http\Controllers\Api\V1\ProductController;
+use App\Http\Controllers\Api\V1\PurchaseBillPdfController;
 use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\RestoreController;
 use App\Http\Controllers\Api\V1\SalesmanController;
@@ -192,6 +193,10 @@ Route::name('api.')->group(function () {
                 'delivery-challans' => 'delivery_challan', 'proforma-invoices' => 'proforma', 'purchase-challans' => 'purchase_challan',
                 'stock-vouchers' => 'stock_journal', 'gst-expenses' => 'gst_expense', 'fixed-assets' => 'asset_purchase',
             ];
+            // A supplier's bill read from its PDF (module 29); before purchases/{voucher}.
+            Route::post('purchases/from-pdf', [PurchaseBillPdfController::class, 'read'])->middleware('throttle:exports');
+            Route::post('purchases/from-pdf/check', [PurchaseBillPdfController::class, 'check']);
+            Route::post('purchases/from-pdf/save', [PurchaseBillPdfController::class, 'save']);
             foreach ($types as $path => $type) {
                 Route::get($path, [VoucherController::class, 'index'])->defaults('type', $type);
                 Route::post($path, [VoucherController::class, 'store'])->defaults('type', $type);
