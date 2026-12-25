@@ -80,6 +80,9 @@
     @else
         @php($lines = $this->lines($statement))
         @php($f = $this->figures($lines))
+        @php($shown = $this->found($lines))
+        @php($sum = $shown->count() === $lines->count() ? $f : $this->figures($shown))
+        @php($pickable = $shown->filter(fn ($l) => $l->status !== BankStatementLine::DUPLICATE && ($l->status !== BankStatementLine::IMPORTED || $l->voucher))->pluck('id')->map(fn ($id) => (string) $id)->values())
         <x-filament::section>
             <x-slot name="heading">{{ $statement->ledger?->name }} · {{ $statement->from_date?->format('d-m-Y') }} to {{ $statement->to_date?->format('d-m-Y') }}</x-slot>
             <x-slot name="description">{{ count($lines) }} {{ count($lines) === 1 ? 'entry' : 'entries' }}@if ($f['in_books'] > 0) · {{ $f['in_books'] }} already in your books @endif @if ($statement->opening !== null) · opening {{ Money::format($statement->opening) }} @endif @if ($statement->closing !== null) · closing {{ Money::format($statement->closing) }} @endif</x-slot>
@@ -91,18 +94,31 @@
                     <p class="warn">{{ $f['unproved'] }} {{ $f['unproved'] === 1 ? 'entry does' : 'entries do' }} not agree with the balance printed beside {{ $f['unproved'] === 1 ? 'it' : 'them' }}. Compare the amounts marked "Check amount" with the PDF.</p>
                 @endif
                 @if ($f['ready'] > 0)
-                    <p class="mut">Check the ledger of each entry, then save. Entries left without a ledger go to Suspense A/c, and you can move them later.</p>
+                    <p class="mut">Check the ledger of each entry, then save. To change many at once, search, select them and assign one ledger. Entries left without a ledger go to Suspense A/c, and you can move them later.</p>
                 @endif
                 <datalist id="bsi-ledgers">
                     @foreach ($this->ledgerNames($statement) as $name)<option value="{{ $name }}"></option>@endforeach
                 </datalist>
+                <div class="bsi-bar" style="margin:0 0 10px" x-data>
+                    <input type="text" wire:model.live.debounce.300ms="search" placeholder="Search name, amount, date, ledger…" aria-label="Search entries" style="width:300px">
+                    @if (trim($search) !== '')<span class="mut">{{ $shown->count() }} of {{ count($lines) }} entries</span>@endif
+                    <span x-cloak x-show="$wire.picked.length > 0" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+                        <strong><span x-text="$wire.picked.length"></span> selected</strong>
+                        <input type="text" list="bsi-ledgers" wire:model="head" wire:keydown.enter="assignHead" placeholder="Ledger for all selected" aria-label="Ledger for all selected" style="width:220px">
+                        <x-filament::button size="sm" wire:click="assignHead">Assign ledger</x-filament::button>
+                        @if ($statement->status !== BankStatement::DONE)
+                            <x-filament::button size="sm" color="gray" wire:click="choosePicked(false)">Don't save</x-filament::button>
+                            <x-filament::button size="sm" color="gray" wire:click="choosePicked(true)">Save these</x-filament::button>
+                        @endif
+                    </span>
+                </div>
                 <div class="bsi-scroll"><table>
-                    <thead><tr><th></th><th>Date</th><th>Particulars</th><th class="n">Withdrawal</th><th class="n">Deposit</th><th class="n">Balance</th><th>Ledger</th><th>Status</th></tr></thead>
+                    <thead><tr><th x-data="{ ids: @js($pickable) }" wire:key="all-{{ md5($pickable->implode(',')) }}"><input type="checkbox" aria-label="Select all shown" title="Select all shown" x-bind:checked="ids.length > 0 && $wire.picked.length >= ids.length" x-on:change="$wire.picked = $event.target.checked ? [...ids] : []"></th><th>Date</th><th>Particulars</th><th class="n">Withdrawal</th><th class="n">Deposit</th><th class="n">Balance</th><th>Ledger</th><th>Status</th></tr></thead>
                     <tbody>
-                        @foreach ($lines as $l)
+                        @foreach ($shown as $l)
                             @php($open = ! in_array($l->status, [BankStatementLine::IMPORTED, BankStatementLine::DUPLICATE], true))
                             <tr wire:key="l{{ $l->id }}">
-                                <td>@if ($open)<input type="checkbox" aria-label="Save this entry" @checked($l->selected) wire:change="setSelected({{ $l->id }}, $event.target.checked)">@endif</td>
+                                <td>@if ($pickable->contains((string) $l->id))<input type="checkbox" aria-label="Select this entry" value="{{ $l->id }}" wire:model="picked">@endif</td>
                                 <td class="one">{{ $l->date->format('d-m-Y') }}</td>
                                 <td class="text">{{ $l->narration }}@if ($l->reference)<div class="mut">Ref {{ $l->reference }}</div>@endif</td>
                                 <td class="n">{{ $l->isDeposit() ? '' : Money::format($l->withdrawal) }}</td>
@@ -118,8 +134,11 @@
                                 <td class="one">
                                     @if ($l->status === BankStatementLine::IMPORTED)
                                         <span class="good">Saved</span>@if ($l->voucher)<br><a href="{{ $this->voucherUrl($l) }}">{{ $l->voucher->voucher_number }}</a>@else <span class="mut">(deleted later)</span>@endif
+                                        @if ($l->error)<span class="bad" style="white-space:normal;display:block;min-width:160px">{{ $l->error }}</span>@endif
                                     @elseif ($l->voucher)
                                         <span class="mut">In books</span><br><a href="{{ $this->voucherUrl($l) }}">{{ $l->voucher->voucher_number }}</a>
+                                    @elseif (! $l->selected)
+                                        <span class="mut">Won't be saved</span>
                                     @elseif ($l->error)
                                         <span class="bad" style="white-space:normal;display:block;min-width:160px">{{ $l->error }}</span>
                                     @elseif ($l->balance_ok === false)
@@ -130,8 +149,9 @@
                                 </td>
                             </tr>
                         @endforeach
+                        @if ($shown->isEmpty())<tr><td></td><td colspan="7" class="mut">Nothing matches your search.</td></tr>@endif
                     </tbody>
-                    <tfoot><tr><td></td><td colspan="2">Total</td><td class="n">{{ Money::format($f['withdrawal']) }}</td><td class="n">{{ Money::format($f['deposit']) }}</td><td></td><td></td><td></td></tr></tfoot>
+                    <tfoot><tr><td></td><td colspan="2">Total</td><td class="n">{{ Money::format($sum['withdrawal']) }}</td><td class="n">{{ Money::format($sum['deposit']) }}</td><td></td><td></td><td></td></tr></tfoot>
                 </table></div>
                 <div class="bsi-bar">
                     @if ($f['ready'] > 0)

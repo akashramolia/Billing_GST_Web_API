@@ -19,6 +19,7 @@ use App\Models\BankPasswordPattern;
 use App\Models\BankStatement;
 use App\Models\BankStatementLine;
 use App\Models\Ledger;
+use App\Models\LedgerEntry;
 use App\Models\MonthLock;
 use App\Models\User;
 use App\Models\Voucher;
@@ -276,9 +277,52 @@ it('imports on the web page and never shows a password or pattern', function () 
     $rent = $this->party('Krishna Estate Rent', 'supplier');
     $page->call('setLedger', $line->id, 'No such ledger')->call('setLedger', $line->id, $rent->name)->assertHasNoErrors();
     expect($line->refresh()->counter_ledger_id)->toBe($rent->id);
-    $page->call('setSelected', $line->id, false)->call('importNow')->assertSee('Saved');
+    $page->set('picked', [(string) $line->id])->call('choosePicked', false)->assertSee('t be saved', false)->call('importNow')->assertSee('Saved');
     expect(Voucher::query()->count())->toBe(3)->and($line->refresh()->status)->toBe('new');
     Livewire::test(BankBook::class)->assertSee('Withdrawal')->assertSee('NILKANT', false);
+});
+
+it('searches the entries and gives one ledger to all selected ones, before and after saving', function () {
+    $this->owner->forceFill(['is_platform_admin' => true, 'admin_role' => User::ROLE_GROUP])->save();
+    $this->actingAs($this->owner);
+    Filament::setCurrentPanel('app');
+    Filament::setTenant($this->company);
+    $bank = bankLedger('HDFC Current', ['ifsc' => 'HDFC0001234']);
+    $service = app(BankStatementService::class);
+    Storage::disk('local')->put('s.pdf', samplePdf('ref-column-two-pages'));
+    $statement = $service->start($this->company, $bank, 's.pdf', 's.pdf', '87654321');
+    $upi = $statement->lines()->where('narration', 'like', '%UPI%')->pluck('id');
+    $travel = $this->party('Travel Desk', 'supplier');
+    $rent = $this->party('Rent Desk', 'supplier');
+
+    $page = Livewire::test(ImportBankStatement::class)->call('open', $statement->id)
+        ->set('picked', ['1'])->set('search', 'upi')->assertSet('picked', [])
+        ->assertSee($upi->count().' of 66 entries')->assertDontSee('CHQ PAID')
+        ->set('picked', $upi->map(strval(...))->all())
+        ->call('assignHead')->assertNotified('Choose the ledger first.')
+        ->set('head', 'Travel Desk')->call('assignHead')->assertNotified($upi->count().' entries moved to Travel Desk.')->assertSet('picked', []);
+    expect($statement->lines()->where('counter_ledger_id', $travel->id)->pluck('id')->all())->toBe($upi->all());
+    $page->set('search', 'no such words')->assertSee('Nothing matches your search.');
+
+    // An entry that will not be saved is left out; saved ones are moved in their voucher.
+    $out = $upi->first();
+    $service->choose($statement, [$out], false);
+    $service->import($this->company, $statement, $this->owner);
+    $r = $service->assign($this->company, $statement, $upi->all(), $rent->id, $this->owner);
+    expect($r)->toBe(['changed' => $upi->count() - 1, 'skipped' => 1, 'failed' => 0]);
+    $line = BankStatementLine::query()->findOrFail($upi->last());
+    $number = $line->voucher->voucher_number;
+    $entries = LedgerEntry::query()->where('voucher_id', $line->voucher_id)->get();
+    expect($entries->pluck('ledger_id')->sort()->values()->all())->toBe(collect([$bank->id, $rent->id])->sort()->values()->all())
+        ->and((string) $entries->sum('debit'))->toBe((string) $entries->sum('credit'))
+        ->and($line->voucher->refresh()->voucher_number)->toBe($number)
+        ->and($line->voucher->reference_no)->toBe($line->reference)
+        ->and(LedgerEntry::query()->where('ledger_id', $travel->id)->exists())->toBeFalse();
+
+    // A locked month keeps its entries and says why.
+    MonthLock::query()->create(['month' => '2026-04']);
+    expect($service->assign($this->company, $statement, [$line->id], $travel->id, $this->owner))->toBe(['changed' => 0, 'skipped' => 0, 'failed' => 1])
+        ->and($line->refresh()->counter_ledger_id)->toBe($rent->id)->and($line->error)->not->toBeNull();
 });
 
 it('works for the app, for admins only and within the company', function () {
@@ -298,6 +342,12 @@ it('works for the app, for admins only and within the company', function () {
     expect($r->getContent())->not->toContain('rame1402')->not->toContain('file_path');
     $line = $r->json('data.lines.0.id');
     $this->putJson("{$url}/{$id}/lines/{$line}", ['selected' => false])->assertOk()->assertJsonPath('meta.totals.ready', 3);
+    $ledger = $this->party('Desk', 'supplier');
+    $ids = $r->json('data.lines.*.id');
+    $this->putJson("{$url}/{$id}/lines", ['line_ids' => $ids])->assertUnprocessable();
+    $this->putJson("{$url}/{$id}/lines", ['line_ids' => $ids, 'counter_ledger_id' => $bank->id])->assertUnprocessable();
+    $this->putJson("{$url}/{$id}/lines", ['line_ids' => $ids, 'counter_ledger_id' => $ledger->id])->assertOk()
+        ->assertJsonPath('meta.result', ['changed' => 3, 'skipped' => 1, 'failed' => 0])->assertJsonPath('data.lines.1.counter_ledger_name', 'Desk');
     $this->postJson("{$url}/{$id}/commit")->assertOk()->assertJsonPath('meta.result.imported', 3)->assertJsonPath('data.lines.1.status', 'imported');
     $this->deleteJson("{$url}/{$id}")->assertUnprocessable();
     $this->getJson($url)->assertOk()->assertJsonPath('data.0.saved_count', 3)->assertJsonPath('meta.accounts.0.name', 'ICICI Current');
@@ -310,5 +360,6 @@ it('works for the app, for admins only and within the company', function () {
     $this->app['auth']->forgetGuards();
     $this->withToken($token)->getJson("{$url}/{$id}")->assertNotFound();
     $this->getJson("/api/v1/companies/{$otherCompany->id}/bank-statements/{$id}")->assertNotFound();
+    $this->putJson("/api/v1/companies/{$otherCompany->id}/bank-statements/{$id}/lines", ['line_ids' => $ids, 'selected' => false])->assertNotFound();
     $this->postJson("/api/v1/companies/{$otherCompany->id}/bank-statements", ['ledger_id' => $bank->id, 'file' => $file()])->assertNotFound();
 });
