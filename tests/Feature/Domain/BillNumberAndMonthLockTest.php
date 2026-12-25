@@ -135,7 +135,7 @@ it('blocks adding, editing, cancelling, deleting and moving bills in a locked mo
     Sanctum::actingAs($this->user);
     $this->postJson("{$this->api}/month-locks", ['month' => '2026-05'])->assertOk()
         ->assertJsonPath('data.1.month', '2026-05')->assertJsonPath('data.1.is_locked', true)->assertJsonPath('data.1.locked_by', 'Owner')
-        ->assertJsonPath('meta.can_unlock', false)->assertJsonPath('meta.totals.locked', 1)->assertJsonPath('meta.totals.sales', 2);
+        ->assertJsonPath('meta.can_unlock', true)->assertJsonPath('meta.totals.locked', 1)->assertJsonPath('meta.totals.sales', 2);
 
     $url = "{$this->api}/sales-invoices";
     $blocked = fn ($r) => $r->assertStatus(422)->assertJsonPath('code', 'MONTH_LOCKED');
@@ -152,7 +152,8 @@ it('blocks adding, editing, cancelling, deleting and moving bills in a locked mo
     $this->postJson($url, ($this->body)('2026-04-30'))->assertCreated();
 });
 
-it('does not let the business unlock, but an admin logged in as them can', function () {
+it('does not let the business unlock when the setting says admin, but an admin logged in as them can', function () {
+    config(['billing.month_unlock_by' => 'admin']);
     app(MonthLockService::class)->lock($this->company, '2026-05', $this->user);
     $token = $this->user->createToken('phone')->plainTextToken;
     $this->deleteJson("{$this->api}/month-locks/2026-05", [], ['Authorization' => 'Bearer '.$token])
@@ -171,11 +172,12 @@ it('does not let the business unlock, but an admin logged in as them can', funct
     ($this->bill)('2026-05-20');
 });
 
-it('lets the business unlock when the setting says owner', function () {
-    config(['billing.month_unlock_by' => 'owner']);
+it('lets the business unlock its own month', function () {
     app(MonthLockService::class)->lock($this->company, '2026-05', $this->user);
     Sanctum::actingAs($this->user);
     $this->deleteJson("{$this->api}/month-locks/2026-05")->assertOk()->assertJsonPath('meta.totals.locked', 0);
+    expect(AuditTrail::present($this->company)[0]['user'])->toBe('Owner');
+    ($this->bill)('2026-05-20');
 });
 
 it('unlocks from the admin API, only for the admin of that subscriber', function () {
@@ -212,7 +214,7 @@ it('refuses future months and months outside the books', function (string $month
     app(MonthLockService::class)->lock($this->company, $month, $this->user);
 })->with(['2026-08', '2025-12', '2026-13'])->throws(DomainException::class);
 
-it('locks from the web page, shows locked bills read-only and offers no unlock to the business', function () {
+it('locks and unlocks from the web page and shows locked bills read-only', function () {
     $this->actingAs($this->user);
     Filament::setCurrentPanel('app');
     Filament::setTenant($this->company);
@@ -220,12 +222,18 @@ it('locks from the web page, shows locked bills read-only and offers no unlock t
 
     Livewire::test(MonthLocks::class)->assertSee('May 2026')->assertDontSee('August 2026')
         ->callAction('lock', arguments: ['month' => '2026-05'])->assertNotified('May 2026 locked')
-        ->assertActionHidden('unlock', ['month' => '2026-05']);
+        ->assertDontSee(MonthLockService::UNLOCK_HINT);
     expect(MonthLock::query()->value('month'))->toBe('2026-05');
 
     Livewire::test(EditSalesInvoice::class, ['record' => $bill->id])->assertOk()->assertSee('May 2026 is locked')
         ->assertFormFieldDisabled('voucher_number')->assertActionHidden('cancel')->assertActionHidden('delete');
     Livewire::test(ListSalesInvoices::class)->assertOk()->assertCanSeeTableRecords([$bill]);
+
+    Livewire::test(MonthLocks::class)->callAction('unlock', arguments: ['month' => '2026-05'])->assertNotified('May 2026 unlocked');
+    expect(MonthLock::query()->count())->toBe(0);
+
+    config(['billing.month_unlock_by' => 'admin']);
+    Livewire::test(MonthLocks::class)->assertSee(MonthLockService::UNLOCK_HINT)->assertActionHidden('unlock', ['month' => '2026-05']);
 });
 
 it('unlocks chosen months from the subscriber page of the admin panel', function () {

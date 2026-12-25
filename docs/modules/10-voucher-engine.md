@@ -42,7 +42,7 @@ Notation: T = taxable total, C/S/I = CGST/SGST/IGST totals, R = round off (+ mea
 
 ## Month lock (T-227)
 - `month_locks` has one row per locked month. `MonthLockService::assertOpen` runs on create, edit (old and new date), cancel and delete of every voucher type, and in the sales XML import preview. View, print, share and duplicate still work.
-- The business locks a current or past month. `MonthLockService::canUnlock` decides who unlocks, from `billing.month_unlock_by`: `admin` (default; Aristo platform or group admin, also while impersonating) or `owner`.
+- The business locks a current or past month. `MonthLockService::canUnlock` decides who unlocks, from `billing.month_unlock_by`: `owner` (default, Akash 25 Dec: the business and Aristo admins) or `admin` (Aristo platform or group admin only, also while impersonating).
 - Both actions are written to the company's History.
 
 ## Validation rules (all types)

@@ -17,7 +17,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 
-/** Month-wise bill locking (T-227): the business locks, an admin unlocks. */
+/** Month-wise bill locking (T-227): the business or an Aristo admin locks and unlocks. */
 final class MonthLockController extends Controller
 {
     public function __construct(private readonly MonthLockService $service) {}
