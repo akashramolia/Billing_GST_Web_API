@@ -87,25 +87,20 @@ it('covers every report on the report pages and has a menu item for each', funct
     Filament::setTenant($this->company);
     $keys = collect(Reports::SECTIONS)->flatMap(fn (array $s) => collect($s['groups'])->flatten())->unique();
     $all = collect(array_keys(ReportRegistry::catalogue()))->diff(['receivables', 'payables', 'gst-output'])->sort()->values()->all();
-    // The other "quantity sold" reports are chips on the Quantity sold page.
-    $menu = [...PanelMenu::reportKeys(), 'quantity-monthly', 'quantity-category', 'quantity-total'];
+    $menu = PanelMenu::reportKeys();
     expect($keys->sort()->values()->all())->toBe($all)
         ->and(collect($menu)->sort()->values()->all())->toBe($all)
         ->and(Reports::link(['report' => 'balance-sheet']))->toContain('/reports/final')
         ->and(Reports::link(['report' => 'stock-register', 'product_id' => 1]))->toContain('/reports/stock');
 });
 
-it('opens a section page on its first report and switches with the chips', function () {
+it('opens a section page on its first report and has no report buttons on the page (Akash 25 Dec)', function () {
     $this->actingAs($this->user, 'web');
     Filament::setCurrentPanel('app');
     Filament::setTenant($this->company);
 
-    $page = Livewire::test(StockReports::class)->assertOk()->assertSee('Quantity sold');
+    $page = Livewire::test(StockReports::class)->assertOk()->assertDontSee('Group summary')->assertDontSee('rpt-pick')->assertSeeInOrder(['Reports', 'Stock Report', 'Stock Categories Register']);
     expect($page->instance()->reportKey())->toBe('stock-category-register');
-    $page->call('pickReport', 'stock-register');
-    expect($page->instance()->reportKey())->toBe('stock-register');
-    $page->call('pickReport', 'balance-sheet');
-    expect($page->instance()->reportKey())->toBe('stock-register');
 });
 
 it('shows the History menu modal with old and new values on the web', function () {

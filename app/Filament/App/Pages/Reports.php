@@ -15,6 +15,7 @@ use App\Domain\Reports\GstStatementReport;
 use App\Domain\Reports\ReportRegistry;
 use App\Filament\App\Support\DateInput;
 use App\Filament\App\Support\LimitedPage;
+use App\Filament\App\Support\PanelMenu;
 use App\Filament\App\Support\VoucherLinks;
 use App\Filament\App\Support\WorkingYear;
 use App\Models\AccountGroup;
@@ -136,7 +137,7 @@ class Reports extends Page implements HasForms
     private const VOUCHER_ROWS = ['sales-register', 'purchase-register', 'day-book', 'voucher-register', 'journal-register', 'payment-register', 'receipt-register', 'credit-note-register', 'debit-note-register', 'gst-itc-register', 'gst-output-register', 'eway-bill-register', 'e-invoice-register'];
 
     /**
-     * Report pages of the menu (Akash 24 Dec), each with its reports in small groups shown as chips. A report can be
+     * Report pages of the menu (Akash 24 Dec), each with its reports in small groups. The menu (PanelMenu) opens them one by one. A report can be
      * on two pages (product-wise sales is a register and an admin report); link() opens the first. The API's
      * `receivables` and `payables` are the customer and supplier outstanding reports and `gst-output` is the
      * rate-wise report, so they are not repeated here.
@@ -236,38 +237,6 @@ class Reports extends Page implements HasForms
         }
 
         return $keys;
-    }
-
-    /**
-     * Chip groups shown at the top of the page.
-     *
-     * @return array<string, array<string, string>> group => [key => title]
-     */
-    public function pickerGroups(): array
-    {
-        $catalogue = ReportRegistry::catalogue();
-        $sections = static::$section === null ? self::SECTIONS : [static::$section => self::SECTIONS[static::$section]];
-        $out = [];
-        foreach ($sections as $section) {
-            foreach ($section['groups'] as $name => $keys) {
-                foreach ($keys as $k) {
-                    if (isset($catalogue[$k]) && self::allowed($k)) {
-                        $out[$name][$k] = $catalogue[$k];
-                    }
-                }
-            }
-        }
-
-        return $out;
-    }
-
-    public function pickReport(string $key): void
-    {
-        if (! in_array($key, static::sectionKeys(), true)) {
-            return;
-        }
-        $this->report = $key;
-        $this->updatedReport();
     }
 
     /** The report's own title block replaces the page heading. */
@@ -428,25 +397,14 @@ class Reports extends Page implements HasForms
         }
     }
 
-    /** "Sales & purchase › GST" for the breadcrumb. */
-    public function sectionName(): string
+    /**
+     * Where the report is in the menu, for the line above the title.
+     *
+     * @return list<string>
+     */
+    public function trail(): array
     {
-        $sections = static::$section === null ? self::SECTIONS : [self::SECTIONS[static::$section]];
-        foreach ($sections as $section) {
-            foreach ($section['groups'] as $name => $keys) {
-                if (in_array($this->reportKey(), $keys, true)) {
-                    return in_array($section['label'], [$name, $section['menu']], true) ? $name : $section['label'].' › '.$name;
-                }
-            }
-        }
-
-        return 'Other';
-    }
-
-    /** First part of the breadcrumb. */
-    public function menuName(): string
-    {
-        return self::SECTIONS[static::$section ?? 'registers']['menu'];
+        return PanelMenu::trail(static::class, $this->reportKey(), $this->return_type);
     }
 
     /**
@@ -517,15 +475,6 @@ class Reports extends Page implements HasForms
         $this->st_profit_to_capital = true;
         $this->st_gross_profit = $this->st_style !== 'miracle';
         $this->st_expand = false;
-    }
-
-    public function updatedReport(): void
-    {
-        $this->sort = null;
-        $this->search = '';
-        $this->return_type = null;
-        $this->return_table = null;
-        $this->match = null;
     }
 
     public function sortBy(string $key): void

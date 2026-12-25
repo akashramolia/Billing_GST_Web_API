@@ -239,7 +239,12 @@ final class PanelMenu
                     'Debit Note Register' => [RegisterReports::class, 'debit-note-register'],
                     'Voucher Register' => [RegisterReports::class, 'voucher-register'],
                     'Group Summary' => [LedgerReports::class, 'group-summary'],
-                    'Quantity Sold' => [StockReports::class, 'quantity-product'],
+                    'Quantity Sold' => [
+                        'Quantity Product Wise' => [StockReports::class, 'quantity-product'],
+                        'Quantity Monthly' => [StockReports::class, 'quantity-monthly'],
+                        'Quantity Category Wise' => [StockReports::class, 'quantity-category'],
+                        'Quantity Total' => [StockReports::class, 'quantity-total'],
+                    ],
                     'GST Rate Wise' => [GstReports::class, 'gst-rate-wise'],
                     'GST Input Tax' => [GstReports::class, 'gst-input'],
                     'Profit & Loss Summary' => [FinalAccountsReports::class, 'pl-summary'],
@@ -328,6 +333,31 @@ final class PanelMenu
             && ($key !== 'gstr-1' || ($request->query('return_type') === 'iff') === ($type === 'iff'));
 
         return ['url' => $page::getUrl(array_filter(['report' => $key, 'return_type' => $type])), 'active' => $active];
+    }
+
+    /**
+     * Headings above a report and its own name, as in the menu.
+     *
+     * @return list<string>
+     */
+    public static function trail(string $page, string $report, ?string $returnType = null): array
+    {
+        $find = function (array $entries) use (&$find, $page, $report, $returnType): array {
+            foreach ($entries as $label => $target) {
+                if (is_array($target) && ! array_is_list($target)) {
+                    $inside = $find($target);
+                    if ($inside !== []) {
+                        return [(string) $label, ...$inside];
+                    }
+                } elseif ($target === $page || $target === [$page, $report, $returnType] || ($target === [$page, $report] && ($report !== 'gstr-1' || $returnType !== 'iff'))) {
+                    return [(string) $label];
+                }
+            }
+
+            return [];
+        };
+
+        return $find(self::tree());
     }
 
     /**

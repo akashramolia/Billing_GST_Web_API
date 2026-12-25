@@ -72,8 +72,7 @@ it('has every page, resource and report of the panel', function () {
     $panel = Filament::getPanel('app');
     $pages = array_filter([...$panel->getResources(), ...$panel->getPages()],
         fn (string $p): bool => $p !== Dashboard::class && ! is_a($p, Reports::class, true) && $p::shouldRegisterNavigation());
-    // The bank book has its own page; the other quantity reports are tabs of Quantity Sold.
-    $reports = array_diff(Reports::sectionKeys(), ['bank-book', 'quantity-monthly', 'quantity-category', 'quantity-total']);
+    $reports = array_diff(Reports::sectionKeys(), ['bank-book']); // has its own page
     expect(array_diff([...$pages, ...$reports], PanelMenu::targets()))->toBe([]);
 });
 
