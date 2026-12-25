@@ -247,6 +247,8 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | T-238 | Purchase reports (supplier, product, month), GST ITC / output registers, stock category register | 16 | P1 | Review | 100% | Web + API; app catalogue in the app repo |
 | T-239 | Salesman master, salesman on sales bills, salesman-wise sales report | 16 | P1 | Review | 100% | `salesmen`, `sales-register-salesman`; module 26 |
 | T-240 | Delivery challan, proforma invoice, purchase challan | 10 | P1 | Review | 100% | Module 26: a challan moves stock until billed, the bill keeps the challan dates |
+| T-271 | Menu headings and sub-headings open and close; Cash book and Bank book under Accounting voucher too (Akash 25 Dec: "Menu should be collapsible, and I can't find bank book menu, and add cashbook menu") | 16 | P1 | Review | 100% | `PanelMenu`; sub-headings start closed, the browser remembers what was opened |
+| T-272 | Export and import every kind of XML (Akash 25 Dec: "Import and export all type of XML"): masters and all 13 kinds of entries, not only sales bills | 20, 21 | P1 | Review | 100% | Web Tools → **Export XML** and **Import XML**; API `exports/books-xml`, `imports` with `type=books_xml`. `BooksXml`, `BooksXmlImporter`, on the Tally sync's own reader, writer and rules. Tested by a round trip into another company (same balances, stock and numbers). Not tried on a real Tally yet |
 | T-241 | Stock voucher | 08 | P1 | Review | 100% | Module 26 |
 | T-242 | GST expenses voucher, fixed asset GST voucher | 10 | P1 | Review | 100% | Module 26; ITC on / off per voucher; reverse charge not included |
 | T-243 | GSTR-1 monthly and IFF, GSTR-3B, GSTR-2A / 2B matching | 27 | P1 | Review | 100% | Replaces T-202. JSON files not yet tried on the GST portal |
@@ -299,6 +301,8 @@ Mobile store review (Play: hours–days; Apple: 1–3 days, can reject) is outsi
 | 2026-12-25 | T-222: on / off switch for the GST lookup, for everyone (admin → GST lookup) and per subscriber (admin → Subscribers). |
 | 2026-12-25 | T-245: e-way bill and e-invoice (new module 28). |
 | 2026-12-25 | T-246: GST tax masters, 40% included (RULES C3, module 09). |
+| 2026-12-25 | T-271: collapsible menu, Cash book and Bank book under Accounting voucher. |
+| 2026-12-25 | T-272: Export XML and Import XML for masters and every kind of entry; an asset bought with GST on a purchase entry now also comes in through the Tally sync. |
 | 2026-12-25 | T-247: purchase bill from the supplier's PDF (module 29), web + API. |
 | 2026-12-25 | T-267: import of a month of Flipkart sales less returns (module 30). |
 | 2026-12-25 | T-260: import of a month of Meesho sales less returns, one B2C small bill per state (module 30). |

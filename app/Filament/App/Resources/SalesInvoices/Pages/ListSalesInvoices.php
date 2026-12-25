@@ -57,7 +57,7 @@ class ListSalesInvoices extends ListRecords
                     }
                 }),
             Action::make('importXml')->label('Import sales (XML)')->icon(Heroicon::OutlinedArrowUpTray)->color('gray')
-                ->url(fn (): string => ImportSalesXml::getUrl()),
+                ->url(fn (): string => ImportSalesXml::getUrl(['only' => 'sales'])),
             ActionGroup::make([
                 Action::make('importMeesho')->label('Meesho')->icon(Heroicon::OutlinedShoppingBag)->url(fn (): string => ImportMeesho::getUrl()),
                 Action::make('importFlipkart')->label('Flipkart')->icon(Heroicon::OutlinedShoppingBag)->url(fn (): string => ImportFlipkart::getUrl()),

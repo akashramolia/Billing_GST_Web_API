@@ -10,6 +10,8 @@ use App\Models\Ledger;
 use App\Models\Product;
 use App\Models\Unit;
 use App\Support\Money;
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use XMLWriter;
 
 /**
@@ -100,6 +102,16 @@ final class TallyMasters
      */
     public function writeGroupsFor(XMLWriter $w, iterable $ledgers): void
     {
+        $groups = [];
+        foreach ($ledgers as $ledger) {
+            $groups[] = $this->groups[$ledger->group_id] ?? null;
+        }
+        $this->writeGroups($w, $groups);
+    }
+
+    /** @param list<AccountGroup|null> $groups */
+    private function writeGroups(XMLWriter $w, array $groups): void
+    {
         $ordered = [];
         $done = [];
         $visit = function (?AccountGroup $g) use (&$visit, &$ordered, &$done): void {
@@ -110,18 +122,42 @@ final class TallyMasters
             $visit($g->parent_id !== null ? ($this->groups[$g->parent_id] ?? null) : null);
             $ordered[] = $g;
         };
-        foreach ($ledgers as $ledger) {
-            $visit($this->groups[$ledger->group_id] ?? null);
+        foreach ($groups as $group) {
+            $visit($group);
         }
         foreach ($ordered as $group) {
             self::message($w, fn () => $this->writeGroup($w, $group));
         }
     }
 
-    /** Ledger master without an opening balance. */
-    public function writeLedger(XMLWriter $w, Ledger $ledger, string $applicableFrom): void
+    /** Every custom group, with or without ledgers. */
+    public function writeAllGroups(XMLWriter $w): void
     {
-        self::message($w, function () use ($w, $ledger, $applicableFrom): void {
+        $this->writeGroups($w, array_values($this->groups));
+    }
+
+    /** A product category. Tally calls it a stock group. */
+    public function writeStockGroup(XMLWriter $w, string $category): void
+    {
+        self::message($w, function () use ($w, $category): void {
+            $name = self::clean($category);
+            $w->startElement('STOCKGROUP');
+            $w->writeAttribute('NAME', $name);
+            $w->writeAttribute('ACTION', 'Create');
+            self::nameList($w, $name);
+            $w->writeElement('PARENT', '');
+            $w->writeElement('ISADDABLE', 'Yes');
+            $w->endElement();
+        });
+    }
+
+    /**
+     * Ledger master. $opening (debit negative, as Tally signs it) only when a file is to carry the opening balances;
+     * such a file also carries the credit days and bank details.
+     */
+    public function writeLedger(XMLWriter $w, Ledger $ledger, string $applicableFrom, ?BigDecimal $opening = null): void
+    {
+        self::message($w, function () use ($w, $ledger, $applicableFrom, $opening): void {
             $name = self::clean($ledger->name);
             $isParty = $this->isParty($ledger);
             $state = self::stateName($ledger->state?->name);
@@ -152,6 +188,12 @@ final class TallyMasters
             if ($ledger->system_key !== null && isset(self::DUTY_HEADS[$ledger->system_key])) {
                 $w->writeElement('TAXTYPE', 'GST');
                 $w->writeElement('GSTDUTYHEAD', self::DUTY_HEADS[$ledger->system_key]);
+            }
+            if ($opening !== null) {
+                $w->writeElement('OPENINGBALANCE', Money::str($opening));
+                self::optional($w, 'BILLCREDITPERIOD', (int) $ledger->credit_days > 0 ? (int) $ledger->credit_days.' Days' : '');
+                self::optional($w, 'BANKDETAILS', $ledger->bank_account_no);
+                self::optional($w, 'IFSCODE', $ledger->ifsc);
             }
             $w->writeElement('ISBILLWISEON', self::yes($isParty && (bool) $ledger->maintain_bill_by_bill));
             $w->writeElement('AFFECTSSTOCK', 'No');
@@ -195,18 +237,28 @@ final class TallyMasters
         });
     }
 
-    /** Stock item with its unit, HSN/SAC and GST rate (same rate in every state). */
-    public function writeStockItem(XMLWriter $w, string $name, ?Product $product, string $unit, string $hsn, string $gstRate, string $applicableFrom): void
+    /**
+     * Stock item with its unit, HSN/SAC and GST rate (same rate in every state).
+     *
+     * @param  array{0: BigDecimal, 1: BigDecimal}|null  $opening  quantity and rate, only in a file that carries opening stock
+     */
+    public function writeStockItem(XMLWriter $w, string $name, ?Product $product, string $unit, string $hsn, string $gstRate, string $applicableFrom, ?string $category = null, ?array $opening = null): void
     {
-        self::message($w, function () use ($w, $name, $product, $unit, $hsn, $gstRate, $applicableFrom): void {
+        self::message($w, function () use ($w, $name, $product, $unit, $hsn, $gstRate, $applicableFrom, $category, $opening): void {
             $w->startElement('STOCKITEM');
             $w->writeAttribute('NAME', $name);
             $w->writeAttribute('ACTION', 'Create');
-            $w->writeElement('PARENT', '');
+            $w->writeElement('PARENT', self::clean((string) $category));
             self::optional($w, 'DESCRIPTION', $product?->description);
             $w->writeElement('GSTAPPLICABLE', self::TALLY_CHR4.' Applicable');
             $w->writeElement('GSTTYPEOFSUPPLY', self::typeOfSupply($product));
             $w->writeElement('BASEUNITS', $unit);
+            if ($opening !== null && $opening[0]->isPositive()) {
+                [$qty, $rate] = $opening;
+                $w->writeElement('OPENINGBALANCE', ' '.$qty->strippedOfTrailingZeros().' '.$unit);
+                $w->writeElement('OPENINGVALUE', Money::str($qty->multipliedBy($rate)->negated()));
+                $w->writeElement('OPENINGRATE', $rate->strippedOfTrailingZeros()->toScale(2, RoundingMode::HalfUp).'/'.$unit);
+            }
             $w->startElement('GSTDETAILS.LIST');
             $w->writeElement('APPLICABLEFROM', $applicableFrom);
             $w->writeElement('CALCULATIONTYPE', 'On Value');

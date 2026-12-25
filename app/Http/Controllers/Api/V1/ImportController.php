@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\Backup\RestoreActions;
+use App\Domain\Import\BooksXmlImporter;
 use App\Domain\Import\FlipkartImporter;
 use App\Domain\Import\MasterImporter;
 use App\Domain\Import\MeeshoImporter;
@@ -21,10 +22,10 @@ use Illuminate\Validation\Rule;
 use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
-/** Excel import of masters, XML import of sales bills (module 21) and Meesho / Flipkart sales (module 30). */
+/** Excel import of masters, XML import of sales bills or of everything in the file (module 21), and Meesho / Flipkart sales (module 30). */
 final class ImportController extends Controller
 {
-    public function __construct(private readonly MasterImporter $importer, private readonly SalesXmlImporter $sales, private readonly MeeshoImporter $meesho, private readonly FlipkartImporter $flipkart) {}
+    public function __construct(private readonly MasterImporter $importer, private readonly SalesXmlImporter $sales, private readonly BooksXmlImporter $books, private readonly MeeshoImporter $meesho, private readonly FlipkartImporter $flipkart) {}
 
     public function template(string $type): BinaryFileResponse
     {
@@ -35,16 +36,17 @@ final class ImportController extends Controller
 
     public function store(Request $request, Company $company): JsonResponse
     {
-        $xml = $request->input('type') === SalesXmlImporter::TYPE;
+        $xml = in_array($request->input('type'), [SalesXmlImporter::TYPE, BooksXmlImporter::TYPE], true);
         if ($online = $this->online((string) $request->string('type'))) {
             return $this->storeOnlineSales($request, $company, $online);
         }
         $data = $request->validate([
-            'type' => ['required', Rule::in([...MasterImporter::TYPES, SalesXmlImporter::TYPE])],
-            // Sales XML exports are UTF-16 text, so check the extension, not the sniffed type.
+            'type' => ['required', Rule::in([...MasterImporter::TYPES, SalesXmlImporter::TYPE, BooksXmlImporter::TYPE])],
+            // XML exports are UTF-16 text, so check the extension, not the sniffed type.
             'file' => ['required', 'file', $xml ? 'extensions:xml' : 'mimes:xlsx', 'max:'.config('billing.import_max_kb')],
             'mode' => ['nullable', Rule::in(['valid_only', 'all_or_nothing'])],
             'on_existing' => ['nullable', Rule::in(['skip', 'update'])],
+            'openings' => ['nullable', 'boolean'],
         ]);
         $path = $request->file('file')->storeAs('imports/'.$company->id, bin2hex(random_bytes(12)).($xml ? '.xml' : '.xlsx'), 'local');
 
@@ -54,10 +56,14 @@ final class ImportController extends Controller
             'file_path' => $path,
             'mode' => $data['mode'] ?? 'valid_only',
             'status' => 'pending',
-            'summary' => ['on_existing' => $data['on_existing'] ?? 'skip'],
+            'summary' => $data['type'] === BooksXmlImporter::TYPE ? ['openings' => (bool) ($data['openings'] ?? true)] : ['on_existing' => $data['on_existing'] ?? 'skip'],
         ]);
 
-        return ApiResponse::data($this->present($xml ? $this->sales->validate($import) : $this->importer->validate($import)), status: 201);
+        return ApiResponse::data($this->present(match ($data['type']) {
+            BooksXmlImporter::TYPE => $this->books->validate($import),
+            SalesXmlImporter::TYPE => $this->sales->validate($import),
+            default => $this->importer->validate($import),
+        }), status: 201);
     }
 
     private function online(string $type): ?OnlineSalesImporter
@@ -105,11 +111,12 @@ final class ImportController extends Controller
         }
         // The app sends the choices on screen when Import is pressed; they win over the upload's.
         MasterImporter::applyChoices($import, $data['mode'] ?? null, $data['on_existing'] ?? null);
-        if ($import->type === SalesXmlImporter::TYPE) {
-            return ApiResponse::data($this->present($this->sales->commit($import, $request->user())));
-        }
 
-        return ApiResponse::data($this->present($this->importer->commit($import)));
+        return ApiResponse::data($this->present(match ($import->type) {
+            BooksXmlImporter::TYPE => $this->books->commit($import, $request->user()),
+            SalesXmlImporter::TYPE => $this->sales->commit($import, $request->user()),
+            default => $this->importer->commit($import),
+        }));
     }
 
     /** @return array<string, mixed> */

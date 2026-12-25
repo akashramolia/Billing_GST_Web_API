@@ -76,7 +76,7 @@ final class VoucherApplier
         }
 
         $same = Voucher::query()->ofType($in->type)->where('financial_year_id', $fy->id)->where('voucher_number', $this->plainNumber($in->type, $v))->first();
-        $sameLink = $same !== null ? TallyLink::query()->where('kind', TallyLink::VOUCHER)->where('record_id', $same->id)->whereKeyNot($link->id)->first() : null;
+        $sameLink = $same !== null ? TallyLink::query()->where('connection_id', $link->connection_id)->where('kind', TallyLink::VOUCHER)->where('record_id', $same->id)->whereKeyNot($link->id)->first() : null;
         if ($same !== null && ($sameLink === null || $sameLink->tally_id === null)) {
             if (! $same->isCancelled() && $same->date->toDateString() === $v['date'] && Money::of($same->grand_total)->isEqualTo(self::total($v))) {
                 $sameLink?->delete();

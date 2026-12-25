@@ -47,6 +47,15 @@ it('shows the menu headings in the given order', function () {
     }
 });
 
+it('lets every heading and sub-heading open and close, with cash book and bank book under Accounting voucher', function () {
+    $html = $this->get(AdminReports::getUrl())->assertOk()->getContent();
+    expect(substr_count($html, 'class="fi-sidebar-group-btn"'))->toBe(count(PanelMenu::GROUPS))
+        ->and(preg_match_all('/<button[^>]*fi-sidebar-group-collapse-btn/s', $html))->toBe(count(PanelMenu::GROUPS))
+        ->and(substr_count($html, "localStorage.getItem('aristo-menu:"))->toBe(15);
+    $accounting = strstr(strstr($html, 'data-group-label="Accounting voucher"'), 'data-group-label="GST expenses voucher"', true);
+    expect($accounting)->toContain('report=cash-book')->toContain('/bank-book"');
+});
+
 it('sends an old report link to the page that now holds the report', function () {
     Livewire::withQueryParams(['report' => 'sales-register', 'party_id' => $this->cust->id])->test(AdminReports::class)
         ->assertRedirectContains('/reports/books?report=sales-register&party_id='.$this->cust->id);

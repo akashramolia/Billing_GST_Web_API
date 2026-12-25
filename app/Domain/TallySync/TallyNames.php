@@ -76,9 +76,19 @@ final class TallyNames
     /** Sales, purchase, receipt, payment, contra, journal, credit_note or debit_note; null for kinds Aristo does not keep. */
     public function voucherKind(string $typeName): ?string
     {
+        return $this->kindIn(TallyGroups::VOUCHER_KINDS, $typeName);
+    }
+
+    /**
+     * What a voucher type, or the nearest type it is made under, stands for in the given list.
+     *
+     * @param  array<string, string>  $kinds  base type name => kind
+     */
+    public function kindIn(array $kinds, string $typeName): ?string
+    {
         $seen = [];
         for ($name = $typeName; ! isset($seen[TallyXml::key($name)]); $name = $parent) {
-            foreach (TallyGroups::VOUCHER_KINDS as $base => $kind) {
+            foreach ($kinds as $base => $kind) {
                 if (TallyXml::key($base) === TallyXml::key($name)) {
                     return $kind;
                 }

@@ -52,7 +52,7 @@ final class MasterApplier
     }
 
     /** The ledger here that a Tally ledger would be linked to, before anything is saved. */
-    public function match(array $d, ?PartyType $party): ?Ledger
+    public function match(array $d, ?PartyType $party, TallyConnection $connection): ?Ledger
     {
         $byName = self::byName(Ledger::query(), $d['name']);
         if ($byName !== null) {
@@ -74,7 +74,7 @@ final class MasterApplier
             return null;
         }
         $same = Ledger::query()->where('gstin', $gstin)->where('party_type', $party->value)
-            ->whereNotIn('id', TallyLink::query()->where('kind', TallyLink::LEDGER)->whereNotNull('record_id')->select('record_id'))->limit(2)->get();
+            ->whereNotIn('id', TallyLink::query()->where('connection_id', $connection->id)->where('kind', TallyLink::LEDGER)->whereNotNull('record_id')->select('record_id'))->limit(2)->get();
 
         return $same->count() === 1 ? $same->first() : null;
     }
@@ -96,11 +96,11 @@ final class MasterApplier
         $d = $link->data;
         $party = self::partyType($names, $d['parent']);
         $linked = $link->record_id !== null ? Ledger::query()->find($link->record_id) : null;
-        $ledger = $linked ?? $this->match($d, $party);
+        $ledger = $linked ?? $this->match($d, $party, $connection);
         $link->amount = $d['opening'];
 
         if ($ledger !== null && $linked === null) {
-            $shared = TallyLink::query()->where('kind', TallyLink::LEDGER)->where('record_id', $ledger->id)->exists();
+            $shared = TallyLink::query()->where('connection_id', $connection->id)->where('kind', TallyLink::LEDGER)->where('record_id', $ledger->id)->exists();
             $link->type = ! $shared && ! Money::of($ledger->opening_balance)->isZero() ? self::OWN_OPENING : null;
         }
         // Aristo's own ledgers (Sales, Output CGST, Cash) keep their name, group and settings.
@@ -242,6 +242,13 @@ final class MasterApplier
             return $link->record_id;
         }
         $name = $ledgerName;
+        if ($connection->purpose === TallyConnection::PURPOSE_FILE) {
+            // An import forgets its links, so the next file finds the item of this ledger by its name.
+            $known = Product::query()->whereIn('name', [$name, $name.' (ledger)'])->where('type', Product::TYPE_SERVICE)->orderByDesc('id')->value('id');
+            if ($known !== null) {
+                return (int) $known;
+            }
+        }
         while (Product::withTrashed()->where('name', $name)->exists()) {
             $name .= ' (ledger)';
         }
