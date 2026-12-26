@@ -5,7 +5,7 @@ Accuracy is the product. Accounting and GST code without tests is not done.
 ## 1. Tools
 
 - **Pest** (PHPUnit underneath), `RefreshDatabase`.
-- Test DB: MySQL 8 in CI (GitHub Actions service container) — not SQLite, because we depend on MySQL decimal behaviour and row locks. Locally, a MySQL/MariaDB instance or Docker.
+- Test DB: MySQL 8 in CI (GitHub Actions, the runner's own MySQL) — not SQLite, because we depend on MySQL decimal behaviour and row locks. Locally, a MySQL/MariaDB instance or Docker.
 - Factories for every model; a `CompanyFactory::provisioned()` state that runs `CompanyProvisioner` (groups, system ledgers, FY, series).
 - Livewire/Filament: `Livewire::test()` for key screens.
 - Static: Pint + Larastan in CI.
@@ -63,7 +63,7 @@ Checklist in `TASKS.md` (T-090 series): sign-up → verify → create company �
 
 ## 9. CI
 
-GitHub Actions on every PR: `composer install`, `pint --test`, `phpstan`, `pest --parallel` with MySQL service, `composer audit`. Merge blocked if red.
+GitHub Actions on every PR, and on `main` once a night when something was merged (not after each merge, to save Actions minutes): `composer install`, `pint --test`, `phpstan`, `pest --parallel` with MySQL, `composer audit`. Tests run at the same time in several databases, so a test must not depend on a fixed file name or on another test. Merge blocked if red.
 
 ## 10. Coverage goals
 
