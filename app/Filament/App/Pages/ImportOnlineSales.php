@@ -10,6 +10,7 @@ use App\Filament\App\Support\LimitedPage;
 use App\Filament\Support\Records;
 use App\Models\Import;
 use App\Models\User;
+use App\Support\TmpUpload;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Filament\Forms\Components\FileUpload;
@@ -88,7 +89,7 @@ abstract class ImportOnlineSales extends Page implements HasForms
     {
         $state = $this->getSchema('form')?->getState() ?? [];
         $path = 'imports/'.Records::company()->id.'/'.bin2hex(random_bytes(12)).'.xlsx';
-        Storage::disk('local')->move((string) $state['file'], $path);
+        Storage::disk('local')->move(TmpUpload::path($state['file'] ?? null), $path);
         $hasReturns = $this->keepReturns($state, $path);
         $this->importId = null;
         $this->data['file'] = $this->data['returns_file'] = null;

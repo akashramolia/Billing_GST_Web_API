@@ -50,7 +50,7 @@ final class AccountLinksController extends Controller
         });
 
         if ($status !== Password::PASSWORD_RESET) {
-            return view('account.reset', ['token' => $data['token'], 'email' => $data['email'], 'error' => __($status)]);
+            return view('account.reset', ['token' => $data['token'], 'email' => $data['email'], 'error' => __($status === Password::INVALID_USER ? Password::INVALID_TOKEN : $status)]);
         }
 
         return view('account.message', ['title' => 'Password changed', 'message' => 'Your password has been changed. Please log in again on all devices.']);

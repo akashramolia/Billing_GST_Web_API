@@ -162,7 +162,8 @@ it('does not let the business unlock when the setting says admin, but an admin l
 
     $admin = monthLockAdmin();
     app('auth')->forgetGuards();
-    $asOwner = $this->user->createToken('impersonation:'.$admin->id)->plainTextToken;
+    // As SubscriberAdmin::issueImpersonationToken makes it: a token with no expiry is not an impersonation (security review, Dec 2026).
+    $asOwner = $this->user->createToken('impersonation:'.$admin->id, ['*'], now()->addHours(2))->plainTextToken;
     $this->deleteJson("{$this->api}/month-locks/2026-05", [], ['Authorization' => 'Bearer '.$asOwner])
         ->assertOk()->assertJsonPath('meta.can_unlock', true)->assertJsonPath('data.1.is_locked', false);
 

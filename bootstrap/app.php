@@ -43,7 +43,13 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->api(prepend: [CheckAppVersion::class]);
         // Company must be resolved (and tenant scope set) before route-model binding.
         $middleware->prependToPriorityList(SubstituteBindings::class, EnsureCompanyAccess::class);
-        $middleware->trustProxies(at: '*');
+        // Hostinger shared hosting serves PHP directly, so no proxy is trusted unless TRUSTED_PROXIES lists one.
+        // Trusting every proxy let a client fake its IP (rate limits) and the host in reset-password links (security review, Dec 2026).
+        $proxies = array_values(array_filter(array_map('trim', explode(',', (string) env('TRUSTED_PROXIES', '')))));
+        if ($proxies !== []) {
+            $middleware->trustProxies(at: $proxies);
+        }
+        $middleware->trustHosts();
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $isApi = fn (Request $request) => $request->is('api/*') || $request->expectsJson();

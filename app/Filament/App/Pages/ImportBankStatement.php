@@ -16,6 +16,7 @@ use App\Models\BankStatementLine;
 use App\Models\Ledger;
 use App\Models\User;
 use App\Support\Money;
+use App\Support\TmpUpload;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Concerns\InteractsWithForms;
@@ -106,7 +107,7 @@ class ImportBankStatement extends Page implements HasForms
     public function check(BankStatementService $service): void
     {
         $state = $this->getSchema('form')?->getState() ?? [];
-        $path = (string) $state['file'];
+        $path = TmpUpload::path($state['file'] ?? null);
         $this->reset('statementId', 'password', 'passwordError');
         try {
             $bank = Ledger::query()->findOrFail((int) $state['ledger_id']);

@@ -11,6 +11,7 @@ use App\Domain\Gst\Returns\ReturnPeriod;
 use App\Filament\Support\Records;
 use App\Models\GstStatement;
 use App\Models\User;
+use App\Support\TmpUpload;
 use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
 use Filament\Notifications\Notification;
@@ -45,7 +46,7 @@ class GstReports extends Reports
                     ->maxSize((int) config('billing.import_max_kb')),
             ])
             ->action(function (array $data, GstStatementFile $files): void {
-                $path = (string) $data['file'];
+                $path = TmpUpload::path($data['file'] ?? null);
                 $user = Auth::user();
                 try {
                     $statement = $files->store(Records::company(), $this->statementKind() ?? '2b', (string) Storage::disk('local')->get($path),

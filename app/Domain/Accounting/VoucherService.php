@@ -483,6 +483,11 @@ final class VoucherService
             }
         }
 
+        // The sales/purchase ledger must be one of this company's ledgers (security review, Dec 2026).
+        if ($in->mainLedgerId !== null && ! Ledger::query()->whereKey($in->mainLedgerId)->exists()) {
+            throw new DomainException('Selected sales or purchase ledger was not found.', 'VALIDATION_FAILED');
+        }
+
         // Item vouchers (sales, purchase, CN, DN).
         if ($type->hasItems()) {
             $pos = $in->placeOfSupplyStateId ?? $party->state_id ?? $company->state_id;

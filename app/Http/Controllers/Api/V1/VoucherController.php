@@ -8,6 +8,7 @@ use App\Domain\Access\Permissions;
 use App\Domain\Accounting\AuditTrail;
 use App\Domain\Accounting\VoucherInput;
 use App\Domain\Accounting\VoucherService;
+use App\Domain\Exceptions\DomainException;
 use App\Enums\VoucherType;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ApiResponse;
@@ -35,7 +36,7 @@ final class VoucherController extends Controller
     {
         $t = $request->route()?->defaults['type'] ?? $request->query('type');
 
-        return $t ? VoucherType::from((string) $t) : null;
+        return $t ? (VoucherType::tryFrom((string) $t) ?? throw new DomainException('Unknown voucher type.', 'VALIDATION_FAILED')) : null;
     }
 
     /** @return array<string, mixed> */

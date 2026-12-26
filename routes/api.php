@@ -101,7 +101,7 @@ Route::name('api.')->group(function () {
     Route::middleware(['auth:sanctum', 'account.active', 'throttle:api'])->group(function () {
         Route::prefix('auth')->name('auth.')->group(function () {
             Route::post('logout', [AuthController::class, 'logout'])->name('logout');
-            Route::post('email/resend', [AuthController::class, 'resendVerification'])->name('resend');
+            Route::post('email/resend', [AuthController::class, 'resendVerification'])->middleware('throttle:3,1')->name('resend');
             Route::get('me', [AuthController::class, 'me'])->name('me');
             Route::put('me', [AuthController::class, 'updateMe'])->name('me.update');
             Route::put('password', [AuthController::class, 'changePassword'])->name('password');

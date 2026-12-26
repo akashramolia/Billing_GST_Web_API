@@ -13,6 +13,7 @@ use App\Filament\App\Support\PortalTablePage;
 use App\Filament\Support\Records;
 use App\Filament\Support\Totals;
 use App\Models\Voucher;
+use App\Support\TmpUpload;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Forms\Components\DateTimePicker;
@@ -62,7 +63,7 @@ class EInvoiceGenerate extends PortalTablePage
                         ->acceptedFileTypes(['application/json', 'text/plain', 'application/octet-stream', '.json'])->maxSize((int) config('billing.import_max_kb')),
                 ])
                 ->action(function (array $data, Action $action, EInvoiceActions $actions): void {
-                    $path = (string) $data['file'];
+                    $path = TmpUpload::path($data['file'] ?? null);
                     $json = (string) Storage::disk('local')->get($path);
                     Storage::disk('local')->delete($path);
                     /** @var array{added: int, skipped: list<string>}|null $result */

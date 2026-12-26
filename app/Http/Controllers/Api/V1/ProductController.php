@@ -22,6 +22,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 final class ProductController extends Controller
 {
@@ -166,7 +167,7 @@ final class ProductController extends Controller
 
     public function storeCategory(Request $request, Company $company): JsonResponse
     {
-        $data = $request->validate(['name' => ['required', 'string', 'max:100'], 'parent_id' => ['nullable', 'integer']]);
+        $data = $request->validate(['name' => ['required', 'string', 'max:100'], 'parent_id' => ['nullable', 'integer', Rule::exists('product_categories', 'id')->where('company_id', $company->id)]]);
         if (ProductCategory::query()->where('name', $data['name'])->exists()) {
             throw new DomainException('Category already exists.', 'VALIDATION_FAILED', ['name' => ['Category already exists.']]);
         }
@@ -177,7 +178,16 @@ final class ProductController extends Controller
 
     public function updateCategory(Request $request, Company $company, ProductCategory $category): JsonResponse
     {
-        $data = $request->validate(['name' => ['required', 'string', 'max:100'], 'parent_id' => ['nullable', 'integer']]);
+        $data = $request->validate(['name' => ['required', 'string', 'max:100'], 'parent_id' => [
+            'nullable', 'integer', Rule::exists('product_categories', 'id')->where('company_id', $company->id), Rule::notIn([$category->id]),
+        ]]);
+        // A category can't sit under itself or under one of its own sub-categories.
+        for ($p = $data['parent_id'] ?? null, $seen = 0; $p !== null && $seen < 50; $seen++) {
+            if ((int) $p === $category->id) {
+                throw new DomainException('A category can not be under its own sub-category.', 'VALIDATION_FAILED', ['parent_id' => ['A category can not be under its own sub-category.']]);
+            }
+            $p = ProductCategory::query()->whereKey($p)->value('parent_id');
+        }
         $category->update($data);
 
         return ApiResponse::data($category->only('id', 'name', 'parent_id'));

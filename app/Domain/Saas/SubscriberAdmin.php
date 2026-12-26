@@ -145,7 +145,14 @@ final class SubscriberAdmin
         if ($groupAdmin !== null) {
             $this->assertRoom($groupAdmin);
         }
+        $previous = $account->admin_id;
         $account->update(['admin_id' => $groupAdminId]);
+        if ($previous !== null) {
+            // The earlier group admin's app impersonation of this business ends now (security review, Dec 2026).
+            PersonalAccessToken::query()->where('name', self::IMPERSONATION_TOKEN_PREFIX.$previous)
+                ->where('tokenable_type', (new User)->getMorphClass())
+                ->whereIn('tokenable_id', $account->users()->select('id'))->delete();
+        }
         // A plan the business has for itself stays; Basic or the earlier group admin's plan makes way.
         if ($account->plan === null || $account->plan->code === 'free' || $account->plan->forGroupAdmins()) {
             $this->setPlan($super, $account, $groupAdmin->adminPlan ?? Plan::basic());
@@ -254,6 +261,8 @@ final class SubscriberAdmin
             $groupAdmin->forceFill(['is_active' => (bool) $data['is_active']]);
             if (! $data['is_active']) {
                 $groupAdmin->tokens()->delete();
+                // Their open impersonations of subscribers end too (security review, Dec 2026).
+                PersonalAccessToken::query()->where('name', self::IMPERSONATION_TOKEN_PREFIX.$groupAdmin->id)->delete();
             }
         }
         $before = $groupAdmin->admin_plan_id;
@@ -323,7 +332,10 @@ final class SubscriberAdmin
     {
         $token = $user?->currentAccessToken();
 
-        return $token instanceof PersonalAccessToken ? self::impersonatorFromTokenName($token->name) : null;
+        // Only tokens issued by issueImpersonationToken count: they always carry an expiry, which a normal login can't set.
+        return $token instanceof PersonalAccessToken && $token->expires_at !== null
+            ? self::impersonatorFromTokenName($token->name)
+            : null;
     }
 
     /** Admin working as a subscriber in this request: web panel session or the app's impersonation token. */

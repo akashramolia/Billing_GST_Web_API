@@ -43,7 +43,7 @@ final class AuthController extends Controller
             'email' => ['required', 'email:rfc', 'max:150', 'unique:users,email'],
             'mobile' => ['required', 'regex:/^[6-9]\d{9}$/', 'unique:users,mobile'],
             'password' => ['required', 'confirmed', PasswordRule::min(8)],
-            'device_name' => ['required', 'string', 'max:100'],
+            'device_name' => ['required', 'string', 'max:100', 'not_regex:/^\s*impersonation:/i'],
         ], self::MOBILE_MESSAGES);
 
         $user = $provisioner->register($data);
@@ -60,7 +60,7 @@ final class AuthController extends Controller
         $data = $request->validate([
             'email' => ['required', 'email'],
             'password' => ['required', 'string'],
-            'device_name' => ['required', 'string', 'max:100'],
+            'device_name' => ['required', 'string', 'max:100', 'not_regex:/^\s*impersonation:/i'],
         ]);
 
         $user = User::query()->where('email', $data['email'])->first();
@@ -131,7 +131,7 @@ final class AuthController extends Controller
         });
 
         if ($status !== Password::PASSWORD_RESET) {
-            throw ValidationException::withMessages(['email' => [__($status)]]);
+            throw ValidationException::withMessages(['email' => [__($status === Password::INVALID_USER ? Password::INVALID_TOKEN : $status)]]);
         }
 
         return ApiResponse::data(null, message: 'Password has been reset. Please log in.');
