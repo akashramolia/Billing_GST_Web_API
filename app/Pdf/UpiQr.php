@@ -7,6 +7,7 @@ namespace App\Pdf;
 use App\Models\Company;
 use App\Models\Voucher;
 use App\Support\Money;
+use Brick\Math\BigDecimal;
 use chillerlan\QRCode\Common\EccLevel;
 use chillerlan\QRCode\Output\QROutputInterface;
 use chillerlan\QRCode\QRCode;
@@ -23,10 +24,13 @@ final class UpiQr
     public function forVoucher(Company $company, Voucher $voucher): ?string
     {
         $link = $this->link($company, $voucher);
-        if ($link === null) {
-            return null;
-        }
 
+        return $link === null ? null : $this->image($link);
+    }
+
+    /** PNG data URI of any UPI link. */
+    public function image(string $link): string
+    {
         return (new QRCode(new QROptions([
             'outputType' => QROutputInterface::GDIMAGE_PNG,
             'eccLevel' => EccLevel::L, // fewest modules: the QR prints about 20 mm wide
@@ -39,13 +43,18 @@ final class UpiQr
     /** UPI payment link: upi://pay?pa=…&pn=…&am=1180.00&cu=INR&tn=Bill INV-1 */
     public function link(Company $company, Voucher $voucher): ?string
     {
-        $amount = Money::of($voucher->grand_total);
+        return $voucher->isCancelled() ? null : $this->linkFor($company, Money::of($voucher->grand_total), (string) $voucher->voucher_number);
+    }
+
+    /** UPI payment link for an amount of a bill, e.g. what is still due on it (WhatsApp pay page, module 33). */
+    public function linkFor(Company $company, BigDecimal $amount, string $billNumber): ?string
+    {
         $upiId = trim((string) $company->setting('upi_id'));
-        if ($voucher->isCancelled() || ! $amount->isPositive() || ! preg_match(self::UPI_ID_PATTERN, $upiId)) {
+        if (! $amount->isPositive() || ! preg_match(self::UPI_ID_PATTERN, $upiId)) {
             return null;
         }
 
-        $note = trim((string) preg_replace('/[^A-Za-z0-9]+/', '-', (string) $voucher->voucher_number), '-');
+        $note = trim((string) preg_replace('/[^A-Za-z0-9]+/', '-', $billNumber), '-');
 
         // Some payment apps do not decode %40, so the @ of the UPI ID stays as it is.
         return 'upi://pay?'.str_replace('%40', '@', http_build_query([

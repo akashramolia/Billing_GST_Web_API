@@ -35,6 +35,8 @@ final class LedgerForm
                 TextInput::make('pincode')->numeric()->length(6),
                 TextInput::make('mobile')->tel()->regex('/^[6-9]\d{9}$/'),
                 TextInput::make('email')->email(),
+                Toggle::make('whatsapp_opt_in')->label('Agreed to WhatsApp messages')->visible($party)->inline(false)
+                    ->helperText('Tick only once the customer has agreed. Payment reminders on WhatsApp go only to customers who agreed.'),
             ]),
             Section::make('Credit & bank')->columnSpanFull()->columns(3)->collapsed(! $party)->schema([
                 TextInput::make('credit_days')->numeric()->minValue(0)->maxValue(3650)->visible($party),

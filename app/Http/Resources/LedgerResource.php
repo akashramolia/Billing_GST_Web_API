@@ -35,6 +35,8 @@ class LedgerResource extends JsonResource
             'pincode' => $this->pincode,
             'mobile' => $this->mobile,
             'email' => $this->email,
+            'whatsapp_opt_in' => (bool) $this->whatsapp_opt_in,
+            'whatsapp_opt_in_at' => $this->whatsapp_opt_in_at?->toIso8601String(),
             'credit_limit' => $this->credit_limit,
             'credit_days' => $this->credit_days,
             'bank_name' => $this->bank_name,

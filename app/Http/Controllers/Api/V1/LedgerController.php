@@ -54,6 +54,7 @@ final class LedgerController extends Controller
             'pincode' => ['nullable', 'digits:6'],
             'mobile' => ['nullable', 'regex:/^[6-9]\d{9}$/'],
             'email' => ['nullable', 'email'],
+            'whatsapp_opt_in' => ['nullable', 'boolean'],
             'credit_limit' => ['nullable', 'numeric', 'min:0'],
             'credit_days' => ['nullable', 'integer', 'min:0', 'max:3650'],
             'bank_name' => ['nullable', 'string', 'max:100'],
