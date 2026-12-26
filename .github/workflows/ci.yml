@@ -1,28 +1,38 @@
 name: CI
 
-# Private repositories have a monthly limit of Actions minutes: a branch is tested through its pull request only,
-# and a newer push stops the run it replaces.
+# Private repositories have a monthly limit of Actions minutes: a branch is tested through its pull request, a newer
+# push stops the run it replaces, and main is tested once a night (01:47 in India), not after every merge.
 on:
-  push:
-    branches: [main]
   pull_request:
+  schedule:
+    - cron: '17 20 * * *'
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  tests:
-    runs-on: ubuntu-latest
-    services:
-      mysql:
-        image: mysql:8.0
+  # A night without a merge needs no run.
+  changes:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-slim
+    outputs:
+      any: ${{ steps.look.outputs.any }}
+    steps:
+      - id: look
         env:
-          MYSQL_ROOT_PASSWORD: root
-          MYSQL_DATABASE: billing_test
-        ports: ['3306:3306']
-        options: >-
-          --health-cmd="mysqladmin ping -proot" --health-interval=10s --health-timeout=5s --health-retries=10
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          SINCE=$(date -u -d '26 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+          COUNT=$(gh api "repos/$GITHUB_REPOSITORY/commits?since=$SINCE" --jq length)
+          echo "$COUNT commits since $SINCE"
+          [ "$COUNT" = 0 ] && echo "any=false" >> "$GITHUB_OUTPUT" || echo "any=true" >> "$GITHUB_OUTPUT"
+
+  tests:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.any != 'false' }}
+    runs-on: ubuntu-latest
     env:
       DB_CONNECTION: mysql
       DB_HOST: 127.0.0.1
@@ -32,6 +42,12 @@ jobs:
       DB_PASSWORD: root
     steps:
       - uses: actions/checkout@v4
+      # The MySQL 8.0 that comes with the runner starts faster than a container. Test data needs no safe writes to disk.
+      - name: Start MySQL
+        run: |
+          printf '[mysqld]\nskip-log-bin\ninnodb_flush_log_at_trx_commit=0\ninnodb_doublewrite=0\n' | sudo tee /etc/mysql/conf.d/ci.cnf
+          sudo systemctl start mysql
+          mysql -uroot -proot -e 'SELECT VERSION(); CREATE DATABASE billing_test'
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
@@ -46,7 +62,7 @@ jobs:
       - name: Pint
         run: vendor/bin/pint --test
       - name: Tests
-        run: vendor/bin/pest
+        run: vendor/bin/pest --parallel
       - name: Larastan
         run: vendor/bin/phpstan analyse --memory-limit=1G --no-progress
       - name: Composer audit
