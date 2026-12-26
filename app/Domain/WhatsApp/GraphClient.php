@@ -29,6 +29,25 @@ final class GraphClient
         return $this->message($channel, $to, 'text', ['preview_url' => true, 'body' => mb_substr($body, 0, 4096)]);
     }
 
+    /**
+     * A list the customer taps instead of typing (up to 10 rows). The tapped row comes back with its id.
+     *
+     * @param  list<array{id: string, title: string, description: string}>  $rows
+     */
+    public function menu(Channel $channel, string $to, string $body, string $button, array $rows): string
+    {
+        return $this->message($channel, $to, 'interactive', [
+            'type' => 'list',
+            'body' => ['text' => mb_substr($body, 0, 1024)],
+            'action' => [
+                'button' => mb_substr($button, 0, 20),
+                'sections' => [['title' => 'Options', 'rows' => array_map(fn (array $r): array => [
+                    'id' => mb_substr($r['id'], 0, 200), 'title' => mb_substr($r['title'], 0, 24), 'description' => mb_substr($r['description'], 0, 72),
+                ], array_slice($rows, 0, 10))]],
+            ],
+        ]);
+    }
+
     public function document(Channel $channel, string $to, string $mediaId, string $filename, ?string $caption = null): string
     {
         return $this->message($channel, $to, 'document', array_filter(['id' => $mediaId, 'filename' => $filename, 'caption' => $caption]));

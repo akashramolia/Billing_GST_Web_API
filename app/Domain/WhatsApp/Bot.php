@@ -22,16 +22,23 @@ use App\Support\Tenancy\CurrentCompany;
 /**
  * Chat replies (module 33). A customer writes first, which opens Meta's 24-hour window, and gets free replies
  * (service messages, no template needed): BILL = latest bill PDF, BALANCE = amount due with pay links,
- * LEDGER = statement PDF of this year, STOP / START = no reminders / reminders again. Anything else gets the menu.
+ * LEDGER = statement PDF of this year, STOP / START = no reminders / reminders again. Plain wording works too
+ * ("send my last bill", "how much is due", "baki", "hisab"). Anything else, "hi" too, gets a menu to tap.
  * The customer is found by the mobile number saved on the client; a number that matches no client gets a
  * short general reply on the shared number, and nothing on a business's own number.
  */
 final class Bot
 {
+    /** Words that say what the customer wants, anywhere in the message ("send my last bill", "kitna baaki hai"). */
     private const WORDS = [
-        'BILL' => 'bill', 'INVOICE' => 'bill', 'BALANCE' => 'balance', 'BAL' => 'balance', 'DUE' => 'balance', 'OUTSTANDING' => 'balance',
-        'LEDGER' => 'ledger', 'STATEMENT' => 'ledger', 'STOP' => 'stop', 'UNSUBSCRIBE' => 'stop', 'START' => 'start', 'SWITCH' => 'switch',
+        'BILL' => 'bill', 'BILLS' => 'bill', 'INVOICE' => 'bill', 'INVOICES' => 'bill',
+        'BALANCE' => 'balance', 'BAL' => 'balance', 'DUE' => 'balance', 'DUES' => 'balance', 'OUTSTANDING' => 'balance', 'PENDING' => 'balance',
+        'OWE' => 'balance', 'PAY' => 'balance', 'PAYMENT' => 'balance', 'UPI' => 'balance', 'BAKI' => 'balance', 'BAAKI' => 'balance', 'BAKAYA' => 'balance',
+        'LEDGER' => 'ledger', 'STATEMENT' => 'ledger', 'HISAB' => 'ledger', 'HISAAB' => 'ledger', 'KHATA' => 'ledger', 'KHATU' => 'ledger',
     ];
+
+    /** Words that count only as the whole message, so "don't stop" does not stop reminders. */
+    private const COMMANDS = ['STOP' => 'stop', 'UNSUBSCRIBE' => 'stop', 'START' => 'start', 'SWITCH' => 'switch', 'MENU' => 'menu', 'HELP' => 'menu'];
 
     private const MAX_BILLS = 5;
 
@@ -68,20 +75,20 @@ final class Bot
             // Customer of several businesses on this number: ask which one first.
             $first = $matches[0];
             $this->sender->received($first['company'], $from, null, $messageId, $text);
-            $this->reply($first['company'], $from, 'reply', $this->choices($matches), $channel);
+            $this->choices($channel, $first['company'], $from, $matches);
 
             return;
         }
 
         ['company' => $company, 'ledger' => $ledger] = $pick;
         $this->sender->received($company, $from, $ledger->id, $messageId, $text);
-        $this->current->runAs($company, fn () => match (self::WORDS[$word] ?? null) {
+        $this->current->runAs($company, fn () => match (self::intent($text)) {
             'bill' => $this->bill($channel, $company, $ledger, $from),
             'balance' => $this->reply($company, $from, 'balance', $this->balance($company, $ledger), $channel, $ledger->id),
             'ledger' => $this->statement($channel, $company, $ledger, $from),
             'stop' => $this->optIn($channel, $company, $ledger, $from, false),
             'start' => $this->optIn($channel, $company, $ledger, $from, true),
-            default => $this->reply($company, $from, 'reply', $this->menu($company, $ledger, count($matches) > 1), $channel, $ledger->id),
+            default => $this->menu($channel, $company, $ledger, $from, count($matches) > 1),
         });
     }
 
@@ -145,31 +152,46 @@ final class Bot
         return null;
     }
 
-    /** @param list<array{company: Company, ledger: Ledger}> $matches */
-    private function choices(array $matches): string
+    /**
+     * Customer of several businesses on this number: a list to tap (numbered text in the log and for old phones).
+     *
+     * @param  list<array{company: Company, ledger: Ledger}>  $matches
+     */
+    private function choices(Channel $channel, Company $company, string $to, array $matches): void
     {
-        $lines = ['Hello! Your number is with more than one business here. Reply with the number of the one you want:'];
-        foreach ($matches as $i => $m) {
+        $body = 'Hello! Your number is with more than one business here. Which one do you want?';
+        $rows = [];
+        $lines = [$body];
+        foreach (array_slice($matches, 0, 10) as $i => $m) {
+            $rows[] = ['id' => (string) ($i + 1), 'title' => $m['company']->name, 'description' => $m['ledger']->name];
             $lines[] = ($i + 1).'. '.$m['company']->name.' ('.$m['ledger']->name.')';
         }
-
-        return implode("\n", $lines);
+        $this->sendMenu($channel, $company, $to, null, $body, 'Choose business', $rows, implode("\n", $lines));
     }
 
-    private function menu(Company $company, Ledger $ledger, bool $several): string
+    /** What the customer can ask for, as a list to tap. Any message that asks for nothing in particular, "hi" too, gets it. */
+    private function menu(Channel $channel, Company $company, Ledger $ledger, string $to, bool $several): void
     {
-        $lines = [
-            'Hello '.$ledger->name.'! This is '.$company->name.' on WhatsApp. Reply with:',
-            'BILL for your latest bill',
-            'BALANCE for the amount due',
-            'LEDGER for your account statement of this year',
-            $ledger->whatsapp_opt_in ? 'STOP to stop payment reminders' : 'START to get payment reminders here',
+        $body = 'Hello '.$ledger->name.'! This is '.$company->name.' on WhatsApp. What would you like? Tap below, or just type what you need, like "send my bill".';
+        $rows = [
+            ['id' => 'BILL', 'title' => 'Latest bill', 'description' => 'Your latest bill as a PDF'],
+            ['id' => 'BALANCE', 'title' => 'Amount due and pay', 'description' => 'What is due, with a link to pay by UPI'],
+            ['id' => 'LEDGER', 'title' => 'Account statement', 'description' => 'Your statement of this year as a PDF'],
+            $ledger->whatsapp_opt_in
+                ? ['id' => 'STOP', 'title' => 'Stop reminders', 'description' => 'No payment reminders here']
+                : ['id' => 'START', 'title' => 'Get reminders', 'description' => 'Payment reminders here before bills are due'],
         ];
         if ($several) {
-            $lines[] = 'SWITCH to pick another business';
+            $rows[] = ['id' => 'SWITCH', 'title' => 'Another business', 'description' => 'Pick another business on this number'];
         }
+        $text = $body."\n".implode("\n", array_map(fn (array $r): string => $r['id'].': '.$r['title'], $rows));
+        $this->sendMenu($channel, $company, $to, $ledger->id, $body, 'Choose', $rows, $text);
+    }
 
-        return implode("\n", $lines);
+    /** @param list<array{id: string, title: string, description: string}> $rows */
+    private function sendMenu(Channel $channel, Company $company, string $to, ?int $ledgerId, string $body, string $button, array $rows, string $logText): void
+    {
+        $this->sender->send($company, $to, 'reply', fn (string $to): string => $this->graph->menu($channel, $to, $body, $button, $rows), ['ledger_id' => $ledgerId, 'body' => $logText]);
     }
 
     public function balance(Company $company, Ledger $ledger): string
@@ -248,6 +270,31 @@ final class Bot
     private function reply(Company $company, string $to, string $kind, string $text, Channel $channel, ?int $ledgerId = null): void
     {
         $this->sender->send($company, $to, $kind, fn (string $to): string => $this->graph->text($channel, $to, $text), ['ledger_id' => $ledgerId, 'body' => $text]);
+    }
+
+    /**
+     * What a message asks for: bill, balance, ledger, stop, start, switch, menu, or null (answered with the menu).
+     * A one-word command must be the whole message; the other words count anywhere, the first one found wins.
+     */
+    public static function intent(string $text): ?string
+    {
+        $words = array_values(array_filter(array_map(
+            fn (string $w): string => strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', $w)),
+            preg_split('/\s+/', trim($text)) ?: []
+        )));
+        if (count($words) === 1 && isset(self::COMMANDS[$words[0]])) {
+            return self::COMMANDS[$words[0]];
+        }
+        if (preg_match('/\bhow much\b/i', $text) === 1) {
+            return 'balance';
+        }
+        foreach ($words as $word) {
+            if (isset(self::WORDS[$word])) {
+                return self::WORDS[$word];
+            }
+        }
+
+        return null;
     }
 
     /** First word in capitals, without punctuation: "balance?" → BALANCE. */

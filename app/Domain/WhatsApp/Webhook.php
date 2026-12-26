@@ -91,7 +91,8 @@ final class Webhook
         $text = match ($message['type'] ?? null) {
             'text' => (string) ($message['text']['body'] ?? ''),
             'button' => (string) ($message['button']['text'] ?? ''),
-            'interactive' => (string) ($message['interactive']['button_reply']['title'] ?? $message['interactive']['list_reply']['title'] ?? ''),
+            // A tapped menu row comes back with the id the bot gave it (BILL, BALANCE, 2…).
+            'interactive' => (string) ($message['interactive']['list_reply']['id'] ?? $message['interactive']['button_reply']['id'] ?? ''),
             default => '', // a photo, voice note, sticker…: answered with the menu
         };
         $this->bot->handle($channel, $from, $id, $text);

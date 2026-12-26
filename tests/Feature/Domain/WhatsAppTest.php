@@ -77,6 +77,16 @@ function inbound(string $from, string $text, string $id = 'wamid.in1'): array
     ]]]]]];
 }
 
+/** The customer tapped a row of a list the bot sent. */
+function tapped(string $from, string $rowId, string $id): array
+{
+    $payload = inbound($from, '', $id);
+    $payload['entry'][0]['changes'][0]['value']['messages'][0] = ['from' => $from, 'id' => $id, 'timestamp' => (string) time(), 'type' => 'interactive',
+        'interactive' => ['type' => 'list_reply', 'list_reply' => ['id' => $rowId, 'title' => 'whatever the row said']]];
+
+    return $payload;
+}
+
 it('answers Meta\'s webhook check only with the verify token', function () {
     $this->get('/api/v1/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=verify-me&hub.challenge=4711')->assertOk()->assertSeeText('4711');
     $this->get('/api/v1/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=wrong&hub.challenge=4711')->assertForbidden();
@@ -119,6 +129,33 @@ it('sends the latest bill as a PDF for BILL and the statement for LEDGER', funct
     expect(WhatsAppMessage::query()->where('direction', 'out')->pluck('kind')->all())->toBe(['bill', 'ledger']);
 });
 
+it('answers "hi" with a menu to tap, and a tapped row does what it says', function () {
+    postWebhook($this, inbound('919876543210', 'Hi', 'wamid.h'))->assertOk();
+    $menu = metaMessages($this->sent)[0];
+    expect($menu['type'])->toBe('interactive')->and($menu['interactive']['type'])->toBe('list')
+        ->and($menu['interactive']['body']['text'])->toContain('Hello Radhe Pump Industries! This is ABC Traders on WhatsApp')
+        ->and(array_column($menu['interactive']['action']['sections'][0]['rows'], 'id'))->toBe(['BILL', 'BALANCE', 'LEDGER', 'STOP']);
+    foreach ($menu['interactive']['action']['sections'][0]['rows'] as $row) {
+        expect(mb_strlen($row['title']))->toBeLessThanOrEqual(24)->and(mb_strlen($row['description']))->toBeLessThanOrEqual(72);
+    }
+
+    postWebhook($this, tapped('919876543210', 'BALANCE', 'wamid.t1'))->assertOk();
+    expect(metaMessages($this->sent)[1]['text']['body'])->toContain('Your balance with ABC Traders is ₹ 1,180.00 to pay.');
+});
+
+it('understands plain wording', function () {
+    expect(Bot::intent('Please send my last bill'))->toBe('bill')
+        ->and(Bot::intent('how much is left?'))->toBe('balance')
+        ->and(Bot::intent('kitna baaki hai'))->toBe('balance')
+        ->and(Bot::intent('I want to pay'))->toBe('balance')
+        ->and(Bot::intent('hisab bhejo'))->toBe('ledger')
+        ->and(Bot::intent('Account statement please'))->toBe('ledger')
+        ->and(Bot::intent('stop'))->toBe('stop')
+        ->and(Bot::intent("don't stop the bills"))->toBe('bill')
+        ->and(Bot::intent('please do not stop'))->toBeNull()
+        ->and(Bot::intent('hello'))->toBeNull();
+});
+
 it('turns reminders off with STOP and on with START', function () {
     postWebhook($this, inbound('919876543210', 'STOP', 'wamid.s'))->assertOk();
     expect($this->client->fresh()->whatsapp_opt_in)->toBeFalse()->and($this->client->fresh()->whatsapp_opt_in_at)->toBeNull();
@@ -144,10 +181,11 @@ it('asks which business when the number is a customer of two on the shared numbe
     app(CurrentCompany::class)->set($this->company);
 
     postWebhook($this, inbound('919876543210', 'balance', 'wamid.1'))->assertOk();
-    expect(metaMessages($this->sent)[0]['text']['body'])->toContain('1. ABC Traders (Radhe Pump Industries)')->toContain('2. XYZ Stores (Radhe at XYZ)');
+    $rows = metaMessages($this->sent)[0]['interactive']['action']['sections'][0]['rows'];
+    expect(array_column($rows, 'title'))->toBe(['ABC Traders', 'XYZ Stores'])->and(array_column($rows, 'id'))->toBe(['1', '2']);
 
-    postWebhook($this, inbound('919876543210', '2', 'wamid.2'))->assertOk();
-    expect(metaMessages($this->sent)[1]['text']['body'])->toContain('This is XYZ Stores on WhatsApp');
+    postWebhook($this, tapped('919876543210', '2', 'wamid.2'))->assertOk();
+    expect(metaMessages($this->sent)[1]['interactive']['body']['text'])->toContain('This is XYZ Stores on WhatsApp');
     postWebhook($this, inbound('919876543210', 'balance', 'wamid.3'))->assertOk();
     expect(metaMessages($this->sent)[2]['text']['body'])->toBe('Nothing is due to XYZ Stores. Thank you!');
     expect(app(CurrentCompany::class)->runAs($other, fn () => WhatsAppMessage::query()->where('direction', 'in')->count()))->toBe(2);

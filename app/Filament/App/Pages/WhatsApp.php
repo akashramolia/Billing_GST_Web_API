@@ -97,7 +97,7 @@ class WhatsApp extends Page implements HasActions, HasTable
                     'phone_number_id' => $s?->phone_number_id, 'waba_id' => $s?->waba_id, 'display_phone' => $s?->display_phone,
                     'reminders_auto' => $s->reminders_auto ?? false, 'remind_before_days' => $s->remind_before_days ?? ($s === null ? 3 : null),
                     'remind_on_due' => $s->remind_on_due ?? true, 'remind_after_days' => $s->remind_after_days ?? ($s === null ? 7 : null),
-                    'bot_enabled' => $s->bot_enabled ?? false,
+                    'bot_enabled' => $s->bot_enabled ?? true,
                 ];
             })
             ->schema(fn (): array => [
