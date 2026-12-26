@@ -59,6 +59,8 @@ Financial and GST data of many businesses lives in one database. A single tenant
 
 - `shared_links.token` = 40+ random chars; link expires (default 7 days); only shows that single voucher PDF; no listing. Subscriber can revoke.
 - Rate-limited and `noindex`.
+- The WhatsApp pay page `/pay/{token}` (module 33) uses the same tokens and rules; WhatsApp links last 30 days.
+- WhatsApp webhook (module 33): no login, so every POST must carry Meta's `X-Hub-Signature-256` (HMAC-SHA256 of the raw body with the app secret) or gets 403; GET verify needs the verify token. WhatsApp access tokens and app secrets live in the server `.env` or encrypted in `whatsapp_settings`, never in Git, a screen after saving, the API or a log. Chat replies only go to the mobile number saved on the client; while testing, `WHATSAPP_ALLOWED_NUMBERS` limits who gets anything.
 
 ## 8. Data protection, audit & backup
 

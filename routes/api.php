@@ -30,6 +30,8 @@ use App\Http\Controllers\Api\V1\TallyConnectorController;
 use App\Http\Controllers\Api\V1\TallyExportController;
 use App\Http\Controllers\Api\V1\TeamController;
 use App\Http\Controllers\Api\V1\VoucherController;
+use App\Http\Controllers\Api\V1\WhatsAppController;
+use App\Http\Controllers\Api\WhatsAppWebhookController;
 use App\Http\Middleware\SetCompanyContext;
 use App\Http\Resources\ApiResponse;
 use App\Models\AccountGroup;
@@ -61,6 +63,10 @@ Route::name('api.')->group(function () {
     Route::get('gst-rates', [LookupController::class, 'gstRates']);
     Route::get('invoice-templates', [LookupController::class, 'invoiceTemplates']);
     Route::get('import-templates/{type}', [ImportController::class, 'template'])->name('import-template');
+
+    // WhatsApp Cloud API webhook (module 33), no login: Meta signs every post. {key} = a business's own Meta app.
+    Route::get('whatsapp/webhook/{key?}', [WhatsAppWebhookController::class, 'verify'])->where('key', '[A-Za-z0-9]{32,64}')->middleware('throttle:60,1')->name('whatsapp.verify');
+    Route::post('whatsapp/webhook/{key?}', [WhatsAppWebhookController::class, 'receive'])->where('key', '[A-Za-z0-9]{32,64}')->middleware('throttle:600,1')->name('whatsapp.webhook');
 
     // Windows connector for Tally (module 24). Its token reaches one company's sync and nothing else.
     Route::prefix('tally-connector')->name('tally.')->group(function () {
@@ -226,6 +232,9 @@ Route::name('api.')->group(function () {
                 Route::get("{$path}/{voucher}/pdf", [VoucherController::class, 'pdf'])->defaults('type', $type)->middleware('throttle:exports');
                 Route::post("{$path}/{voucher}/share-link", [VoucherController::class, 'shareLink'])->defaults('type', $type);
             }
+            // WhatsApp (module 33).
+            Route::post('sales-invoices/{voucher}/whatsapp-reminder', [WhatsAppController::class, 'remind'])->defaults('type', 'sales')->middleware('throttle:exports');
+            Route::get('whatsapp-messages', [WhatsAppController::class, 'index']);
             // Challans or proformas of one party as an unsaved bill (module 26).
             Route::post('vouchers/bill-payload', [VoucherController::class, 'billPayload']);
             Route::get('vouchers', [VoucherController::class, 'index']);

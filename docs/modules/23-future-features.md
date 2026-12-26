@@ -14,6 +14,6 @@ Keep the design ready for these; do not build them before launch unless Akash mo
 | Subscriber self-restore from backup | spec §9 | company export format |
 | Quotation, proforma, delivery challan, sales/purchase orders | — | voucher_type enum extensible |
 | Contra voucher, stock journal, godowns, cost centres, bank reconciliation | Tally parity | — |
-| Payment reminders (WhatsApp/SMS/email), UPI collect links | — | share links |
+| Payment reminders by SMS/email, UPI collect links (WhatsApp reminders: module 33) | — | share links |
 | Hindi / Gujarati UI | — | `__()` strings |
 | 2FA for admins and subscribers | Security | — |

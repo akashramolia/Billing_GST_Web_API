@@ -30,6 +30,7 @@ final class ApiPermissions
         'POST financial-years/{financialYear}/lock' => 'company.use', 'POST financial-years/{financialYear}/unlock' => Permissions::OWNER,
         'GET month-locks' => Permissions::ANY, 'POST month-locks' => 'company.use', 'DELETE month-locks/{month}' => Permissions::OWNER,
         'GET voucher-series' => Permissions::ANY, 'POST voucher-series' => 'company.use', 'PUT voucher-series/{series}' => 'company.use',
+        'GET whatsapp-messages' => 'company.use',
         'GET portal-logins' => 'company.use', 'PUT portal-logins/{service}' => 'company.use', 'DELETE portal-logins/{service}' => 'company.use',
 
         'GET dashboard' => 'dashboard.view',
@@ -107,7 +108,8 @@ final class ApiPermissions
         $area = Permissions::voucherArea($type);
 
         return match (true) {
-            $method === 'GET' || str_ends_with($path, '/share-link') => $area.'.view',
+            // Sharing a bill, or reminding the customer of it on WhatsApp (module 33), is open to whoever may see it.
+            $method === 'GET' || str_ends_with($path, '/share-link') || str_ends_with($path, '/whatsapp-reminder') => $area.'.view',
             $method === 'DELETE' || str_ends_with($path, '/cancel') => $area.'.delete',
             $method === 'PUT' => $area.'.edit',
             str_ends_with($path, '/calculate') => $area.'.create|'.$area.'.edit',

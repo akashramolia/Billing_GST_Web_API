@@ -6,7 +6,8 @@ Friendly screens for customers and suppliers. Under the hood each is a **ledger*
 ## Scope
 - **v1:** add/edit/delete/search clients & suppliers; GSTIN validation (format + checksum + state match); auto ledger under Sundry Debtors / Sundry Creditors; customer-wise sales history; supplier-wise purchase history; outstanding balance per party.
 - **Fetch details (T-222):** a button in the GSTIN field fills firm name (if empty), address, city, PIN code, state and PAN through `GstinLookup`; also on company and ledger forms.
-- **Later:** multiple shipping addresses, contact persons, WhatsApp opt-in.
+- **WhatsApp consent (T-282):** "Agreed to WhatsApp messages" on clients (`whatsapp_opt_in`, time kept in `whatsapp_opt_in_at`); reminders go only to clients who agreed (module 33).
+- **Later:** multiple shipping addresses, contact persons.
 
 ## Fields (both)
 Firm Name*, Address, City, State* (needed for place of supply), State code (auto), GSTIN, PAN, Mobile, Email, Pincode, Opening Balance + Dr/Cr (client default Dr, supplier default Cr), Credit Limit, Credit Days (both shown in an "Advanced" section).

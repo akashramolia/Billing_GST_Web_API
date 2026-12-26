@@ -231,6 +231,8 @@ Response `data` includes computed `voucher_number`, line taxes, `taxable_total`,
 
 **Share link:** `POST /{type}/{id}/share-link` → `{id, url, expires_at, message, whatsapp_url}`. `url` is public (`/billing/s/{token}`), streams the PDF, expires after 7 days, `410` when expired, revoked or cancelled. Revoke: `DELETE /companies/{company}/share-links/{id}`.
 
+**WhatsApp (module 33, T-282):** `POST /companies/{company}/sales-invoices/{id}/whatsapp-reminder` sends a payment reminder now (bill PDF, amount due, Pay now button) → `201 {data: message}`; `422 WHATSAPP_REMINDER_REFUSED` with the reason (not set up, no mobile, no consent, no bill-wise tracking, nothing due, cancelled), or `422` with `data.status` `failed`/`skipped` and Meta's reason in `message`. Permission: Sales → View. `GET /companies/{company}/whatsapp-messages?status=&kind=&voucher_id=&ledger_id=` → paginated `[{id, direction (out|in), kind, kind_label, phone, party {id,name}|null, voucher {id,number}|null, body, status (sent|delivered|read|failed|skipped|received), status_label, error, created_at, delivered_at, read_at}]`, `meta.totals {count}`; permission `company.use`. Clients and ledgers take and return `whatsapp_opt_in` (boolean) and return `whatsapp_opt_in_at`. Settings are on the web only for now. Public, no login: `GET/POST /api/v1/whatsapp/webhook[/{key}]` for Meta only.
+
 **PDF:** `GET /{type}/{id}/pdf?format=classic|modern|compact|tally|miracle&copy=original|duplicate|triplicate` (format defaults to the invoice's template, then the company setting).
 
 ### Reports

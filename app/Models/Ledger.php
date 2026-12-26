@@ -27,7 +27,7 @@ class Ledger extends Model
 
     protected $fillable = [
         'group_id', 'name', 'code', 'opening_balance', 'opening_type', 'party_type', 'gst_applicable', 'gstin', 'pan',
-        'address', 'city', 'state_id', 'pincode', 'mobile', 'email', 'credit_limit', 'credit_days',
+        'address', 'city', 'state_id', 'pincode', 'mobile', 'email', 'whatsapp_opt_in', 'credit_limit', 'credit_days',
         'bank_name', 'bank_account_no', 'ifsc', 'maintain_bill_by_bill', 'is_active',
     ];
 
@@ -39,10 +39,22 @@ class Ledger extends Model
             'opening_type' => DrCr::class,
             'party_type' => PartyType::class,
             'gst_applicable' => 'boolean',
+            'whatsapp_opt_in' => 'boolean',
+            'whatsapp_opt_in_at' => 'datetime',
             'maintain_bill_by_bill' => 'boolean',
             'is_system' => 'boolean',
             'is_active' => 'boolean',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // When the customer agreed to WhatsApp reminders (module 33).
+        static::saving(function (Ledger $ledger): void {
+            if ($ledger->isDirty('whatsapp_opt_in')) {
+                $ledger->whatsapp_opt_in_at = $ledger->whatsapp_opt_in ? now() : null;
+            }
+        });
     }
 
     /** @return BelongsTo<AccountGroup, $this> */

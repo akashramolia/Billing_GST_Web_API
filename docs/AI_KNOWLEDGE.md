@@ -44,6 +44,7 @@
 | [`modules/28-eway-bill-einvoice.md`](modules/28-eway-bill-einvoice.md) | E-way bill, e-invoice (IRN) | Files for the portals, what is checked, cancel rules, why a bill can't be changed |
 | [`modules/29-purchase-bill-from-pdf.md`](modules/29-purchase-bill-from-pdf.md) | Purchase from a PDF | Reading supplier bills, matching, API |
 | [`modules/31-online-sales-import.md`](modules/31-online-sales-import.md) | Meesho and Flipkart sales and returns, `sales_channel` bills | Files, state-wise merge, credit notes, GSTR-1 treatment, what is not confirmed |
+| [`modules/33-whatsapp.md`](modules/33-whatsapp.md) | WhatsApp reminders, chat replies, webhook, pay page | Meta setup, template text, safety while testing, what is sent and when |
 | [`modules/32-plans.md`](modules/32-plans.md) | Plans, paid features, limits | What each plan has, where it is enforced, what the app may never show |
 
 ## 2. Product facts

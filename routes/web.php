@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Controllers\Web\AccountLinksController;
 use App\Http\Controllers\Web\ExportDownloadController;
 use App\Http\Controllers\Web\ImpersonationController;
+use App\Http\Controllers\Web\PayPageController;
 use App\Http\Controllers\Web\PublicPagesController;
 use App\Http\Controllers\Web\SharedVoucherController;
 use Illuminate\Support\Facades\Route;
@@ -18,6 +19,8 @@ Route::post('delete-account', [PublicPagesController::class, 'deleteAccount'])->
 
 // Public shared invoice link (module 19). Token is random, expiring and revocable.
 Route::get('s/{token}', SharedVoucherController::class)->middleware('throttle:60,1')->name('share.show');
+// Pay page of a bill, linked from WhatsApp reminders and chat replies (module 33). Same token as the share link.
+Route::get('pay/{token}', PayPageController::class)->middleware('throttle:60,1')->name('pay.show');
 
 // Company data ZIP (module 20): a signed link that expires with the file (24 hours), shown in the app and the web panel.
 Route::get('exports/{export}/download', ExportDownloadController::class)->middleware(['signed', 'throttle:20,1'])->whereNumber('export')->name('export.download');

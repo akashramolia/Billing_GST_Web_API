@@ -35,6 +35,7 @@ use App\Filament\App\Pages\RestoreCompany;
 use App\Filament\App\Pages\RestoreYear;
 use App\Filament\App\Pages\StockReports;
 use App\Filament\App\Pages\TallySync;
+use App\Filament\App\Pages\WhatsApp;
 use App\Filament\App\Pages\YearlyBackup;
 use App\Filament\App\Resources\Categories\CategoryResource;
 use App\Filament\App\Resources\Clients\ClientResource;
@@ -231,6 +232,7 @@ final class PanelMenu
                     'Flipkart' => ImportFlipkart::class,
                 ],
                 'Tally Sync' => TallySync::class,
+                'WhatsApp' => WhatsApp::class,
                 'More Reports' => [
                     'Day Book' => [RegisterReports::class, 'day-book'],
                     'Receipt Register' => [RegisterReports::class, 'receipt-register'],

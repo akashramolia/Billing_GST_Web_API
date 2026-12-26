@@ -75,6 +75,9 @@ final class LedgerActions
         }
 
         unset($data['is_system'], $data['system_key'], $data['company_id']);
+        if (array_key_exists('whatsapp_opt_in', $data)) {
+            $data['whatsapp_opt_in'] = (bool) $data['whatsapp_opt_in']; // module 33; null from a form means no
+        }
         $ledger->fill(array_intersect_key($data, array_flip($ledger->getFillable())));
         $ledger->save();
         Audit::saved($ledger, $before);

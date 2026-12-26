@@ -204,6 +204,7 @@ Conventions: `id` BIGINT unsigned PK; `created_at/updated_at`; `deleted_at` only
 | `bank_password_patterns`, `bank_account_secrets`, `bank_statements`, `bank_statement_lines` | Bank statement import (module 25): password patterns per bank, encrypted password facts per account, statements read and their entries |
 | `salesmen`; `vouchers.salesman_id`, `billed_in_id`, `itc_eligible` | Salesman of a sale, the bill made from a challan, whether the GST of an expense is claimed (module 26) |
 | `vouchers.sales_channel`, `moves_stock` | Monthly state-wise bill of a marketplace such as Meesho, and whether its goods move stock (module 31) |
+| `whatsapp_settings`, `whatsapp_messages`, `whatsapp_conversations`; `ledgers.whatsapp_opt_in` | WhatsApp (module 33): number and rules per company (token and app secret encrypted), every message with its delivery status, which business a chat on the shared number is about, the customer's consent |
 | `jobs`, `failed_jobs`, `cache`, `sessions` | Laravel defaults (database driver) |
 
 ### 8.7 Seeded data per new company (`CompanyProvisioner`)

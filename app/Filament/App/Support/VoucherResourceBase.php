@@ -7,11 +7,14 @@ namespace App\Filament\App\Support;
 use App\Domain\Access\Permissions;
 use App\Domain\Accounting\VoucherService;
 use App\Domain\Exceptions\DomainException;
+use App\Domain\WhatsApp\Phone;
+use App\Domain\WhatsApp\Reminders;
 use App\Enums\VoucherStatus;
 use App\Enums\VoucherType;
 use App\Filament\Support\Records;
 use App\Filament\Support\Totals;
 use App\Models\SharedLink;
+use App\Models\User;
 use App\Models\Voucher;
 use App\Pdf\InvoiceDesigns;
 use App\Support\Money;
@@ -155,6 +158,7 @@ abstract class VoucherResourceBase extends Resource
                     $mobile = strlen((string) $mobile) === 10 ? '91'.$mobile : $mobile;
                     $livewire->js('window.open('.json_encode('https://wa.me/'.$mobile.'?text='.rawurlencode($text)).', "_blank")');
                 }),
+            static::whatsAppReminder(),
             HistoryAction::make(),
             Action::make('duplicate')->label('Duplicate')->icon('heroicon-o-document-duplicate')
                 ->visible(fn (): bool => static::may('create'))
@@ -187,6 +191,40 @@ abstract class VoucherResourceBase extends Resource
                     }
                 }),
         ];
+    }
+
+    /** Sales bills: payment reminder on WhatsApp now, with the bill PDF and a "Pay now" button (module 33). */
+    protected static function whatsAppReminder(): Action
+    {
+        return Action::make('whatsappReminder')->label('Send WhatsApp reminder')->icon('heroicon-o-bell-alert')
+            ->visible(fn (Voucher $record): bool => static::type() === VoucherType::Sales && ! $record->isCancelled())
+            ->requiresConfirmation()->modalIcon('heroicon-o-bell-alert')
+            ->modalHeading(fn (Voucher $record): string => 'Send a payment reminder for '.$record->voucher_number.'?')
+            ->modalDescription(function (Voucher $record): string {
+                $reminders = app(Reminders::class);
+                $refusal = $reminders->refusal(Records::company(), $record);
+                if ($refusal !== null) {
+                    return $refusal;
+                }
+                $party = $record->party;
+                $mobile = (string) Phone::local((string) Phone::wa($party?->mobile));
+
+                return ($record->billing_name ?: $party?->name).' gets a WhatsApp message on '.$mobile.' with the bill PDF and ₹ '
+                    .Money::format($reminders->pending($record)).' due, and a button to pay by UPI.';
+            })
+            ->modalSubmitActionLabel('Send reminder')
+            ->action(function (Voucher $record): void {
+                try {
+                    $row = app(Reminders::class)->send(Records::company(), $record, Records::as(auth()->user(), User::class));
+                } catch (DomainException $e) {
+                    Notification::make()->danger()->title('Reminder not sent')->body($e->getMessage())->persistent()->send();
+
+                    return;
+                }
+                $row->status === 'sent'
+                    ? Notification::make()->success()->title('Reminder sent')->body('Its delivery shows under Other → WhatsApp.')->send()
+                    : Notification::make()->danger()->title('Reminder not sent')->body((string) $row->error)->persistent()->send();
+            });
     }
 
     /** Challans and proformas: may this role make the bill from them? */
