@@ -43,6 +43,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # The MySQL 8.0 that comes with the runner starts faster than a container. Test data needs no safe writes to disk.
+      - name: TEMP measure with 2 CPUs
+        run: |
+          for p in 1 $(pgrep Runner); do sudo taskset -acp 0,1 $p >/dev/null; done; nproc
       - name: Start MySQL
         run: |
           printf '[mysqld]\nskip-log-bin\ninnodb_flush_log_at_trx_commit=0\ninnodb_doublewrite=0\n' | sudo tee /etc/mysql/conf.d/ci.cnf
