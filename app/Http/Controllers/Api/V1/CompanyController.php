@@ -13,6 +13,7 @@ use App\Http\Resources\CompanyResource;
 use App\Models\Company;
 use App\Models\User;
 use App\Pdf\InvoiceDesigns;
+use App\Pdf\LedgerPdf;
 use App\Pdf\UpiQr;
 use App\Support\Tenancy\CurrentCompany;
 use Illuminate\Http\JsonResponse;
@@ -128,6 +129,7 @@ final class CompanyController extends Controller
             'allow_negative_stock' => ['sometimes', 'boolean'],
             'rates_include_tax' => ['sometimes', 'boolean'],
             'invoice_template' => ['sometimes', Rule::in(InvoiceDesigns::codes())],
+            'ledger_print_style' => ['sometimes', Rule::in(LedgerPdf::codes())],
             'invoice_copies' => ['sometimes', 'array'],
             'invoice_terms' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'show_discount_column' => ['sometimes', 'boolean'],

@@ -19,10 +19,12 @@ use App\Filament\App\Support\PanelMenu;
 use App\Filament\App\Support\VoucherLinks;
 use App\Filament\App\Support\WorkingYear;
 use App\Models\AccountGroup;
+use App\Models\Company;
 use App\Models\Ledger;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\Voucher;
+use App\Pdf\LedgerPdf;
 use App\Support\Money;
 use BackedEnum;
 use Carbon\CarbonImmutable;
@@ -74,6 +76,10 @@ class Reports extends Page implements HasForms
 
     #[Url]
     public ?int $group_id = null;
+
+    /** Ledger book PDF layout: Standard, Traditional or Memo style; empty = company default (T-281). */
+    #[Url]
+    public ?string $ledger_style = null;
 
     /** P&L / Balance Sheet: Tally or Miracle format and its options (T-142). */
     #[Url]
@@ -285,6 +291,10 @@ class Reports extends Page implements HasForms
                 Select::make('group_id')->label('Group')->searchable()->live()
                     ->options(fn () => AccountGroup::query()->orderBy('name')->pluck('name', 'id'))
                     ->visible($is('group-summary')),
+                Select::make('ledger_style')->label('PDF layout')->live()
+                    ->placeholder(fn () => 'Company default ('.LedgerPdf::STYLES[($tenant = Filament::getTenant()) instanceof Company ? LedgerPdf::styleFor($tenant, null) : 'standard'].')')
+                    ->options(LedgerPdf::STYLES)
+                    ->visible($is('ledger')),
                 Select::make('st_style')->label('Format')->live()->placeholder('Standard T-format')
                     ->options(FinalStatement::FORMATS)
                     ->visible($is(...self::STATEMENTS)),
@@ -338,11 +348,12 @@ class Reports extends Page implements HasForms
             'from' => $from, 'to' => $to,
             'ledger_id' => $this->ledger_id, 'party_id' => $this->party_id, 'product_id' => $this->product_id,
             'category_id' => $this->category_id, 'group_by' => $this->group_by, 'group_id' => $this->group_id,
-        ] + (in_array($this->reportKey(), self::STATEMENTS, true) ? [
-            'style' => $this->st_style, 'detail' => $this->st_detail, 'layout' => $this->st_layout, 'scale' => $this->st_scale,
-            'expand' => $this->st_expand ? 1 : null, 'percent' => $this->st_percent ? 1 : null, 'show_zero' => $this->st_show_zero ? 1 : null,
-            'profit_to_capital' => (int) $this->st_profit_to_capital, 'gross_profit' => (int) $this->st_gross_profit,
-        ] : []), fn ($v) => $v !== null && $v !== '');
+        ] + ($this->reportKey() === 'ledger' ? ['style' => $this->ledger_style] : [])
+          + (in_array($this->reportKey(), self::STATEMENTS, true) ? [
+              'style' => $this->st_style, 'detail' => $this->st_detail, 'layout' => $this->st_layout, 'scale' => $this->st_scale,
+              'expand' => $this->st_expand ? 1 : null, 'percent' => $this->st_percent ? 1 : null, 'show_zero' => $this->st_show_zero ? 1 : null,
+              'profit_to_capital' => (int) $this->st_profit_to_capital, 'gross_profit' => (int) $this->st_gross_profit,
+          ] : []), fn ($v) => $v !== null && $v !== '');
     }
 
     /**

@@ -7,6 +7,7 @@ namespace App\Exports;
 use App\Domain\Reports\PortalFileReport;
 use App\Domain\Reports\Report;
 use App\Models\Company;
+use App\Pdf\LedgerPdf;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Dompdf\Canvas;
 use Dompdf\FontMetrics;
@@ -59,6 +60,13 @@ final class ReportExporter
      */
     public function pdf(Company $company, array $rows, array $meta): \Barryvdh\DomPDF\PDF
     {
+        // A ledger book of one ledger can print in the Traditional or Memo style layout (T-281).
+        if (($meta['key'] ?? null) === 'ledger' && ! empty($meta['filters']['ledger_id'])) {
+            $style = LedgerPdf::styleFor($company, $meta['filters']['style'] ?? null);
+            if ($style !== 'standard') {
+                return app(LedgerPdf::class)->render($company, $rows, $meta, $style);
+            }
+        }
         $landscape = count($meta['columns']) > 6;
         if (! empty($meta['statement'])) {
             // Tally / Miracle T statement (T-142); the vertical layout is a single column.
