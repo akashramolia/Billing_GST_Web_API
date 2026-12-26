@@ -28,7 +28,7 @@ final class ReportRegistry
     public static function statementRules(): array
     {
         return [
-            'style' => ['nullable', 'in:tally,miracle'], 'detail' => ['nullable', 'in:detailed,condensed'],
+            'style' => ['nullable', 'in:tally,miracle,standard'], 'detail' => ['nullable', 'in:detailed,condensed'],
             'layout' => ['nullable', 'in:horizontal,vertical'], 'scale' => ['nullable', 'in:none,thousands,lakhs,crores'],
             'expand' => ['nullable', 'boolean'], 'percent' => ['nullable', 'boolean'], 'show_zero' => ['nullable', 'boolean'],
             'profit_to_capital' => ['nullable', 'boolean'], 'gross_profit' => ['nullable', 'boolean'],

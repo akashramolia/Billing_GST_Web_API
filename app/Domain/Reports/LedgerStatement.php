@@ -61,6 +61,15 @@ class LedgerStatement extends Report
         ];
     }
 
+    /** The PDF exporter needs to know a ledger book from the cash and bank books (T-281). */
+    public function run(array $filters): array
+    {
+        [$rows, $meta] = parent::run($filters);
+        $meta['key'] = $this->key();
+
+        return [$rows, $meta];
+    }
+
     /** @return array{0: list<array<string, mixed>>, 1: array<string, mixed>} */
     public function forLedger(Ledger $ledger, ?string $from, ?string $to): array
     {
@@ -111,6 +120,10 @@ class LedgerStatement extends Report
                 'date' => $e->date->toDateString(),
                 'particulars' => $contra->count() === 1 ? $contra->first()->ledger->name : ($contra->count() > 1 ? '(as per details) '.$contra->first()->ledger->name.' +'.($contra->count() - 1) : ($e->voucher->billing_name ?? '')),
                 'voucher_type' => $e->voucher->voucher_type->label(),
+                'voucher_kind' => $e->voucher->voucher_type->value,
+                'payment_mode' => $e->voucher->payment_mode?->value,
+                // The biggest other-side ledger, for printed layouts that name one account per line (T-281).
+                'main_account' => $contra->sort(fn ($a, $b) => Money::of($b->debit)->plus(Money::of($b->credit))->compareTo(Money::of($a->debit)->plus(Money::of($a->credit))))->first()?->ledger->name ?? ($e->voucher->billing_name ?? ''),
                 'voucher_number' => $e->voucher->voucher_number,
                 'voucher_id' => $e->voucher_id,
                 'narration' => $e->voucher->narration,
