@@ -42,10 +42,7 @@ jobs:
       DB_PASSWORD: root
     steps:
       - uses: actions/checkout@v4
-      # The MySQL 8.0 that comes with the runner starts faster than a container. Test data needs no safe writes to disk.
-      - name: TEMP measure with 2 CPUs
-        run: |
-          for p in 1 $(pgrep Runner); do sudo taskset -acp 0,1 $p >/dev/null; done; nproc
+      # The MySQL 8 that comes with the runner starts faster than a container. Test data needs no safe writes to disk.
       - name: Start MySQL
         run: |
           printf '[mysqld]\nskip-log-bin\ninnodb_flush_log_at_trx_commit=0\ninnodb_doublewrite=0\n' | sudo tee /etc/mysql/conf.d/ci.cnf
@@ -62,11 +59,19 @@ jobs:
         run: |
           cp .env.example .env
           php artisan key:generate
+      # Only files that changed are checked again. Pull requests start from what the nightly run on main saved.
+      - uses: actions/cache@v4
+        with:
+          path: /tmp/static-checks
+          key: static-checks-${{ github.run_id }}
+          restore-keys: static-checks-
       - name: Pint
-        run: vendor/bin/pint --test
+        run: mkdir -p /tmp/static-checks && vendor/bin/pint --test --cache-file=/tmp/static-checks/pint.json
       - name: Tests
         run: vendor/bin/pest --parallel
       - name: Larastan
+        env:
+          TMPDIR: /tmp/static-checks
         run: vendor/bin/phpstan analyse --memory-limit=1G --no-progress
       - name: Composer audit
         run: composer audit
